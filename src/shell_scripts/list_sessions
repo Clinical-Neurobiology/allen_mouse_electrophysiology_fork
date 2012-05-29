@@ -1,0 +1,474 @@
+#! /bin/sh
+#######################################################
+# Copyright (C) 2010 Kevin Allen
+# GOAL: list the sessions with some characteristics
+#       
+#  options
+#			a = all sessions
+#                     s = sessions with no resofs file, to smprocnew
+#                       k = sessions with missing clu files, to klustakwik
+#			c = all clustered sessions
+#                       n = not clustered
+#			r <brain_region> = sessions with given brain region
+#                       i = change the behaviour of -r option, will list every thing that contain the -r arg;
+#                           for example -r ca will list ca1 and ca3, -r mec will list mec3 and mec5
+#			e <number_of_sessions> = sessions with a given environment a number of time
+#			g <genotype> = all sessions from the animals with a given genotype
+#	                f <file_extention> = sessions for which a file is missing
+#                      t <usec per sample> = sessions with that sampling rate
+#                     l <oscillation_phase> = separated with underscore
+#
+# Author: Kevin Allen
+# Date: 22.10.2009
+###################################################################################################
+
+#### get the options ####
+aflag=
+cflag=
+nflag=
+kflag=
+sflag=
+rflag=
+rval=
+eflag=
+eval=
+gflag=
+gval=
+fflag=
+fval=
+iflag=
+tflag=
+tval=
+lflag=
+lval=
+hflag=
+while getopts ackinsr:he:g:f:t:l: name
+do
+    case $name in
+	a)
+	    aflag=1;;
+	c)
+	    cflag=1;;
+	k)
+	    kflag=1;;
+	h)
+	    hflag=1;;
+	s)
+	    sflag=1;;
+	n)
+	    nflag=1;;
+	i)
+	    iflag=1;;
+	r)  
+	    rflag=1
+            rval="$OPTARG";;
+	e)
+	    eflag=1
+	    eval="$OPTARG";;
+	g)
+	    gflag=1
+	    gval="$OPTARG";;
+	f) 
+	    fflag=1
+	    fval="$OPTARG";;
+	t)
+	    tflag=1
+	    tval="$OPTARG";;
+	l)
+	    lflag=1
+	    lval="$OPTARG";;
+	*)  echo $0 list the sessions with some characteristics >&2
+	    echo Usage: $0 [-a] [-c] [-k] [-n] [-s] [-r value] [-i] [-e value] [-g value] [-f value][-l value]>&2
+	    echo "-a = all; -c = clustered; -n = not clustered; -s = to smprocnew (no resofs file); -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -g with a genotype; -f sessions without a file (extention); -i change the -r option to include all region that contains the letters given; -t <usec per sample> to list sessions with that sampling rate, -l <osc-phase> to list sessions with stimulation with oscillations at a given phase (for example theta_90, separate both with underscore), -h only sessions for which the bindata is a local disk" >&2
+            exit 2;;
+    esac
+done
+#check at least 1 option
+if [ "$#" = "0" ]
+then
+    echo $0 list the sessions with some characteristics >&2
+    echo "$0 needs at least 1 option" >&2
+    echo "Usage: $0 [-a] [-c] [-n] [-k] [-s] [-t] [-r value] [-e value] [-g value] args" >&2
+    echo "-a = all; -c = clustered; -n = not clustered;  -s = to smprocnew;  -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -g with a genotype; -f sessions without a file (extention); -t <usec per sample> to list sessions with that sampling rate; -l <type-phase> to list session with a given stimulation type, -h only sessions for which the bindata is a local disk" >&2
+    exit 1
+fi
+
+rm -f /tmp/*.$$
+
+## get the list of all the animals, symbo link
+ls -l | grep "^[l].*[0-9]$"  | awk 'BEGIN{FS="/"}{print $NF}' > /tmp/$$.dir
+## get the list of all animals, diretories
+ls -l | grep "^[d].*[0-9]$" | awk '{print $NF}' >> /tmp/$$.dir
+
+## if option a
+if [ ! -z "$aflag" ]
+then
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$"
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/a.$$
+fi
+
+## if option c for clustered
+if [ ! -z "$cflag" ]
+then
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$" |
+	    while read ses
+	    do
+		cd $ses
+		if [ -e $ses.clu ] && [ -e $ses.res ] # if main res and clu file exists
+		then
+		    echo $ses
+		fi
+		cd ..
+	    done
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+	cd ..
+    done > /tmp/c.$$
+fi
+## if option n for not clustered
+if [ ! -z "$nflag" ]
+then
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$" |
+	    while read ses
+	    do
+		cd $ses
+		if [ ! -e $ses.clu ] # if main clu file exists, the clustering is done
+		then
+		    echo $ses
+		fi
+		cd ..
+	    done
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/n.$$
+fi
+
+## if option r for brain region
+## brain region is in the $ses.desel file
+if [ ! -z "$rflag" ]
+then
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$" |
+	    while read ses
+	    do
+		cd $ses
+		if [ -e $ses.desel ] # if desel file exists
+		then
+		    if [ -z "$iflag" ] ## no i opt
+		    then
+			if grep ^$rval$ $ses.desel > /dev/null # if region is in desel file
+			then
+			    echo $ses
+			fi
+		    else
+			if grep $rval $ses.desel > /dev/null # if region is in desel file
+			then
+			    echo $ses
+			fi
+		    fi
+		else
+		    echo "no $ses.desel file" >&2
+		fi
+		cd ..
+	    done
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/r.$$
+fi
+
+
+## if option k for to KlustaKwik
+if [ ! -z "$kflag" ]
+then
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$" |
+	    while read ses
+	    do
+		cd $ses
+	    ## check if all the clu files are there
+		not_complete=0
+		if [ -e $ses.par ]
+		then
+		    num_tet=`cat $ses.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+		    for tet in `seq 1 $num_tet`
+		    do
+			if [ ! -e $ses.clu.$tet ]
+			then
+			    not_complete=1
+			fi
+		    done
+		else
+		    not_complete=1
+		fi
+		if [ "$not_complete" = "1" ]
+		then
+		    echo $ses
+		fi
+		cd ..
+	    done
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/k.$$
+fi
+## if option s for to smprocnew
+if [ ! -z "$sflag" ]
+then
+    ## list all directories that ends with digit
+     cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$" |
+	    while read ses
+	    do
+		cd $ses
+	    ## check if all the clu files are there
+		if [ ! -e $ses.resofs ]
+		then
+		    echo $ses
+		fi
+		cd ..
+	    done
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/s.$$
+fi
+
+## if option s for to smprocnew
+if [ ! -z "$gflag" ]
+then
+    ## check if genotype file is there 
+    if [ ! -e genotype ]
+    then
+	echo "need a file called genotype with animal name and genotype" >&2
+	exit 1
+    fi
+    for sub in `cat genotype | grep $gval | cut -d " " -f 1`
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$"
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/g.$$
+fi
+
+
+## if option f for a file with an extention
+if [ ! -z "$fflag" ]
+then
+    ## list all directories that ends with digit
+     cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	cd $sub
+	ls | grep "^$sub-.*-.*[0-9]$" |
+	while read ses
+	do
+	    cd $ses
+	    if [ ! -e $ses.$fval ] # if file does not exist
+	    then
+	    	echo $ses
+	    fi
+	    cd ..
+	done
+	cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/f.$$
+fi
+
+## if option e for an environment
+if [ ! -z "$eflag" ]
+then
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$" |
+	    while read ses
+	    do
+		cd $ses
+		if [ ! -e $ses.desen ]
+		then
+		    echo "$0 needs $ses.desen" >&2
+		else
+		    if  cat $ses.desen | cut -d " " -f 1 | grep "^$eval$" > /dev/null
+		    then
+	    		echo $ses
+		    fi
+		fi
+		cd ..
+	    done
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/e.$$
+fi
+## if option t for sampling rate
+if [ ! -z "$tflag" ]
+then
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$" |
+	    while read ses
+	    do
+		cd $ses
+		if [ ! -e $ses.par ]
+		then
+		    echo "$0 needs $ses.par" >&2
+		else
+		    if  cat $ses.par | head -n 2 | tail -n 1 | cut -d " " -f 1 | grep "^$tval$" > /dev/null
+		    then
+	    		echo $ses
+		    fi
+		fi
+		cd ..
+	    done
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/t.$$
+fi
+
+
+
+
+## if option l for laser stimulation
+## laser stimulation info is in the $ses.stimulation file
+if [ ! -z "$lflag" ]
+then
+    oscillation=`echo $lval | cut -d "_" -f 1`
+    phase=`echo $lval | cut -d "_" -f 2`
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$" |
+	    while read ses
+	    do
+		cd $ses
+		if [ -e $ses.stimulation ] # if stimulation file exists
+		then
+		    if grep "^$oscillation $phase" $ses.stimulation > /dev/null # if osci and phase are in stimulation file
+		    then
+			echo $ses
+		    fi
+		else
+		    echo "no $ses.stimulation file" >&2
+		fi
+		cd ..
+	    done
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/l.$$
+fi
+
+
+
+
+## if option l for laser stimulation
+## laser stimulation info is in the $ses.stimulation file
+if [ ! -z "$hflag" ]
+then
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    hard_drive=`ls -l /data/bindata/$sub | awk '{print $NF}' | cut -d "/" -f 3`
+	    ## if the hard drive is local, then it should be listed in the fstab, non local are mounted with automout.
+	    if cat /etc/fstab | awk '{print $2}' | grep "^/$hard_drive" > /dev/null
+	    then
+		cd $sub
+		ls | grep "^$sub-.*-.*[0-9]$" 
+		cd ..
+	    fi
+	fi
+    done  > /tmp/h.$$
+fi
+   
+    
+
+
+
+
+
+
+
+## now print only the sessions that meet all the conditions
+# number of options given = number of /tmp/*.$$ files
+num_opt=`ls /tmp/*.$$ | wc -l`
+cat /tmp/*.$$ | sort | uniq -c | awk '{if ($1=='$num_opt')print $2}'
+
+rm /tmp/*$$*

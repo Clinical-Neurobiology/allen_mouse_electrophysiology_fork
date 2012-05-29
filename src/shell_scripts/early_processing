@@ -1,0 +1,229 @@
+#! /bin/bash
+#######################################################
+# Copyright (C) 2010 Kevin Allen
+# shell script to do the early processing 
+##
+## to do before running
+## run mouse_directories and then complete the .notes and .par files
+## 
+if [ $# != 1 ]
+then 
+    echo "$0 needs 1 arg, filebase" >&2
+    exit 1
+fi
+session=$1
+mouse=`echo $1 | cut -d "-" -f 1`
+bindata="/data/bindata/$mouse/$session/"
+processing="/data/processing/$mouse/$session/"
+session_list="/data/processing/sessions_to_early_process"
+email=allen@uni-heidelberg.de
+echo "$0 is running on $session `date`"
+
+for file in $session_list
+do
+    if [ ! -e $session_list ] || [ ! -w $session_list ]
+    then
+	echo "$0 needs $file and should be writable" >&2
+	exit 1
+    fi
+done
+
+###
+### remove the session from the session list
+###
+cat $session_list | grep -v $session > /tmp/a.$$
+mv /tmp/a.$$ $session_list
+chown kevin $session_list; chgrp data $session_list; chmod g+wr $session_list ## give the permission to users
+
+###
+### check if the bindata and processing directories are there
+###
+for dir in $bindata $processing
+do
+    if [ ! -e $dir ]
+    then
+	echo "$0; you need to create $dir" >&2
+	exit 1
+    fi
+done
+###
+### check if there is a par and notes file
+###
+for file in $processing$session.par $bindata$session.notes
+do
+    if [ ! -e $file ]
+    then
+	echo "$0; you need to create $file" >&2
+	exit 1
+    fi
+done
+
+###
+### check if there is enough space left on the file system
+### in bindata: need space for .dat file
+#find out on which file system the data are on
+bin_hard_drive=`ls -l /data/bindata/$mouse | awk '{print $NF}' | cut -d "/" -f 3`
+echo "$0 $1 bindata is on $bin_hard_drive drive" >&2
+#check if this is in the df table
+if df | grep "$bin_hard_drive" > /dev/null 2>&1
+then
+    # the hard drive is mounted and can get size with df
+    available=`df -P | grep "$bin_hard_drive" | awk '{print $4}'`
+else
+    # the hard drive is most likely the local hard drive, first in the list of df
+    available=`df -P |  head -n 2 | tail -n 1 | awk '{print $4}'`
+fi
+if ls *dat > /dev/null 2>&1 
+then # dat are already there, need space for .
+    factor=0
+else
+    factor=1
+fi
+needed=`du $bindata | awk '{print $1*'$factor'}'`
+echo "$0 $1 bytes available on $bin_hard_drive: $available" >&2
+echo "$0 $1 bytes needed on $bin_hard_drive: $needed" >&2
+if [ "$needed" -gt "$available" ]
+then
+    echo "$0 $1, there is not enough space on $bin_hard_drive, `date`" >&2
+    exit 1
+fi
+
+###
+### check if the .dat files are there
+### if not create them from the map or bin files
+###
+echo "$0 $1 checking for dat file" >&2
+cd $bindata
+for ses in `cat $processing$session.par | grep "^[a-Z]" `
+do
+    dat_file=`echo $ses.dat`
+    if [ ! -e $dat_file ]
+    then
+	# check if the map files are there
+        map_file=`echo  $dat_file | cut -d "." -f 1 |  sed 's/_/_0/g'`.map
+	BIN_file=`echo  $dat_file | cut -d "." -f 1`.BIN
+	bin_file=`echo  $dat_file | cut -d "." -f 1`.bin
+	if [ -e $map_file ] && [ -s $map_file ]
+	then
+	    new_map_file=`echo $map_file | sed 's/_0/_/g'`
+	    mv $map_file $new_map_file
+	    ## convert to dat file
+	    echo "$0 running  map2dat $new_map_file"
+	    map2dat $new_map_file
+	elif [ -e $BIN_file ] && [ -s $BIN_file ]
+	then
+	    ## convert to dat file from BIN
+	    ## list of channels
+	    num_channels=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
+	    seq 0 $((num_channels-2)) > /tmp/chan.$$ # -2 because of trk channel and index starts at 0
+	    echo "$0 running axona2dat $BIN_file $dat_file /tmp/chan.$$"
+	    axona2dat $BIN_file $dat_file /tmp/chan.$$
+	elif [ -e $bin_file ] && [ -s $bin_file ]
+	then
+	    ## convert to dat file from bin
+	    ## list of channels
+	    num_channels=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
+	    seq 0 $((num_channels-2)) > /tmp/chan.$$ # -2 because of trk channel and index starts at 0
+	    echo "$0 running axona2dat $bin_file $dat_file /tmp/chan.$$"
+	    axona2dat $bin_file $dat_file /tmp/chan.$$
+	else
+	    echo "$0, there is no $dat_file, $map_file, $bin_file or $BIN_file">&2
+	    exit 1
+	fi
+    fi
+done
+
+## make sure there is no dat file of size 0
+for ses in `cat $processing$session.par | grep "^[a-Z]" `
+do
+    dat_file="$ses.dat"
+    if [ ! -e $dat_file ]
+    then
+	echo "$0 no $dat_file" >&2
+	exit 1
+    fi
+    if [ ! -s $dat_file ]
+    then
+	echo "$0, $dat_file has a size of 0">&2
+	exit 1
+    fi
+done
+
+
+#############################################################################
+### make the symbolink link in the processing directory of the binary files##
+#############################################################################
+cd $processing
+for file in `cat $processing$session.par | grep "[a-Z]" | awk '{print $1".dat"}'`
+do
+    if [ ! -e $file ] ## no link yet
+    then
+	ln -s $bindata$file . # make one
+    fi
+done
+if [ ! -e $processing$session.notes ]
+then
+    ln -s $bindata$mouse*notes .
+fi
+
+################################################################
+### do the spike detection with smprocnew                    ###
+### check if there is a res file so that the program         ###
+### does not destroy clustered data without warning          ###
+################################################################
+if [ -e $processing$session.res ]
+then
+    echo "$0, there is a res file which means that this session has been clustered ">&2
+    echo "If you really want to redo early processing, delete the file $processing$session.res">&2
+    exit 1
+else
+    echo "$0 running smprocnew $session `date`"
+    smprocnew $session
+fi
+
+########################################################### 
+### try to make whl file (position file) from trk file  ###
+###########################################################
+for ses in `cat $processing$session.par | grep "^[a-Z]"`
+do
+    trk_file="$bindata$ses.trk"
+    if [ -e $trk_file ]
+    then
+	ln -s $trk_file .
+    else
+	echo "$0, $trk_file missing" >&2
+	echo "$0, $trk_file missing" > /tmp/whl_missing.$$
+    fi
+done
+if [ ! -e /tmp/whl_missing.$$ ]
+then
+    echo "$0 running make_whl_file $session `date`"
+    make_whl_file $session
+    echo "$0 running make_whl_file -d $session `date`"
+    make_whl_file -d $session
+else
+    echo "$0, there will be no main whl file as some trk files were missing" >&2
+fi
+
+##############################################################
+### run KlustaKwikb3 to do automatic clustering            ###
+echo "$0 running KlustaKwikb3 $session `date`" 
+KlustaKwikb3 $session
+
+###
+### do the field detection
+###
+
+echo "$0 running detect_theta $session `date`" 
+detect_theta $session
+echo "$0 running detect_gamma $session `date`" 
+detect_gamma $session
+
+if [ -e $session.desel ]
+then
+    echo "$0 running detect_swr $session `date`" 
+    detect_swr $session
+fi
+
+###
+echo "$0 reach the end at `date`"

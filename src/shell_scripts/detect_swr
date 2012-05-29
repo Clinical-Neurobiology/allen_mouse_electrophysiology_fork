@@ -1,0 +1,201 @@
+#! /bin/sh
+######################################################
+####     program to do the swr                   #####
+######################################################
+# Copyright (C) 2010 Kevin Allen
+#STEPS
+####
+#### get one list of interval for all tetrode
+####
+#### 
+#### filter at 125-250 frequency
+#### reference signal from a channel that did not contain swr is subtracted 
+#### calculate the power and do average across channels in ca1 
+#### epochs are define as power > xSD above mean and extend until drops below limit
+#### 
+threshold=7 #power threshold for swr epochs (SD above mean)
+while getopts t: name
+do
+    case $name in
+	t)  threshold="$OPTARG";;
+	[?])  echo $0 detect swr >&2
+	    echo Usage: [-t <threshold>] filebase >&2
+	    echo "-t = give the threshold power in std (7 by default)" >&2
+            exit 1;;
+    esac
+done
+shift $((OPTIND-1))
+
+
+if [ $# != "1" ]
+then
+    echo "$0 needs 1 arg which are filebase of recording day" >&2
+    exit 1
+fi
+
+## check that the files are there
+for file in $1.par $1.desel
+do
+    if [ ! -e $file ] 
+    then
+	echo "$0 needs $file" >&2
+	exit 1
+    fi
+done
+
+rm -f *.swr_power*  *.swr_epochs *.swr.*
+#################################
+#### variables for detection ####
+#################################
+
+sampling_rate=`get_sampling_rate_dat $1`
+if [ "$sampling_rate" != "20000" ] && [ "$sampling_rate" != "24000" ]
+then
+    echo "$0 , the sampling rate is $sampling_rate, weird" >&2
+    exit 1
+fi
+extension=".dat"
+brain_region=ca1
+num_channels=`cat $1.par | head -n 1 | cut -d " " -f 1`
+num_tetrodes=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+
+## check that the desel file has the same length as number of tetrodes
+len=`cat $1.desel | wc -l`
+if [ "$len" != "$num_tetrodes" ]
+then
+    echo "$0 , the length of file $1.desel is not equal to number of tetrodes given in $1.par" >&2
+    exit 1
+fi
+
+
+## reference channel without swr if possible, use as differential to remove artefacts
+ref_channel=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 2`
+#list of the first channel for each tetrode
+to_skip=3
+## get the list of tetrodes in ca1
+cat $1.par | head -n $((to_skip+$num_tetrodes)) | tail -n $num_tetrodes | cut -d " " -f 2 | awk 'BEGIN{no=1}{print no,$1} {no=no+1}' > /tmp/channel_list.$$
+paste -d " " $1.desel /tmp/channel_list.$$ | grep ^$brain_region | cut -d " " -f 2,3 > /tmp/a; mv /tmp/a /tmp/channel_list.$$
+
+if [ ! -s /tmp/channel_list.$$ ]
+then
+    echo "$0, there is no tetrode in ca1, no swr detection possible" >&2
+    exit 1
+fi
+
+################################################
+# VARIABLES FOR FILTERING AND POWER CALCULATION#
+################################################
+# limit for filter in Hz for power calculation
+swr_low_pow=125
+swr_high_pow=250
+power_window_size_ms=20
+window_slide_ms=10 # steps between power window
+power_window_size=`echo $sampling_rate $power_window_size_ms | awk '{print $1/1000*$2}' | cut -d "." -f 1`
+window_slide_res=`echo $sampling_rate $window_slide_ms | awk '{print $1/1000*$2}' | cut -d "." -f 1`
+swr_low_osc=125
+swr_high_osc=250
+limit=2.5 # that is the limit of the swr epochs (SD above mean)
+echo "$0 sampling rate: $sampling_rate, win size: $power_window_size_ms ms, win slide: $window_slide_ms ms, freq swr: $swr_low_pow.$swr_high_pow, file: $extension threshold: $threshold">&2
+
+
+#############################################
+###### check if the dat files are there #####
+#############################################
+cat $1.par | grep ^[a-z] |  # line starting with letter are names of sessions
+while read session
+do
+    if [ ! -e $session$extension ] || [ ! -s $session$extension ]
+    then
+	echo "$0 needs $session$extension file" >&2
+	exit 1
+    fi
+done
+
+###################################################
+#### CALCULATE THE MEAN ROOT SQUARE          #####
+###################################################
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    cat /tmp/channel_list.$$ | 
+    while read tetrode channel
+    do
+	# -r is doing differential recording (channel - ref_channel) before calculating power
+	oscillation_power $session$extension $num_channels $channel $sampling_rate $swr_low_pow $swr_high_pow $power_window_size -r $ref_channel -s $window_slide_res > $session.swr_power.$tetrode
+    done
+done
+
+
+###################################################
+#### get the mean power for tetrodes in ca1     ###
+###################################################
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    num_files=`ls $session.swr_power.* | wc -l`
+    fields=`seq -s "," 3 3 $((num_files*3))`
+    ### get the mean power
+    paste -d " " `ls $session.swr_power.*` | cut -d " " -f $fields  | awk '{sum=0}{for (k=0; k < NF; k++)sum=sum+$k}{print sum/NF}' > $session.swr_power
+    ### add begining and end of intervals for power
+    paste -d " " `ls $session.swr_power.* | head -n 1 ` $session.swr_power | cut -d " " -f 1,2,4 > /tmp/a.$$; mv /tmp/a.$$ $session.swr_power
+done
+
+###################################################
+#### threshold for the power, the entire day    ###
+###################################################
+mean_sd=`cat *.swr_power | cut -d " " -f 3 | stats mean sd`
+mean_swr_power=`echo $mean_sd | cut -d " " -f 1`
+std_swr_power=`echo $mean_sd | cut -d " " -f 2`
+threshold_power=`echo $mean_swr_power $std_swr_power | awk '{print $1+($2*'$threshold')}'`
+limit_power=`echo $mean_swr_power $std_swr_power | awk '{print $1+($2*'$limit')}'`
+echo "mean_swr_power: $mean_swr_power, std_swr_power $std_swr_power threshold :$threshold_power limit: $limit_power"
+
+##########################################
+#### GET EPOCHS OF SWR ACTIVITY       ####
+##########################################
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    epochs $session.swr_power $threshold_power $limit_power -p > $session.swr_epochs ## start peak end power
+done
+
+##########################################
+##### DETECT THE CYCLES              #####
+##########################################
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    cat /tmp/channel_list.$$ | 
+    while read tetrode channel
+    do
+	cat $session.swr_epochs | cut -d " " -f 1,3 > /tmp/$session.swr_int.$$
+	oscillations_in_intervals $session$extension $num_channels $channel $sampling_rate $swr_low_osc $swr_high_osc /tmp/$session.swr_int.$$ -z > $session.swr.$tetrode
+    done
+done
+
+########################################################
+######  MAKE THE BIG FILES FOR THE ENTIRE REC DAY  #####
+########################################################
+rm -f $1.swr_epochs $1.swr.*
+i=0
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    ## get the res ofset for each session
+    if [ "$i" != "0" ]
+    then
+	ofset=`cat $1.resofs | head -n $i | tail -n 1`
+    else
+	ofset=0
+    fi
+    i=$((i+1))
+    cat $session.swr_epochs | awk '{print $1+'$ofset',$2+'$ofset',$3+'$ofset',$4}' >> $1.swr_epochs
+    cat /tmp/channel_list.$$ | 
+    while read tetrode channel
+    do
+       ## add the ofset and make the day file
+	cat $session.swr.$tetrode |  awk '{print $1+'$ofset',$2+'$ofset'}' >> $1.swr.$tetrode
+    done
+done
+rm /tmp/*.$$
+

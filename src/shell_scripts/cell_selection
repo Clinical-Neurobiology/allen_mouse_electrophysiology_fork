@@ -1,0 +1,169 @@
+#! /bin/sh
+
+# GOAL: select cells base on cell type and brain area
+# with option -c, the program take 2 arguments and selection is only based on cell_type
+# arg : filebase
+#
+#  
+
+cflag=
+rflag=
+eflag=
+while getopts cre name
+do
+    case $name in
+	c)
+	    cflag=1;;
+	r)
+	    rflag=1;;
+	e)
+	    eflag=1;;
+	*)  echo $0 list the cells of a given type>&2
+	    echo Usage: $0  [-c][-r] filebase cell_type region >&2
+	    echo "-c = cell_type, with this option, the program takes only 2 arg">&2
+	    echo "-r = region, with this option, the program takes only 2 arg">&2
+	    echo "-e = cell_type must match exactly what is in .des file, e.g. when selecting p, ps won't be selected.">&2
+	    echo "the option must come before the other arguments">&2
+            exit 2;;
+    esac
+done
+
+
+if [ "$cflag" = "1" ]
+then
+    shift $((OPTIND-1))
+    if [ ! "$#" = "2" ]
+    then
+	echo "$0 select cells based on cell_type, when used with -c, argv=$#" >&2
+	echo "$0 need arg filebase cell_type" >&2
+	exit 1
+    fi
+fi
+
+
+if [ "$rflag" = "1" ]
+then
+    shift $((OPTIND-1))
+    if [ ! "$#" = "2" ]
+    then
+	echo "$0 select cells based on region, when used with -r, argv=$#" >&2
+	echo "$0 need arg filebase region" >&2
+	exit 1
+    fi
+fi
+
+if [ "$eflag" = "1" ] && [ "$cflag" = "" ] 
+then
+    shift $((OPTIND-1))
+fi
+
+
+
+
+
+if [ "$cflag" = "" ] && [ "$rflag" = "" ]
+then
+    if [ ! "$#" = "3" ]
+    then
+	echo "$0 select cells based on cell_type and region" >&2
+	echo "$0 need arg filebase cell_type region" >&2
+	echo "-c option= the program takes 2 arg and only look for cell type" >&2
+	echo "-r option= the program takes 2 arg and only look for region" >&2
+	echo "-e option= the description given must match exaclty what is in the .des file" >&2
+	echo "the option must come before the filebase" >&2
+	exit 1
+    fi
+fi
+
+if [ "$cflag" = "1" ] && [ "$rflag" = "1" ]
+then
+    echo "$0 can only take one option: -c or -r " >&2
+    echo "option should come before regular arguments " >&2
+    exit 1
+fi
+
+if [ "$rflag" = "1" ] && [ "$eflag" = "1" ]  
+then
+    echo "$0, it makes no sense to use -e with -r " >&2
+    exit 1
+fi
+
+for i in $1.desel $1.des $1.res $1.clu
+do
+    if [ ! -e $i ]
+    then
+	echo "$0 $i file is missing" >&2
+	exit 1
+    fi
+done
+
+
+## make sure that the des file has the right lenght
+lines=`cat $1.des | wc -l`
+num_cell_total=`cat $1.clu | head -n 1 | awk '{print $1-1}'`
+if [ "$lines" != "$num_cell_total" ]
+then
+    echo "$0: the number of lines in $1.des is not equal to number of clu-1 in $1.clu" >&2
+    exit 1
+fi
+
+if [ "$cflag" = "" ] && [ "$rflag" = "" ]
+then ## select based on cell type and region
+    num_cell_total=`cat $1.clu | head -n 1`
+    seq 2 $num_cell_total > /var/tmp/list.$$
+    kev_clu_to_tetrode $1 /var/tmp/list.$$ | cut -d " " -f 1 > /var/tmp/tet.$$
+    paste -d " " /var/tmp/tet.$$ /var/tmp/list.$$ $1.des  > /var/tmp/tet_clu_type.$$
+    num_tetrodes_total=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+    seq 1 $num_tetrodes_total > /var/tmp/tetrode.$$
+    paste -d " " /var/tmp/tetrode.$$ $1.desel > /var/tmp/tet_region.$$
+
+    if [ "$eflag" = "" ] 
+    then
+	cat /var/tmp/tet_clu_type.$$ | 
+	while read tet clu type
+	do
+	    region=`cat /var/tmp/tet_region.$$ | grep "^$tet " | cut -d " " -f 2`
+	    echo $type $region $clu
+	done | grep "^$2" | awk '{if ($2=="'$3'") print $3}'
+    else
+	cat /var/tmp/tet_clu_type.$$ | 
+	while read tet clu type
+	do
+	    region=`cat /var/tmp/tet_region.$$ | grep "^$tet " | cut -d " " -f 2`
+	    echo $type $region $clu
+	done  | awk '{if ($1=="'$2'") print $0}' | awk '{if ($2=="'$3'") print $3}'
+    fi
+fi
+
+
+
+
+if [ "$cflag" = "1" ]
+then ## select based on cell type 
+    num_cell_total=`cat $1.clu | head -n 1`
+    seq 2 $num_cell_total > /var/tmp/list.$$
+    if [ "$eflag" = "" ] 
+    then
+	paste -d " " $1.des /var/tmp/list.$$ | grep "^$2" | cut -d " " -f 2
+    else
+	paste -d " " $1.des /var/tmp/list.$$ | awk '{if($1=="'$2'")print $0}' | cut -d " " -f 2
+    fi
+fi
+if [ "$rflag" = "1" ]
+then ## select based on region
+    num_cell_total=`cat $1.clu | head -n 1`
+    seq 2 $num_cell_total > /var/tmp/list.$$
+    kev_clu_to_tetrode $1 /var/tmp/list.$$ | cut -d " " -f 1 > /var/tmp/tet.$$
+    paste -d " " /var/tmp/tet.$$ /var/tmp/list.$$ $1.des > /var/tmp/tet_clu_type.$$
+    num_tetrodes_total=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+    seq 1 $num_tetrodes_total > /var/tmp/tetrode.$$
+    paste -d " " /var/tmp/tetrode.$$ $1.desel > /var/tmp/tet_region.$$
+    cat /var/tmp/tet_clu_type.$$ | 
+    while read tet clu type
+    do
+	region=`cat /var/tmp/tet_region.$$ | grep "^$tet " | cut -d " " -f 2`
+	echo $region $clu
+    done | awk '{if($1=="'$2'") print $0}' | cut -d " " -f 2
+fi
+
+rm /var/tmp/*$$

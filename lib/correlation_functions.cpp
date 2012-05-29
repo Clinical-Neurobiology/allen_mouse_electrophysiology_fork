@@ -1,0 +1,1465 @@
+/*****************************************************************
+File containing functions to do auto or cros correlation 
+******************************************************************/
+#include <assert.h>
+#include <iostream>
+#include "libelectro.h"
+using namespace std;
+void print_auto(int clu_no,
+		int*histo,
+		int histo_size,
+		double res_per_bin)
+{
+  /* print autocorrelations to terminal */
+  double start=0-(res_per_bin*histo_size/2);
+  for (int i = 0; i < histo_size; i++)
+    {
+      cout << clu_no << " " << start+res_per_bin*i << " " << histo[i] << '\n';
+    }
+}
+void print_auto(int clu_no,
+		double*histo,
+		int histo_size,
+		double res_per_bin)
+{
+  /* print autocorrelations to terminal */
+  double start=0-(res_per_bin*histo_size/2);
+  for (int i = 0; i < histo_size; i++)
+    {
+      cout << clu_no << " " << start+res_per_bin*i << " " << histo[i] << '\n';
+    }
+}
+void normalization_histogram(int *histo,
+			     double *normalized_histo,
+			     int histo_size)
+{
+  /* normalize histogram to maximum value = 1 */
+  int max=0;
+  for (int i = 0 ; i < histo_size; i++)
+    {
+      if (histo[i] > max)
+	{max=histo[i];}
+    }
+  for (int i = 0 ; i < histo_size; i++)
+    {
+      normalized_histo[i]=(double)histo[i]/(double)max;
+    }
+}
+void normalization_histogram(double *histo,
+			     double *normalized_histo,
+			     int histo_size)
+{
+  /* normalize histogram to maximum value = 1 */
+  double max=0;
+  for (int i = 0 ; i < histo_size; i++)
+    {
+      if (histo[i] > max)
+	{max=histo[i];}
+    }
+  for (int i = 0 ; i < histo_size; i++)
+    {
+      normalized_histo[i]=histo[i]/max;
+    }
+}
+void normalization_histogram(double *histo,
+			     int histo_size)
+{
+  /* normalize histogram to maximum value = 1 */
+  double max=0;
+  for (int i = 0 ; i < histo_size; i++)
+    {
+      if (histo[i] > max)
+	{max=histo[i];}
+    }
+  for (int i = 0 ; i < histo_size; i++)
+    {
+      histo[i]=histo[i]/max;
+    }
+}
+double cofiring(string prog_name,
+		int clu1,
+		int clu2,
+		int* res,
+		int* clu,
+		int res_lines,
+		int window_size, // res value
+		int *start_interval_index,
+		int* end_interval_index,
+		int interval_lines)
+{
+  /* calculate the number of cofiring events between two cells */
+  double cofiring;
+  int half_window=window_size/2;
+  cofiring=0;
+  for(int inter = 0; inter < interval_lines; inter++) ///every interval 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes in int
+	{
+	  // if cell1[i] fires
+	  if (clu[j] == clu1)
+	    {
+	      // check if there is a spike from cell2[i] in the window_size_res
+	      // check backwark, within the interval and within the time window_size_res
+	      for (int k = j-1; (k >= start_interval_index[inter]) && (res[k] > res[j] - half_window); k--)
+		{
+		  if (clu[k] == clu2)
+		    {
+		      cofiring++;
+		    }
+		}
+	      // check forward
+	      // check forward within the interval and within the time window_size_res
+	      for (int k = j+1; k < end_interval_index[inter] && (res[k] < res[j] + half_window); k++)
+		{
+		  if (clu[k] == clu2)
+		    {
+		      cofiring++;
+		    }
+		}
+	    }
+	}      
+    }
+  return cofiring;
+}
+double anti_cofiring(string prog_name,
+		     int clu1,
+		     int clu2,
+		     int* res,
+		     int* clu,
+		     int res_lines,
+		     int window_size, // res value
+		     int *start_interval_index,
+		     int* end_interval_index,
+		     int interval_lines)
+{
+  // calculate the number of anti-cofiring events between two cells 
+  // number of time that cell1 or cell2 fires without the other cell
+  /* return the (cofiring-non_cofiring)/(cofiring+non_cofiring) */
+  bool cofi;
+  double anti_cofiring;
+  int half_window=window_size/2;
+  anti_cofiring=0;
+  for(int inter = 0; inter < interval_lines; inter++) ///every interval 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes in int
+	{
+	  // if cell1[i] fires
+	  if (clu[j] == clu1)
+	    {
+	      cofi=false;
+	      // check if there is a spike from cell2[i] in the window_size_res
+	      // check backwark, within the interval and within the time window_size_res
+	      for (int k = j; (k >= start_interval_index[inter]) && (res[k] > res[j] - half_window); k--)
+		{
+		  if (clu[k] == clu2)
+		    {
+		      cofi=true;
+		    }
+		}
+	      // check forward
+	      // check forward within the interval and within the time window_size_res
+	      for (int k = j; k < end_interval_index[inter] && (res[k] < res[j] + half_window); k++)
+		{
+		  if (clu[k] == clu2)
+		    {
+		      cofi=true;
+		    }
+		}
+	      if (cofi==false)
+		{
+		  anti_cofiring++;
+		}
+	    }
+	  // if cell2[i] fires
+	  if (clu[j] == clu2)
+	    {
+	      cofi=false;
+	      // check if there is a spike from cell1[i] in the window_size_res
+	      // check backwark, within the interval and within the time window_size_res
+	      for (int k = j; (k >= start_interval_index[inter]) && (res[k] > res[j] - half_window); k--)
+		{
+		  if (clu[k] == clu1)
+		    {
+		      cofi=true;
+		    }
+		}
+	      // check forward
+	      // check forward within the interval and within the time window_size_res
+	      for (int k = j; k < end_interval_index[inter] && (res[k] < res[j] + half_window); k++)
+		{
+		  if (clu[k] == clu1)
+		    {
+		      cofi=true;
+		    }
+		}
+	      if (cofi==false)
+		{
+		  anti_cofiring++;
+		}
+	    }
+	}      
+    }
+  return anti_cofiring;
+}
+
+
+double cofiring_probability(string prog_name,
+			    int clu1,
+			    int clu2,
+			    int* res,
+			    int* clu,
+			    int res_lines,
+			    int window_size, // res value
+			    int *start_interval_index,
+			    int* end_interval_index,
+			    int interval_lines)
+{
+  /* calculate the probability that of having a spike of cell 2 when cell 1 fires */
+  double cofiring;
+  double num_events;
+  int half_window=window_size/2;
+  cofiring=0;
+  num_events=0;
+  for(int inter = 0; inter < interval_lines; inter++) ///every interval 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes in int
+	{
+	  // if cell1[i] fires
+	  if (clu[j] == clu1)
+	    {
+	      num_events++;
+	      // check if there is a spike from cell2[i] in the window_size_res
+	      // check backwark, within the interval and within the time window_size_res
+	      for (int k = j; (k >= start_interval_index[inter]) && (res[k] > res[j] - half_window); k--)
+		{
+		  if (clu[k] == clu2)
+		    {
+		      cofiring++;
+		    }
+		}
+	      // check forward
+	      // check forward within the interval and within the time window_size_res
+	      for (int k = j; k < end_interval_index[inter] && (res[k] < res[j] + half_window); k++)
+		{
+		  if (clu[k] == clu2)
+		    {
+		      cofiring++;
+		    }
+		}
+	    }
+	}      
+    }
+  if (num_events==0)
+    {
+      return 0;
+    }
+  else
+    {
+      return cofiring/num_events;
+    }
+}
+double cofiring_probability_both_cells(string prog_name,
+				       int clu1,
+				       int clu2,
+				       int* res,
+				       int* clu,
+				       int res_lines,
+				       int window_size, // res value
+				       int *start_interval_index,
+				       int* end_interval_index,
+				       int interval_lines)
+{
+  /* return the (cofiring-non_cofiring)/(cofiring+non_cofiring) */
+  bool cofi;
+  double cofiring;
+  double non_cofiring;
+  int half_window=window_size/2;
+  cofiring=0;
+  non_cofiring=0;
+  for(int inter = 0; inter < interval_lines; inter++) ///every interval 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes in int
+	{
+	  // if cell1[i] fires
+	  if (clu[j+1] == clu1)
+	    {
+	      cofi=false;
+	      // check if there is a spike from cell2[i] in the window_size_res
+	      // check backwark, within the interval and within the time window_size_res
+	      for (int k = j; (k >= start_interval_index[inter]) && (res[k] > res[j] - half_window); k--)
+		{
+		  if (clu[k+1] == clu2)
+		    {
+		      cofi=true;
+		    }
+		}
+	      // check forward
+	      // check forward within the interval and within the time window_size_res
+	      for (int k = j; k < end_interval_index[inter] && (res[k] < res[j] + half_window); k++)
+		{
+		  if (clu[k+1] == clu2)
+		    {
+		      cofi=true;
+		    }
+		}
+	      if (cofi==true)
+		{
+		  cofiring++;
+		}
+	      else
+		{
+		  non_cofiring++;
+		}
+	    }
+	  // if cell2[i] fires
+	  if (clu[j+1] == clu2)
+	    {
+	      cofi=false;
+	      // check if there is a spike from cell1[i] in the window_size_res
+	      // check backwark, within the interval and within the time window_size_res
+	      for (int k = j; (k >= start_interval_index[inter]) && (res[k] > res[j] - half_window); k--)
+		{
+		  if (clu[k+1] == clu1)
+		    {
+		      cofi=true;
+		    }
+		}
+	      // check forward
+	      // check forward within the interval and within the time window_size_res
+	      for (int k = j; k < end_interval_index[inter] && (res[k] < res[j] + half_window); k++)
+		{
+		  if (clu[k+1] == clu1)
+		    {
+		      cofi=true;
+		    }
+		}
+	      if (cofi==true)
+		{
+		  cofiring++;
+		}
+	      else
+		{
+		  non_cofiring++;
+		}
+	    }
+	}      
+    }
+  if (non_cofiring==0&&cofiring==0)
+    {
+      return 0;
+    }
+  else
+    {
+      return (cofiring-non_cofiring)/(cofiring+non_cofiring);
+    }
+}
+
+bool instantaneous_firing_rate(string prog_name,
+			       int* res,
+			       int* clu,
+			       int res_lines,
+			       int window_size,
+			       double* firing_rate,
+			       int* start_interval_index,
+			       int* end_interval_index,
+			       int interval_lines,
+			       int sampling_rate_res)
+{
+  /* return the instatenous firing rate of each spike cells for different intervals */
+  if (window_size%2!=0)
+    {
+      cerr << "window_size needs to be an even number\n";
+      cerr << prog_name << " function instantaneous_firing_rate";
+      return false;
+    }
+  int k;
+  int num_spikes_backward;
+  int num_spikes_forward;
+  int num_spikes;
+  double window_sec=(double)window_size/sampling_rate_res;
+  set_array_to_value(firing_rate,res_lines,-1.0);
+  /// for every interval
+  for(int inter = 0; inter < interval_lines; inter++) 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes within interval
+	{
+	  num_spikes_backward=0; // count that spike
+	  num_spikes_forward=0;
+	  // check backwark for spikes of same cell
+	  for (k = j-1; (res[k] > res[j] - window_size/2) &&(k>=0); k--)
+	    {
+	      if (clu[k] == clu[j])
+		{
+		  num_spikes_backward++;
+		}
+	    }
+	  // check forward
+	  for (k = j+1;(res[k] < res[j] + window_size/2)&&(k<res_lines); k++)
+	    {
+	      if (clu[k] == clu[j])
+		{
+		  num_spikes_forward++;
+		}
+	    }
+	  num_spikes=num_spikes_backward+num_spikes_forward;
+	  if (num_spikes>100)
+	    {
+	      cerr << "there is a fucking bug in instantaneous_firing_rate function\n";
+	      cerr <<num_spikes_backward << " " << num_spikes_forward << " "  << num_spikes << " " << firing_rate[j] << '\n';
+	      firing_rate[j]=0;
+	    }
+	  firing_rate[j]=num_spikes/window_sec;
+	}
+    }
+    
+  return true;
+}
+
+int number_valid_windows(string prog_name,
+			 int* res,
+			 int res_lines,
+			 int* start_interval_index,
+			 int* end_interval_index,
+			 int interval_lines,
+			 int window_size_res)
+{
+  int win = 0;
+  int diff;
+  for (int i = 0; i < interval_lines;i++)
+    {
+      assert(start_interval_index[i]<res_lines);
+      assert(end_interval_index[i]<=res_lines);
+      diff=res[end_interval_index[i]-1]-res[start_interval_index[i]];
+      win=win+diff/window_size_res;
+    }
+  return win;
+}
+
+
+bool  number_spikes_per_cell_in_windows(string prog_name,
+					int* res,
+					int* clu,
+					int res_lines,
+					int window_size_res,
+					int * cell_list,
+					int number_cells,
+					double* firing_rate_in_windows,
+					int firing_rate_in_windows_lines,
+					int* start_interval_index,
+					int* end_interval_index,
+					int interval_lines,
+					int& num_valid_windows)
+{
+  // returns an array with the number of valid spikes in a array of time windows
+  // the function works only on the intervals given
+ 
+  // WARNING: the res value should not be set to -1 before using this function //
+ 
+  // tested for number of spike included against firing_rate -a.
+
+  int win=0;
+  int start_win, end_win, start_win_index,res_index;
+  int num_windows=firing_rate_in_windows_lines/number_cells;
+  double* pt;
+  set_array_to_value (firing_rate_in_windows,firing_rate_in_windows_lines,0);
+  
+  // we do it cell by cell
+  for (int i = 0; i < number_cells; i++)
+    {
+      // get a pointer to store fr of that cell
+      pt=firing_rate_in_windows+(i*num_windows);
+      win=0;
+
+      // loop for each interval
+      for (int j = 0; j < interval_lines;j++)
+	{
+	  
+	  // set the first window at the beginning of interval
+	  start_win_index=start_interval_index[j];
+	  start_win=res[start_interval_index[j]];
+	  end_win=start_win+window_size_res;
+
+	  if(end_interval_index[j]==res_lines)
+	    {
+	      end_interval_index[j]=end_interval_index[j]-1;
+	    }
+
+
+	  // as long as the beginning of the window is within the interval
+	  // warning: the end of window might be after the end of interval, 
+	  // but the spike occurring after the end of the interval won't be added
+	  while(start_win<res[end_interval_index[j]])
+	    {
+	      // get number of spikes that fall in window and interval
+	      res_index=start_win_index;
+	      while (res[res_index]<end_win&&res[res_index]<res[end_interval_index[j]])
+		{
+		  if(clu[res_index]==cell_list[i])
+		    {
+		      pt[win]++;
+		    }
+		  res_index++; //next res value
+		}
+	      // move to the next window
+	      start_win=end_win;
+	      end_win=start_win+window_size_res;
+	      start_win_index=res_index;
+	      win++;
+	    }
+	}
+    }
+  num_valid_windows=win;
+
+  return true;
+}
+
+bool  number_spikes_per_cell_in_windows(string prog_name,
+				       int* res,
+				       int* clu,
+				       int res_lines,
+				       int window_size_res,
+				       int * cell_list,
+				       int number_cells,
+				       double* firing_rate_in_windows,
+					int firing_rate_in_windows_lines)
+{
+  // returns an array with the firing rate of the cell list in a list of window
+  // the function works only on the intervals given
+
+  // will start at beginning of res until the end
+  int num_windows=firing_rate_in_windows_lines/number_cells;
+  double* pt;
+  set_array_to_value (firing_rate_in_windows,firing_rate_in_windows_lines,0);
+  
+  // we do it cell by cell
+  for (int i = 0; i < number_cells; i++)
+    {
+      // get a pointer to store fr of that cell
+      pt=firing_rate_in_windows+(i*num_windows);
+      // loop for all res values
+      for (int j = 0; j < res_lines;j++)
+	{
+	  if (clu[j]==cell_list[i]&&res[j]!=-1)
+	    {
+	      pt[res[j]/window_size_res]++;
+	    }
+	}
+    }
+  return true;
+}
+
+
+void autocorrelation(int clu_no, // cell of interest
+		     int* clu,  
+		     int* res, 
+		     int res_lines,
+		     int* histo, // pointer to one histogram
+		     int histo_size, // histo_size
+		     int window_size) // size of the window_size in res value
+{
+  /* calculate the autocorreltation of a cell */
+  for (int i = 0 ; i < histo_size; i++)
+    {
+      histo[i]=0;
+    }
+  
+  if (histo_size%2!=0)
+    {
+      cerr << "function void autocorrelation() \n"
+	   << "histo_size should divide by 2\n"
+	   << "was "<< histo_size << "\n"  
+	   << "no autocorrelation was made \n";
+      return;
+    }
+
+  if (histo_size<=0)
+    {
+      cerr << "function void autocorrelation() \n"
+	   << "histo_size <= 0\n"
+	   << "no autocorrelation was made \n";
+      return;
+    }
+  // autocorrelation for all the data
+  int time_diff;
+  int index, k;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (double)(max - min)/histo_size; // bin_size
+  // set to 0
+  for (int j = 0; j < res_lines; j++)
+    {
+      if (clu[j] == clu_no)
+	{
+	  // check if there is a spike from the same cell in the window_size
+	  // check backwark
+	  for (k = j-1; (res[k] > res[j] - window_size/2) &&(k>=0); k--)
+	    {
+	      if (clu[k] == clu_no)
+		{
+		  time_diff = res[j] - res[k];
+		  index = (int)(time_diff/interval + histo_size/2);
+		  assert (index >= 0 && index < histo_size);
+		  histo[index]++;
+
+		}
+	    }
+	  // check forward
+	  for (k = j+1;(res[k] < res[j] + window_size/2)&&(k<res_lines); k++)
+	    {
+	      if (clu[k] == clu_no)
+		{
+		  time_diff = res[j] - res[k];
+		  index =(int)( time_diff/interval + histo_size/2);
+		  assert (index >= 0 && index < histo_size);
+		  histo[index]++;
+		}
+	    }
+	}
+    }
+}
+int autocorrelation(int clu_no, // cell of interest
+		    int* clu,  
+		    int* res, 
+		    int res_lines,
+		    double* histo, // pointer to one histogram
+		    int histo_size, // histo_size
+		    int window_size, // size of the window_size in res value
+		    int* start_interval_index,
+		    int* end_interval_index,
+		    int interval_lines)
+{
+  /* caculates the autocorrelation of a cell within intervals, return total number of counts in autocorrelation */
+  int count=0;
+  int time_diff;
+  int index,k;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (double)(max - min)/histo_size; // bin_size
+  
+  // set to 0
+  for (int i = 0 ; i < histo_size; i++)
+    {
+      histo[i]=0;
+    }
+   /// for every interval
+  for(int inter = 0; inter < interval_lines; inter++) 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes within interval
+	{
+	  // if cell of interest fires
+	  if (clu[j] == clu_no)
+	    {
+	      count++;
+	      // check if there is a spike from the same cell in the window_size
+	      // check backwark
+	      for (k = j-1; (k >= start_interval_index[inter]) && (res[k] > res[j] - window_size/2); k--)
+		{
+		  if (clu[k] == clu_no)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		}
+	      // check forward
+	      for (k = j+1; k < end_interval_index[inter] && (res[k] < res[j] + window_size/2); k++)
+		{
+		  if (clu[k] == clu_no)
+		    {
+		      time_diff = res[k] - res[j];
+		      index =(int)( time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		}
+	    }
+	}
+    }
+  return count;
+ }
+void probability_autocorrelation(int clu_no, // cell of interest
+				 int* clu,  
+				 int* res, 
+				 int res_lines,
+				 double* histo, // pointer to one histogram
+				 int histo_size, // histo_size
+				 int window_size, // size of the window_size in res value
+				 int* start_interval_index,
+				 int* end_interval_index,
+				 int interval_lines)
+{
+  /* calculate the probability autocorrelation within intervals */
+  int count=0;
+  count=autocorrelation(clu_no, // cell of interest
+			clu,  
+			res, 
+			res_lines,
+			histo, // pointer to one histogram
+			histo_size, // histo_size
+			window_size, // size of the window_size in res value
+			start_interval_index,
+			end_interval_index,
+			interval_lines);
+  for (int i = 0; i < histo_size; i++)
+    {
+      if (histo[i]!=0)
+	{
+	  histo[i]=histo[i]/count;
+	}
+      else
+	{
+	  histo[i]=0;
+	}
+    }
+}
+
+int probability_spikes_per_event(string prog_name,
+				 int* cells,
+				 int cell_lines,
+				 int* clu,  
+				 int* res,
+				 int res_lines,
+				 int* start_event_index,
+				 int*  end_event_index,
+				 int events_lines,
+				 double* histo, 
+				 int max_spikes_per_event, 
+				 int* start_interval_index,
+				 int* end_interval_index,
+				 int interval_lines)
+{
+  /* make probability histograms for a list of cells, probability to get events with a given number of spikes*/
+  double* one_histo;
+  int* res_mod; // modified
+  int count;
+  res_mod = new int[res_lines];
+  // copy res into res_mod
+  for (int i = 0; i < res_lines; i++)
+    {
+      res_mod[i]=res[i];
+    }
+
+  // set the res value outside the interval_index to -1 
+  // done so we dont care about these spikes outside intervals
+  if (set_res_outside_interval_to_minus_one(interval_lines, start_interval_index,end_interval_index,res_lines, res_mod)==false)
+    {
+      cerr << prog_name << "problem with set_res_outside_interval_to_minus_one() in  probability_spikes_per_event\n";
+      return 1; 	
+    }
+  // set histo to 0
+  for (int i = 0; i < cell_lines; i++)
+    {
+      one_histo=histo+(max_spikes_per_event+1)*i;
+      for (int j = 0 ; j < max_spikes_per_event+1; j++)
+	{
+	  one_histo[j]=0;
+	}
+    }
+  
+  /// for every events
+  for(int inter = 0; inter < events_lines; inter++) 
+    {
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  count=0;
+	  one_histo=histo+(max_spikes_per_event+1)*i;
+	  for (int j = start_event_index[inter]; j <= end_event_index[inter]; j++) // for every spikes within events
+	    {
+	      // if cell of interest fires, and the res value is within intervals of interest (not -1)
+	      if (clu[j] == cells[i]&& res_mod[j]!=-1)
+		{
+		  count++;
+		}
+	    }
+	  // add the histogram
+	  if(count<=max_spikes_per_event)
+	    {
+	      one_histo[count]++;
+	    }
+	}
+    }
+
+  // divide the histogram by the total number of events
+  if(events_lines>0)
+    {
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  one_histo=histo+(max_spikes_per_event+1)*i;
+	  for (int j = 0 ; j < max_spikes_per_event+1; j++)
+	    {
+	      one_histo[j]=one_histo[j]/events_lines;
+	    }
+	}
+    }
+  delete[] res_mod;
+  return 0;
+}
+
+
+
+int cross_correlation_events(string prog_name,
+			     int* cells,
+			     int cell_lines,
+			     int* clu,  
+			     int* res, 
+			     int res_lines,
+			     int* events,
+			     int events_lines,
+			     double* histo, // pointer to all histograms
+			     int histo_size, // one histo size
+			     int window_size, // size of the window_size in res value
+			     int* start_interval_index, 
+			     int* end_interval_index, 
+			     int interval_lines) 
+{
+  /* make crosscorrelation histograms for a list of cells, spikes around list of events */
+  int* start_events_index;
+  int* end_events_index;
+  int* start_events;
+  int* end_events;
+  double* one_histo;
+  int* res_mod; // modified
+  int time_diff;
+  int index;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (max-min)/(double)histo_size; // bin_size
+  // get the res_index for beginning and end of the events windows
+  start_events = new int[events_lines];
+  end_events = new int[events_lines];
+  start_events_index = new int[events_lines];
+  end_events_index = new int[events_lines];
+  res_mod = new int[res_lines];
+  // copy res into res_mod
+  for (int i = 0; i < res_lines; i++)
+    {
+      res_mod[i]=res[i];
+    }
+
+  // set the res value outside the interval_index to -1 
+  // done so we dont care about these spikes outside intervals
+  if (set_res_outside_interval_to_minus_one(interval_lines, start_interval_index,end_interval_index,res_lines, res_mod)==false)
+    {
+      cerr << prog_name << "problem with set_res_outside_interval_to_minus_one() in cross_correlation_events\n";
+      return 1; 	
+    }
+  // calculate the beginning and end of event windows
+  for (int i = 0; i < events_lines; i++)
+    {
+      start_events[i]=events[i]-window_size/2;
+      end_events[i]=events[i]+window_size/2;
+    }
+
+  // get the index for the event windows
+  if (res_index_for_intervals(prog_name, 
+			      events_lines,
+			      start_events,
+			      end_events, 
+			      res_lines, 
+			      res,
+			      start_events_index,
+			      end_events_index)==false)
+    {return 1;}
+
+  // set histo to 0
+  for (int i = 0; i < cell_lines; i++)
+    {
+      one_histo=histo+(histo_size*i);
+      for (int j = 0 ; j < histo_size; j++)
+	{
+	  one_histo[j]=0;
+	}
+    }
+  /// for every events
+  for(int inter = 0; inter < events_lines; inter++) 
+    {
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  one_histo=histo+(histo_size*i);
+	  for (int j = start_events_index[inter]; j <= end_events_index[inter]; j++) // for every spikes within events
+	    {
+	      // if cell of interest fires, and the res value is within intervals of interest (not -1)
+	      if (clu[j] == cells[i]&& res_mod[j]!=-1)
+		{
+		  time_diff = res[j] - events[inter];
+		  index = (int)(time_diff/interval+histo_size/2);
+		  assert (index >= 0 && index < histo_size);
+		  one_histo[index]++;
+		}
+	    }
+	}
+    }
+  delete[] start_events_index;
+  delete[] end_events_index;
+  delete[] start_events;
+  delete[] end_events;
+  delete[] res_mod;
+  return 0;
+}
+int cross_correlation_events_firing_rate(string prog_name,
+					 int* cells,
+					 int cell_lines,
+					 int* clu,  
+					 int* res, 
+					 int res_lines,
+					 int* events,
+					 int events_lines,
+					 double* histo, // pointer to all histograms
+					 int histo_size, // one histo size
+					 int window_size, // size of the window_size in res value
+					 int sampling_rate, 
+					 int* start_interval_index, 
+					 int* end_interval_index, 
+					 int* start_interval,
+					 int* end_interval,
+					 int interval_lines) 
+{
+  /* make crosscorrelation around events for a list of cells, print the firing rate */
+  double* one_histo;
+  if(cross_correlation_events(prog_name,
+			      cells,
+			      cell_lines,
+			      clu,  
+			      res,
+			      res_lines,
+			      events,
+			      events_lines,
+			      histo, // pointer to the histograms
+			      histo_size, // histo_size(one_histo size)
+			      window_size,// size of the window in res value
+			      start_interval_index,
+			      end_interval_index,
+			      interval_lines)!=0) 
+    {return 1;}
+  // now get the valid time in ms in each bin of the histogram
+  int start_events;
+  int res_start_bin;
+  int res_end_bin;
+  double interval_res=(double)window_size/histo_size;
+  double interval_ms=(double)interval_res/(double)sampling_rate*1000;
+  double* kernel = new double[histo_size];
+  set_array_to_value(kernel,histo_size,0);
+  double proportion_in;
+ 
+  // for each event
+  for (int i = 0; i < events_lines; i++)
+    {
+      start_events=events[i]-window_size/2;
+      // for each bin of the histo
+      for (int j = 0; j < histo_size; j++)
+	{
+	  res_start_bin=start_events+(interval_res*j);
+	  res_end_bin=res_start_bin+interval_res;
+
+	  // loop for all intervals and check if you get portion of the bin in there
+	  for (int k = 0; k < interval_lines; k++)
+	    {
+	      // go directly to the relevent intervals
+	      while (res_end_bin>end_interval[k]&&k<interval_lines)
+		{
+		  k++;
+		}
+	      // find the proportion of the bin that was in the valid interval and add the time
+	      /// bin:          ****
+	      /// interval:       **********
+	      if (res_start_bin<start_interval[k]&&
+		  res_end_bin>=start_interval[k]&&
+		  res_end_bin<=end_interval[k])
+		{
+		  proportion_in=(res_end_bin-start_interval[k])/(res_end_bin-res_start_bin); //overlap/bin size
+		  kernel[j]=kernel[j]+proportion_in*interval_ms;
+		}
+	      /// bin:              ****
+	      /// interval:       **********
+	      if (res_start_bin>=start_interval[k]&&res_end_bin<=end_interval[k])
+		{
+		  kernel[j]=kernel[j]+interval_ms; // bin entirely in the cycle, add 1
+		}
+	      /// bin:                   ****
+	      /// interval:       **********
+	      if (res_start_bin>=start_interval[k]&&
+		  res_start_bin<=end_interval[k]&&
+		  res_end_bin>end_interval[k])
+		{
+		  proportion_in=(end_interval[k]-res_start_bin)/(res_end_bin-res_start_bin); //overlap/bin size
+		  kernel[j]=kernel[j]+proportion_in*interval_ms;
+		}
+	      /// bin:      *******************
+	      /// interval:    *****
+	      if (res_start_bin<start_interval[k]&&
+		  res_end_bin>end_interval[k])
+		{
+		  proportion_in=(end_interval[k]-start_interval[k])/(res_end_bin-res_start_bin);// interval/bin size
+		  kernel[j]=kernel[j]+proportion_in*interval_ms;
+		}
+	    }
+	}  
+    }
+  
+  // then calculate the firing rate: count/time_sec
+  for (int i = 0; i < cell_lines; i++)
+    {
+      one_histo=histo+(histo_size*i);
+      for (int j = 0 ; j < histo_size; j++)
+	{
+	  one_histo[j]=one_histo[j]/(kernel[j]/1000);
+	}
+    }
+  delete[] kernel;
+  return 0;
+}
+double get_dirty_ratio_autocorrelation(int num_bins_histo,
+				       int *data,
+				       double ms_per_bin)
+{
+  /* return the ratio of number of spikes in refractory period
+     versus number of spikes outside the refractory period
+     
+     can cope with asymetrical autocorrelation
+  */
+  int min_ms_in_auto = 20;
+  double min_ms_per_bin = 0.5;
+  if (ms_per_bin*num_bins_histo < min_ms_in_auto)
+    {
+      cerr << "function get_dirty_ratio_autocorrelation\n"
+	   << "the autocorrelation needs to be at least " 
+	   << min_ms_in_auto << " ms\n";
+      return -1;
+    }
+  if (ms_per_bin < min_ms_per_bin)
+    {
+      cerr << "function get_dirty_ratio_autocorrelation\n"
+	   << "the ms_per_bin needs to be "
+	   << min_ms_per_bin << "ms or less\n";
+      return -1;
+    }
+
+  double ms_to_skip_for_ref=.5; // because can only detect one spike at a time
+                                // and the middle will always be empty even for noise
+  double ms_to_skip_for_non_ref=4; // to make sure we are out of ref period
+                                   
+  double ms_refractory = 1.5;  
+  double ms_non_refractory = 6; 
+  int bin_to_skip_for_ref=(int)(ms_to_skip_for_ref/ms_per_bin);
+  int bin_to_skip_for_non_ref=(int)(ms_to_skip_for_non_ref/ms_per_bin);
+  int num_bins_refractory=(int)(ms_refractory/ms_per_bin);
+  int num_bins_non_refractory=(int)(ms_non_refractory/ms_per_bin);
+
+  int min_refractory_histo_index1=(num_bins_histo/2) - 
+                                  bin_to_skip_for_ref - 
+                                  num_bins_refractory ;
+  int min_refractory_histo_index2=(num_bins_histo/2) + bin_to_skip_for_ref;
+
+   int min_non_refractory_histo_index1=(num_bins_histo/2) -
+                                       bin_to_skip_for_non_ref -
+                                       num_bins_non_refractory;   
+  int min_non_refractory_histo_index2=(num_bins_histo/2) + bin_to_skip_for_non_ref;   
+  
+  int num_spikes_refractory=0;
+  int num_spikes_non_refractory=0;
+  double ratio_numerator;
+  double ratio_denominator;
+
+
+  // left side of histo
+  for(int j = 0 ; j < num_bins_non_refractory; j++)
+    {
+      num_spikes_non_refractory= 
+	num_spikes_non_refractory+data[j+min_non_refractory_histo_index1];
+    }
+  // right side of histo
+  for(int j = 0 ; j < num_bins_non_refractory; j++)
+    {
+      num_spikes_non_refractory= 
+	num_spikes_non_refractory+data[j+min_non_refractory_histo_index2];
+    }
+  // left side of histo
+  for(int j = 0; j < num_bins_refractory; j++)
+    {
+      
+      num_spikes_refractory= 
+	num_spikes_refractory + data[j+min_refractory_histo_index1 ]; 
+    }
+  // right side of histo
+  for(int j = 0; j < num_bins_refractory; j++)
+    {
+      num_spikes_refractory= 
+	num_spikes_refractory + data[j+min_refractory_histo_index2 ];
+    }
+  
+  ratio_numerator=((double)num_spikes_refractory/num_bins_refractory);
+  ratio_denominator= ((double)num_spikes_non_refractory/num_bins_non_refractory);
+  
+  if (ratio_denominator == 0) // no spikes outside the refractory, this measure is nonsense
+    {
+      return -1; 
+    }
+  else
+    {
+      return (ratio_numerator/ratio_denominator);
+    }
+}
+void crosscorrelation(int clu_no1, // cell of interest1
+		      int clu_no2, // cell of interest2
+		      int* clu,  
+		      int* res, 
+		      int res_lines,
+		      double* histo, // pointer to one histogram
+		      int histo_size, // histo_size
+		      int window_size) // size of the window_size in res value
+  
+{
+  /* make crosscorrelation between a pair of cells */
+  int time_diff;
+  int index,k;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (double)(max - min)/histo_size; // bin_size
+  for (int i = 0; i < histo_size; i++)
+    {
+      histo[i] = 0;
+    }
+  for (int j = 0; j < res_lines; j++) // for every spikes
+    {
+      // if cell 1 fires
+      if (clu[j] == clu_no1)
+	{
+	  
+	  // check if there is a spike from cell2 in the window
+	  // check backwark, within the interval and within the time window
+	  
+	  for (k = j-1; (res[k] > res[j] - window_size/2) && (k>-0); k--)
+	    {
+	      if (clu[k] == clu_no2)
+		{
+		  time_diff = res[k] - res[j];
+		  index = (int)(time_diff/interval + histo_size/2);
+		  assert (index >= 0 && index < histo_size);
+		  histo[index]++;
+		}
+	    }
+	  
+	      // check forward within the interval and within the time window
+	  for (k = j+1;(res[k] < res[j] + window_size/2)&&(k<res_lines); k++)
+		{
+		  if (clu[k] == clu_no2)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		  
+		}
+	}
+    }
+}
+void crosscorrelation(int clu_no1, // cell of interest1
+		      int clu_no2, // cell of interest2
+		      int* clu,  
+		      int* res, 
+		      int res_lines,
+		      int* histo, // pointer to one histogram
+		      int histo_size, // histo_size
+		      int window_size) // size of the window_size in res value
+  
+{
+  /* make crosscorrelation between a pair of cells */
+  int time_diff;
+  int index,k;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (double)(max - min)/histo_size; // bin_size
+  for (int i = 0; i < histo_size; i++)
+    {
+      histo[i] = 0;
+    }
+  for (int j = 0; j < res_lines; j++) // for every spikes
+    {
+      // if cell 1 fires
+      if (clu[j] == clu_no1)
+	{
+	  
+	  // check if there is a spike from cell2 in the window
+	  // check backwark, within the interval and within the time window
+	  
+	  for (k = j-1; (res[k] > res[j] - window_size/2) && (k>-0); k--)
+	    {
+	      if (clu[k] == clu_no2)
+		{
+		  time_diff = res[k] - res[j];
+		  index = (int)(time_diff/interval + histo_size/2);
+		  assert (index >= 0 && index < histo_size);
+		  histo[index]++;
+		}
+	    }
+	  
+	      // check forward within the interval and within the time window
+	  for (k = j+1;(res[k] < res[j] + window_size/2)&&(k<res_lines); k++)
+		{
+		  if (clu[k] == clu_no2)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		  
+		}
+	}
+    }
+}
+void crosscorrelation(int clu_no1, // cell of interest1
+		      int clu_no2, // cell of interest2
+		      int* clu,  
+		      int* res, 
+		      int res_lines,
+		      double* histo, // pointer to one histogram
+		      int histo_size, // histo_size
+		      int window_size, // size of the window_size in res value
+		      int* start_interval_index,
+		      int* end_interval_index,
+		      int interval_lines)
+{
+  /* make a crosscorrelation for a pair of cells, within intervals only */
+  int time_diff;
+  int index,k;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (double)(max - min)/histo_size; // bin_size
+  for (int i = 0; i < histo_size; i++)
+    {
+      histo[i] = 0;
+    }
+  for(int inter = 0; inter < interval_lines; inter++)  // for every interval
+    { 
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes
+	{
+	  // if cell 1 fires
+	  if (clu[j] == clu_no1)
+	    {
+	      // check if there is a spike from cell2 in the window
+	      // check backwark, within the interval and within the time window
+	      for (k = j-1; (k >= start_interval_index[inter]) && (res[k] > res[j] - window_size/2); k--)
+		{
+		  if (clu[k] == clu_no2)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		}
+	      // check forward within the interval and within the time window
+	      for (k = j+1; k < end_interval_index[inter] && (res[k] < res[j] + window_size/2); k++)
+		{
+		  if (clu[k] == clu_no2)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		  
+		}
+	    }
+	}
+    }
+}
+void probability_crosscorrelation(int clu_no1, // cell of interest1
+				  int clu_no2, // cell of interest2
+				  int* clu,  
+				  int* res, 
+				  int res_lines,
+				  double* histo, // pointer to one histogram
+				  int histo_size, // histo_size
+				  int window_size, // size of the window_size in res value
+				  int* start_interval_index,
+				  int* end_interval_index,
+				  int interval_lines)
+{
+  /* calculate the probability of crosscorrelation events between pair of cells within intervals */
+  int count = 0;
+  int time_diff;
+  int index,k;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (double)(max - min)/histo_size; // bin_size
+  for (int i = 0; i < histo_size; i++)
+    {
+      histo[i] = 0;
+    }
+  for(int inter = 0; inter < interval_lines; inter++)  // for every interval
+    { 
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes
+	{
+	  // if cell 1 fires
+	  if (clu[j] == clu_no1)
+	    {
+	      count++;
+	      // check if there is a spike from cell2 in the window
+	      // check backwark, within the interval and within the time window
+	      for (k = j-1; (k >= start_interval_index[inter]) && (res[k] > res[j] - window_size/2); k--)
+		{
+		  if (clu[k] == clu_no2)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		}
+	      
+	      // check forward within the interval and within the time window
+	      for (k = j+1; k < end_interval_index[inter] && (res[k] < res[j] + window_size/2); k++)
+		{
+		  if (clu[k] == clu_no2)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		  
+		}
+	    }
+	}
+    }
+  if(count>0)
+    {
+      for (int i = 0; i < histo_size; i++)
+	{
+	  histo[i] = histo[i]/count;
+	}
+    }
+  else
+    {
+      for (int i = 0; i < histo_size; i++)
+	{
+	  histo[i] = 0;
+	}
+    }
+ }
+
+void probability_crosscorrelation_rank(int clu_no1, 
+				       int clu_no2, 
+				       int* clu,
+				       int* res, 
+				       int res_lines,
+				       int rank, 
+				       int* rank_array, 
+				       double* histo,
+				       int histo_size, 
+				       int window_size, 
+				       int* start_interval_index, 
+				       int* end_interval_index, 
+				       int interval_lines)
+{
+  /* calculate the probability of crosscorrelation events between pair of cells within intervals
+     only consider the spike of cell one that have the right rank within a burst
+     code copied from probability_crosscorelation()
+  */
+ int count = 0;
+  int time_diff;
+  int index,k;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (double)(max - min)/histo_size; // bin_size
+  for (int i = 0; i < histo_size; i++)
+    {
+      histo[i] = 0;
+    }
+  for(int inter = 0; inter < interval_lines; inter++)  // for every interval
+    { 
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes
+	{
+	  // if cell 1 fires and spike has the right rank
+	  if (clu[j] == clu_no1 && rank_array[j]==rank)
+	    {
+	      count++;
+	      // check if there is a spike from cell2 in the window
+	      // check backwark, within the interval and within the time window
+	      for (k = j-1; (k >= start_interval_index[inter]) && (res[k] > res[j] - window_size/2); k--)
+		{
+		  if (clu[k] == clu_no2)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		}
+	      
+	      // check forward within the interval and within the time window
+	      for (k = j+1; k < end_interval_index[inter] && (res[k] < res[j] + window_size/2); k++)
+		{
+		  if (clu[k] == clu_no2)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		    }
+		  
+		}
+	    }
+	}
+    }
+  if(count>0)
+    {
+      for (int i = 0; i < histo_size; i++)
+	{
+	  histo[i] = histo[i]/count;
+	}
+    }
+  else
+    {
+      for (int i = 0; i < histo_size; i++)
+	{
+	  histo[i] = 0;
+	}
+    }
+}
+
+
+int get_num_spikes_in_histo(int num_bins,
+			    int* data)
+{
+  /* get the number of spikes in a histogram */
+  int tot= 0;
+  for (int i = 0; i < num_bins; i++)
+    {
+      tot=tot+data[i];
+    }
+  return tot;
+}
+
+void spike_rank_in_burst(int* clu, int* res, int res_lines, int* rank, int burst_length_res_value)
+{
+  int j;
+  for (int i = 0; i < res_lines;i++)
+    {
+      rank[i]=1;  // by default set as the first spike of the burst
+      j=i-1;
+      while(j>=0 && res[i]-res[j]<=burst_length_res_value)
+	{
+	  if(clu[i]==clu[j])
+	    {
+	      rank[i]++;
+	    }
+	  j--;
+	}
+    }
+  return;
+}

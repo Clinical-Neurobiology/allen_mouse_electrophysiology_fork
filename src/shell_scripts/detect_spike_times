@@ -1,0 +1,43 @@
+#!/bin/sh
+if [ "$#" != "3" ]
+then
+    echo "$0 need 3 args,ses_name tetrode_no threshold_flag" >&2
+    exit 1
+fi
+nd=`cat $1.par.$2  | head -n 1 | cut -d " " -f 2` 
+win=`cat $1.par.$2 | head -n 3 | tail -n 1 | cut -d " " -f 2` # lenght of win to integrate the prower spectrum
+no=`cat $1.par.$2  | head -n 1 | cut -d " " -f 1` # no of channels in the file
+bit=`cat $1.par | head -n 1 | cut -d " " -f 2` 
+nd1=$((nd-1))
+
+echo $nd, $win, $no, $bit
+
+echo - >junk
+echo $bit >>junk
+echo $nd >>junk # number of channels of the file
+echo $nd >> junk  # number of channels to detect on
+echo `seq 0 $nd1` >> junk # channels ids to detect
+
+#calculate thershold if the first file is processed
+if [ $3 -eq 1 ]
+then
+    ## I modified the part that give the last arguments to spower ##
+    spower $1.fil - $no $win $bit $nd `cat $1.par.$2 | head -n 2 | tail -n 1` | sbaslin junk >jj.tres.$2
+fi
+
+echo - $1.res.$2 >junk
+echo $nd >>junk # number of channels of the file
+echo $nd >> junk  # number of channels to detect on
+echo `seq 0 $nd1` >> junk # channels ids to detect
+
+echo `awgetxy $1.par.$2 3 1`>> junk  # refractory period of detection
+echo `awgetxy $1.par.$2 4 1` >> junk # set thershold x times the stddev
+cat jj.tres.$2 >>junk #threshold
+echo $bit >>junk #bit no
+
+### print power | look for windows above the power and probably save in res file
+spower $1.fil - $no $win $bit $nd `slistprch $1.par.$2` | sdetect junk
+
+wc -l $1.res.$2 | awk '{ printf "Number of detected spikes: %s\n",$1'}
+
+snpeakb $1 $2

@@ -1,0 +1,245 @@
+#! /bin/sh
+######################################################## Copyright (C) 2010 Kevin Allen
+# GOAL: shell script to do the tape backup automatically
+#
+# two copies of each recording session are made, on tape x copy 1 and tape x copy 2
+#
+# at the moment, the backup is done one session at a time, which is not the fastest
+# because the tapes need to be rewinded and swapped frequently. That could be changed.
+#
+#
+# Author: Kevin Allen
+# Date: 25.09.2010
+########################################################
+
+
+####### function to load to needed tape from tape library#################
+load_tape()
+{
+   #check if the needed tape is in the library and get its slot index in library
+    slot=`cat $par_file | tail -n+4 | awk 'BEGIN{i=1}{if($1=='$current_tape'&&$2=='$current_copy')print i}{i=i+1}' | head -n 1`
+   
+    echo "loading $current_tape $current_copy from $slot, and move to file $current_file" 
+    # if tape not found then stop here
+    if [ "$slot" == "" ]
+    then
+	echo "$0,`date`, $current_tape $current_copy is not loaded in the tape library" >&2
+	echo "$0,`date`, $current_tape $current_copy is not loaded in the tape library" >> $error_file
+	echo "$0, check library or $par_file " >&2
+	echo "$0, check library or $par_file " >> $error_file
+	echo "$0,`date`, You need to change the tapes in the tape library" | mail -s "$0 warning" $email
+	return 1
+    fi
+    
+    ## check if there is a tape loaded
+    is_loaded=`mtx status -f $tape_loader | head -n 2 | tail -n 1 | grep "Empty"`
+    if [ "" != "$is_loaded" ]
+    then
+    # no tape loaded, just load the right tape
+	mtx -f $tape_loader load $slot
+    else
+    # check if the right tape is loaded
+	if ! mtx status -f $tape_loader   | tail -n+2 | head -n 1 | grep "(Storage Element $slot Loaded)" > /dev/null
+	then
+	    # put loaded tape to its original slot
+	    mtx -f $tape_loader unload
+	    # load the right tape
+	    mtx -f $tape_loader load $slot
+	fi
+    fi
+    
+    ## now that the correct tape is loaded, move to correct file within the tape
+    if ! mt -f $tape_driver  rewind
+    then
+	echo "$0, problem rewinding on tape $current_tape $current_copy" >&2 
+       # put loaded tape to its original slot
+	mtx -f $tape_loader unload
+	return 1
+    fi
+    if ! mt -f $tape_driver  fsf $current_file
+    then
+	echo "$0, problem moving to $current_file on tape $current_tape $current_copy" >&2 
+	echo "command: mt -f $tape_driver fsf $current_file">&2
+        # put loaded tape to its original slot
+	mtx -f $tape_loader unload
+	return 1
+    fi
+    return 0
+}
+
+#### shell starts here ####
+#### get the options ####
+sflag=
+sval=
+while getopts s: name
+do
+    case $name in
+      	s)
+	    sflag=1
+	    sval="$OPTARG";;
+	*)  echo $0 makes the tape backup of bindata directories >&2
+	    echo Usage: $0 [-s <session_to_tape>] >&2
+            exit 2;;
+    esac
+done
+shift $(($OPTIND - 1))
+#check if 0 arg
+#echo $#
+if [ "$#" != "0" ]
+then
+    echo $0 makes the tape backup of bindata directories >&2
+    echo $0 needs 0 argv  >&2 
+    exit 1
+fi
+
+tape_loader="/dev/sg3"
+tape_driver="/dev/nst0"
+data_directory="/data/bindata"
+tape_directory="/data/tape"
+par_file="$tape_directory/tape.par"
+status_file="$tape_directory/tape.status"
+error_file="$tape_directory/tape.error"
+max_mb=190000
+email=allen@uni-heidelberg.de
+
+
+# check that files exist and are readable
+for file in $par_file $tape_driver $tape_loader $status_file
+do
+    if [ ! -e $file ]
+    then
+	echo "$0, `date`, $file does not exist" >&2
+	echo "$0, `date`, $file does not exist" >> $error_file
+	exit 1
+    fi
+done
+for file in $par_file $tape_driver $tape_loader $status_file
+do
+    if [ ! -w $file ]
+    then
+	echo "$0, `date`, $file is not writable, you need to change permission" >&2
+	echo "$0, `date`, $file is not writable, you need to change permission" >> $error_file
+	exit 1
+    fi
+done
+
+# get the status
+status=`cat $status_file`
+
+if [ "$status" != "FALSE" ]
+then
+    echo "$0, status: $status, can't run when status is not FALSE" >&2
+    exit 1
+else
+    ## change the status to TRUE, protect against 2 copies of program running at same time
+    echo "TRUE" > $status_file
+fi
+
+if [ "$sflag" = "" ]
+then
+    sessions_to_tape -r  > /tmp/sessions_to_tape.$$ # remove the head when the program has been tested
+else
+    echo $sval > /tmp/sessions_to_tape.$$
+fi
+
+## if have sessions to tape
+if [ -s /tmp/sessions_to_tape.$$ ]
+then
+       
+    # get information from the tape_par
+    current_tape=`cat $par_file | head -n 1 |  cut -d " " -f 1`
+    current_file=`cat $par_file | head -n 1 |  cut -d " " -f 2`
+    mb_so_far=`cat $par_file | head -n 2 | tail -n 1`
+    num_tapes=`cat $par_file | head -n 3 | tail -n 1`
+    
+    echo "sessions to be taped"
+    cat /tmp/sessions_to_tape.$$ | while read ses
+    do
+	echo $ses
+	#move to subject directory
+	mouse=`echo $ses | cut -d "-" -f 1`
+	if  [ ! -d $data_directory/$mouse/$ses ] || [ ! -x $data_directory/$mouse/$ses ]
+	then
+	    echo "$0, `date`, $data_directory/$mouse/$ses is not a directory or no permission" >&2
+	    echo "$0, `date`,  $data_directory/$mouse/$ses is not a directory or no permission" >> $error_file
+	    echo "FALSE" > $status_file
+	    exit 1
+	fi
+	cd $data_directory/$mouse/
+
+	## get the size in mb for that session
+	ses_size_mb=`du -m $ses | awk '{print $1}'`
+	mb_after=$((mb_so_far+ses_size_mb))
+	echo $mb_after
+        # if mb_after is bigger than max_mb, move to the next tape and start at file 0
+	if [ "$mb_after" -gt "$max_mb" ]
+	then
+	    current_tape=$((current_tape+1))
+	    current_file=0
+	    mb_so_far=0
+	fi
+
+	# load the first copy of the tape
+	current_copy=0 ## need to be 0
+	if ! load_tape
+	then
+	    echo "$0, `date`, problem loading the tape $current_tape $current_copy from library"  >&2
+	    echo "$0, `date`, problem loading the tape $current_tape $current_copy from library"  >> $error_file
+	  echo "FALSE" > $status_file
+	  exit 1
+	fi
+	
+	# copy the data on tape
+	if ! tar cfv $tape_driver $ses 2>> $error_file
+	then
+	    echo "$0,`date`, problem with tar cfv $tape_driver $ses, on tape $current_tape $current_copy" >&2
+	    echo "$0,`date`, problem with tar cfv $tape_driver $ses, on tape $current_tape $current_copy" >> $error_file
+	    # put loaded tape to its original slot
+	    mtx -f $tape_loader unload
+	    echo "FALSE" > $status_file
+	    exit 1
+	fi
+	
+	# load the second copy of the tape
+	current_copy=1
+	if ! load_tape
+	then
+	    echo "$0, `date`, problem loading the tape $current_tape $current_copy from library"  >&2
+	    echo "$0, `date`, problem loading the tape $current_tape $current_copy from library"  >> $error_file
+	    echo "FALSE" > $status_file
+	  exit 1
+	fi
+
+	# copy the data on tape
+	if ! tar cfv $tape_driver $ses 2>> $error_file
+	then
+	    echo "$0, problem with tar cfv $tape_driver $ses, on tape $current_tape $current_copy" >&2
+	    echo "FALSE" > $status_file
+	    # put loaded tape to its original slot
+	    mtx -f $tape_loader unload
+	    exit 1
+	fi
+
+	# create tape.$current_tape.$current_file 
+	ls -lR $data_directory/$mouse/$ses/ > /data/tape/tape.$current_tape.$current_file
+	# update mb_so_far to mb_so_far+ses_size_mb
+	mb_so_far=$((mb_so_far+ses_size_mb))
+	# update the current_file to current file +1
+	current_file=$((current_file+1))
+	
+       ## save the par file
+	echo "$current_tape $current_file
+$mb_so_far
+$num_tapes" > /tmp/tape.par.$$
+	cat $par_file | tail -n+4 >> /tmp/tape.par.$$
+	mv /tmp/tape.par.$$ $par_file
+    done
+fi
+
+cat $par_file
+
+## change status to false so that we can rerun the program
+echo "FALSE" > $status_file
+
+cat $par_file | mail -s "$0 parameters" $email
+rm /tmp/*.$$

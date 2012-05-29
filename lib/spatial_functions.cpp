@@ -1,0 +1,4056 @@
+/*****************************************************************
+Functions related to spatial position of the animal
+There are functions for 1 or 2-dimension data (map or histograms)
+******************************************************************/
+#include <string>
+#include <iostream>
+#include <fstream>
+#include <math.h>
+#include <assert.h>
+#include "libelectro.h"
+using namespace std;
+bool is_map_empty(int size,
+		  double* map)
+{
+  // a map is empty when it has only -1 and 0 values
+  for (int i = 0; i < size; i++)
+    {
+      if (map[i]!=0 && map[i]!= -1){return false;}
+    }
+  return true;
+}
+void map_size(double *x_whl,
+	      double *y_whl,
+	      int whl_lines,
+	      int pixels_per_bin_x,
+	      int pixels_per_bin_y,
+	      bool with_x_opt,
+	      bool with_y_opt,
+	      int x_bins_opt,
+	      int y_bins_opt,
+	      int& num_bins_x,
+	      int& num_bins_y,
+	      int& total_bins)
+{
+  // for 2d data
+  // get the largest x and y values in whl data
+  double max_x = 0;
+  double max_y = 0;
+  int pixels_x;
+  int pixels_y;
+  for (int i =0; i < whl_lines; i++)
+    {
+      if(x_whl[i] > max_x)
+	{
+	  max_x = x_whl[i];
+	}
+      if(y_whl[i] > max_y)
+	{
+	  max_y = y_whl[i];
+	}
+    }
+  pixels_x = (int)(max_x+1);
+  pixels_y = (int)(max_y+1);
+  
+  // depending on whether the user gaves values via program's -x and -y options
+  if (with_x_opt==true)
+    {
+      num_bins_x = x_bins_opt;
+    }
+  else
+    {
+      num_bins_x=pixels_x/pixels_per_bin_x + 1; // +1 is in case of residual
+    }
+  if (with_y_opt==true)
+    {
+      num_bins_y = y_bins_opt;
+    }
+  else
+    {  
+      num_bins_y = pixels_y/pixels_per_bin_y + 1; // if someone change the setup
+    }
+  // total size of the map
+  total_bins = num_bins_x*num_bins_y;
+}
+
+void map_size(double *x_whl,
+	      int whl_lines,
+	      int pixels_per_bin_x,
+	      bool with_x_opt,
+	      int x_bins_opt,
+	      int& num_bins_x,
+	      int& total_bins)
+{
+  // for 1d data
+  // get the largest x values in whl data
+  double max_x = 0;
+  int pixels_x;
+  for (int i =0; i < whl_lines; i++)
+    {
+      if(x_whl[i] > max_x)
+	{
+	  max_x = x_whl[i];
+	}
+    }
+  pixels_x = (int)(max_x+1);
+  
+  // depending on whether the user gaves values via program's -x  option
+  if (with_x_opt==true)
+    {
+      num_bins_x = x_bins_opt;
+    }
+  else
+    {
+      num_bins_x=pixels_x/pixels_per_bin_x + 1; // +1 is in case of residual
+    }
+  // total size of the map
+  total_bins = num_bins_x;
+}
+int get_num_spikes_one_cell(string prog_name,
+			    int target_cell,
+			    int start_index,
+			    int end_index,
+			    int* res,
+			    int* clu,
+			    int  res_lines)
+{
+  if (start_index>=res_lines || end_index>=res_lines)
+    {
+      cerr << "get_num_spikes_one_cell called from " << prog_name
+	   << "start_interval or end_interval is >= to res_lines\n"
+	   << "res_lines: " << res_lines
+	   << " start_index: "<< start_index
+	   << " end_index: " << end_index << '\n';
+      return -1;
+    }
+  
+  // get the sum of spikes within the intervals
+  int sum = 0;
+  for (int j = start_index; j <= end_index;j++)
+    {
+      if(clu[j]==target_cell){sum++;}
+    } 
+  return sum;
+}
+int get_num_spikes_one_cell_phase_band(string prog_name,
+				       int target_cell,
+				       int start_index,
+				       int end_index,
+				       int* res,
+				       int* clu,
+				       int  res_lines,
+				       double min_phase,
+				       double max_phase,
+				       double* phase_spike)
+{
+  if (start_index>=res_lines || end_index>=res_lines)
+    {
+      cerr << "get_num_spikes_one_cell_phase_band called from " << prog_name
+	   << "start_interval or end_interval is >= to res_lines\n"
+	   << "res_lines: " << res_lines
+	   << " start_index: "<< start_index
+	   << " end_index: " << end_index << '\n';
+      return -1;
+    }
+  // get the sum of spikes from a cell at a given phase within the intervals
+  int sum = 0;
+  for (int j = start_index; j <= end_index;j++)
+    {
+      if(clu[j]==target_cell&&phase_spike[j]>=min_phase&&phase_spike[j]<max_phase){sum++;}
+    } 
+  return sum;
+}
+
+void get_x_and_y_bin_from_index(int x_bins,
+				int y_bins,
+				int index,
+				int& x_bin,
+				int& y_bin)
+{
+  //index=((bin_x * y_bins) + bin_y)
+  x_bin=index/y_bins;
+  y_bin=index%y_bins;
+}
+int get_index_from_x_and_y_bin(int x_bins,
+			       int y_bins,
+			       int x_bin,
+			       int y_bin)
+{
+  return ((x_bin * y_bins) + y_bin);
+}
+
+
+
+
+void get_x_and_y_position_from_index(int x_bins, // num of bins x
+				     int y_bins, // num of bins y
+				     int x_pixels_per_bin,
+				     int y_pixels_per_bin,
+				     int index,
+				     double& x_position,
+				     double& y_position)
+{
+  int x_bin, y_bin;
+  x_bin=index/y_bins;
+  y_bin=index%y_bins;
+  x_position=(x_bin*x_pixels_per_bin)+((double)x_pixels_per_bin/2);
+  y_position=(y_bin*y_pixels_per_bin)+((double)y_pixels_per_bin/2);
+}
+void get_x_and_y_position_from_res(string prog_name,
+				   int num_bins_x,
+				   int num_bins_y,
+				   int pixels_per_bin_x,
+				   int pixels_per_bin_y,
+				   int res,
+				   double *x_whl,
+				   double *y_whl,
+				   int whl_lines,
+				   int res_samples_per_whl_sample,
+				   double& x_position,
+				   double& y_position)
+{
+  int whl_index;
+  int residual;
+  whl_index = (res / res_samples_per_whl_sample) - 1;
+  if (whl_index >=  whl_lines || (whl_index < 0 && whl_index != -1))
+    {
+      cerr << prog_name << ": whl file is too small for some res value\n" << '\n';
+      cerr << "whl_line: " << whl_lines << "   spk time/res_samples_per_whl_sample: " 
+	   << res/res_samples_per_whl_sample << '\n';
+      cerr << "error from spike_position function" << '\n';
+    }
+  residual = res % res_samples_per_whl_sample;
+  // spikes before the first frame capture
+  if (whl_index == -1)
+    {
+      x_position = x_whl[0];
+      y_position = y_whl[0];
+    }
+  
+  // spikes between the first and last frame capture
+  if ((whl_index < whl_lines -1) && (whl_index != -1))
+    {
+      x_position =
+	x_whl[whl_index] +
+	((x_whl[whl_index+1]- x_whl[whl_index])
+	 /res_samples_per_whl_sample * residual);
+      
+      y_position =
+	y_whl[whl_index] +
+	((y_whl[whl_index+1]- y_whl[whl_index])
+	 /res_samples_per_whl_sample * residual);
+    }
+  
+  // if spikes after the last frame capture
+  if (whl_index == whl_lines -1)
+    {
+      x_position = x_whl[whl_index];
+      y_position = y_whl[whl_index];
+    }
+  
+  
+  // cope with the -1 in whl
+  if (x_whl[whl_index] == -1.0 || x_whl[whl_index+1]==-1.0)
+    {
+      x_position = -1.0;
+      y_position = -1.0;
+    }
+}
+
+void occupency_map(int x_bins, // num of bins x
+		   int y_bins, // num of bins y
+		   int pixels_per_bin_x,
+		   int pixels_per_bin_y,
+		   double *x_whl, 
+		   double *y_whl,
+		   int whl_lines, // num lines in whl data
+		   double *map, // occupency map
+		   double ms_per_sample, // ms per sample for whl data
+		   int *start_interval, // starts of the intervals in res value
+		   int *end_interval, // ends of intervals in res value
+		   int interval_lines, // number of intervals
+		   int res_samples_per_whl_sample)
+{
+  /**********************************************************************
+     Create the occupency map for 2d firing map
+     This add  ms_per_sample for every valid whl value that is in 
+     the intervals given valid whl values outside the intervals 
+     will not be added to occupency map.
+     If a valid whl value is for a period outside intervals,
+     the right proportion of time will be removed
+    
+     There is a minimum time that the animal has to 
+     spend in a bin for it to be valid; see variable min_occ
+
+     Bins that are on there own in space are removed.
+  ************************************************************************/
+  int min_occ = 20; // minimum time spent in a bin
+  
+  // variable to deal with the intervals
+  int res_value_for_whl_sample; // time in res associated with a whl sample
+  int start_res_value; // starting time of a whl sample in res value
+  int end_res_value; // end time of a whl sample
+  int res_value_to_add; // number of res inside the interval
+  int interval_index=0;
+  double time_to_add;
+  int bin_x; // where to add the time in the map
+  int bin_y;
+  // set the map to 0
+  for(int x = 0; x < x_bins; x++)
+    {
+      for(int y = 0; y < y_bins; y++)
+	{
+	  map[(x*y_bins) + y] = 0;
+	}
+    }
+  // loop with the whl data
+  for(int i = 0; i < whl_lines; i++)
+    {
+      if (x_whl[i] != -1.0)
+	{
+	  
+	  // get the begining of the period cover by this whl sample, in res value
+	  res_value_for_whl_sample=(res_samples_per_whl_sample*i)+res_samples_per_whl_sample;
+	  start_res_value=res_value_for_whl_sample-(res_samples_per_whl_sample/2); // start of whl sample
+	  end_res_value=res_value_for_whl_sample+(res_samples_per_whl_sample/2); // end of whl sample
+	  // start with the assumption that time to add is  = 0; as if outside the valid intervals
+	  res_value_to_add=0;
+	  
+	  // then add res_time if there are intervals between start_res_value and end_res_value
+	  while(start_interval[interval_index]<end_res_value && interval_index<interval_lines)
+	    {
+	      if(end_interval[interval_index]>start_res_value) // need to add some time
+		{
+		  // add the total interval time, and then remove what is not overlapping the whl sample
+		  res_value_to_add=end_interval[interval_index]-start_interval[interval_index]; 
+		  
+		  if (start_interval[interval_index]<start_res_value)
+		    {
+		      res_value_to_add=res_value_to_add-(start_res_value-start_interval[interval_index]);
+		    }
+		  if (end_interval[interval_index]>end_res_value)
+		    {
+		      res_value_to_add=res_value_to_add-(end_interval[interval_index]-end_res_value);
+		    }
+		}
+	      interval_index++; // go to the next interval
+	    }
+	  interval_index--;
+	  // calculate the time in ms, and add it to the right bin of the occ map
+	  time_to_add=ms_per_sample*((double)res_value_to_add/res_samples_per_whl_sample);
+	  bin_x = (int) x_whl[i]/pixels_per_bin_x;
+	  bin_y = (int) y_whl[i]/pixels_per_bin_y;
+
+	  // check if it falls in the map
+	  if ((bin_x<x_bins)&&(bin_y<y_bins))
+	    {
+	      assert(((bin_x * y_bins) + bin_y) < (x_bins * y_bins));
+	      map[(bin_x * y_bins) + bin_y]=
+		map[(bin_x * y_bins) + bin_y] +
+		time_to_add;
+	    }
+	}
+    }
+  
+  // set the bins that have less then min_occ ms
+  for(int x = 0; x < x_bins; x++)
+    {
+      for(int y = 0; y < y_bins; y++)
+	{
+	  if (map[(x*y_bins) + y] <= min_occ)
+	    {
+	      map[(x*y_bins) + y] = -1.0;
+	    }
+	}
+    }
+  // remove the bins that are isolated in space
+  int moving_x;
+  int moving_y;
+  int factor=1;
+  int smoothing_line = (factor*2)+1;
+  int moving_index;
+  int adjacent_pos;
+  int index;
+  for(int x = 0; x < x_bins; x++)
+    {
+      for(int y = 0; y < y_bins; y++)
+	{
+	  index = (x*y_bins) + y;
+	  if (map[index] != -1.0)
+	    {
+	      adjacent_pos=0;
+ 	      // move to top left and then add valid bin to data
+	      moving_x = x - factor;
+	      for(int xx = 0; xx < smoothing_line; xx++)
+		{
+		  moving_y = y - factor;
+		  for(int yy = 0; yy < smoothing_line; yy++)
+		    {
+		      if((moving_x >= 0) && 
+			 (moving_x < x_bins) &&
+			 (moving_y >= 0) &&
+			 (moving_y < y_bins))
+			{
+ 			  moving_index = (moving_x * y_bins) + moving_y;
+			  assert((moving_index < y_bins*x_bins) &&
+				 (moving_index >= 0));
+			  
+			  if ( map[moving_index] > 0)
+			    {adjacent_pos++;}
+			}
+		      moving_y++;
+		    }
+		  moving_x++;
+		}
+	      if (adjacent_pos < 2)
+		{
+		  map[index] = -1.0;
+		}
+	    }
+	}
+    }
+}
+
+
+void update_occupency_map(int x_bins, // num of bins x
+			  int y_bins, // num of bins y
+			  int pixels_per_bin_x,
+			  int pixels_per_bin_y,
+			  double *x_whl, 
+			  double *y_whl,
+			  int whl_lines, // num lines in whl data
+			  double *map, // occupency map
+			  double ms_per_sample, // ms per sample for whl data
+			  int start_interval, // starts of the intervals in res value
+			  int end_interval, // ends of intervals in res value
+			  int res_samples_per_whl_sample)
+{
+  /**********************************************************************
+     Update an occupency map using only the data from an interval
+     
+     This adds  ms_per_sample for every valid whl value that is in 
+     the intervals.
+
+     If a valid whl value is for a period outside intervals,
+     the right proportion of time will be removed
+         
+  ************************************************************************/
+    
+  // variable to deal with the intervals
+  int res_value_for_whl_sample; // time in res associated with a whl sample
+  int start_res_value; // starting time of a whl sample in res value
+  int end_res_value; // end time of a whl sample
+  int res_value_to_add; // number of res inside the interval
+  double time_to_add;
+  int bin_x; // where to add the time in the map
+  int bin_y;
+  int index_first;
+  int index_last;
+  
+  index_first=(int)((start_interval-res_samples_per_whl_sample)/res_samples_per_whl_sample)-1;
+  index_last= (int)((end_interval-  res_samples_per_whl_sample)/res_samples_per_whl_sample)+1;
+  // find the first whl value that can overlap with the interval
+  if (index_first < 0){index_first=0;}
+  if (index_last >= whl_lines) {index_last=whl_lines-1;}
+    
+
+    // loop with the whl data
+  for(int i = index_first; i < index_last; i++)
+    {
+      if (x_whl[i] != -1.0)
+	{
+	  // get the begining of the period cover by this whl sample, in res value
+	  res_value_for_whl_sample=(res_samples_per_whl_sample*i)+res_samples_per_whl_sample;
+	  start_res_value=res_value_for_whl_sample-(res_samples_per_whl_sample/2); // start of whl sample
+	  end_res_value=res_value_for_whl_sample+(res_samples_per_whl_sample/2); // end of whl sample
+
+	  // start with the assumption that time to add is  = 0; as if outside the valid intervals
+	  res_value_to_add=0;
+	  // then add res_time if there are intervals between start_res_value and end_res_value
+	  if(start_interval<end_res_value && end_interval>start_res_value) // need to add some time
+	    {
+	      // add the total interval time, and then remove what is not overlapping the whl sample
+	      res_value_to_add=end_interval-start_interval; 
+	      if (start_interval<start_res_value)
+		{
+		  res_value_to_add=res_value_to_add-(start_res_value-start_interval);
+		}
+	      if (end_interval>end_res_value)
+		{
+		  res_value_to_add=res_value_to_add-(end_interval-end_res_value);
+		}
+	   
+	      // calculate the time in ms, and add it to the right bin of the occ map
+	      time_to_add=ms_per_sample*((double)res_value_to_add/res_samples_per_whl_sample);
+	      bin_x = (int) x_whl[i]/pixels_per_bin_x;
+	      bin_y = (int) y_whl[i]/pixels_per_bin_y;
+
+	      //cout <<  x_whl[i] << " " << bin_x << " " << y_whl[i] << " "  << bin_y << " " << time_to_add << '\n'; 
+	      // check if it falls in the map
+	      if ((bin_x<x_bins)&&(bin_y<y_bins))
+		{
+		  assert(((bin_x * y_bins) + bin_y) < (x_bins * y_bins));
+		  map[(bin_x * y_bins) + bin_y]=
+		    map[(bin_x * y_bins) + bin_y] +
+		    time_to_add;
+		}
+	    }
+	}
+     }
+ }
+
+
+void occupency_histogram(int x_bins, // num of bins x
+			 int pixels_per_bin_x,
+			 double *x_whl, 
+			 int whl_lines, // num lines in whl data
+			 double *map, // occupency map
+			 double ms_per_sample, // ms per sample for whl data
+			 int *start_interval, // starts of the intervals in res value
+			 int *end_interval, // ends of intervals in res value
+			 int interval_lines, // number of intervals
+			 int res_samples_per_whl_sample,
+			 int num_repetitions // if the occupency size is double, then add the value
+			                     // twice at value/pixels_per_bin_x and value*2/pixels_per_bin_x
+			 )
+{
+  /**********************************************************************
+     Create the occupency histogram
+     Work like occupency_map() but for 1d data
+     This add  ms_per_sample for every valid whl value that is in 
+     the intervals given valid whl values outside the intervals 
+     will not be added to occupency map.
+     If a valid whl value is for a period outside intervals,
+     the right proportion of time will be removed
+    
+     There is a minimum time that the animal has to 
+     spend in a bin for it to be valid; see variable min_occ
+
+     Bins that are on there own in space are removed.
+  ************************************************************************/
+  int min_occ = 20; // minimum time spent in a bin
+  
+  // variable to deal with the intervals
+  int res_value_for_whl_sample; // time in res associated with a whl sample
+  int start_res_value; // starting time of a whl sample in res value
+  int end_res_value; // end time of a whl sample
+  int res_value_to_add; // number of res inside the interval
+  int interval_index=0;
+  double time_to_add;
+  int bin_x; // where to add the time in the map
+  
+  // set the map to 0
+  for(int x = 0; x < x_bins; x++)
+    {
+      map[x] = 0;
+    }
+    
+  // loop with the whl data
+  for(int i = 0; i < whl_lines; i++)
+    {
+      if (x_whl[i] != -1.0)
+	{
+	  
+	  // get the begining of the period cover by this whl sample, in res value
+	  res_value_for_whl_sample=(res_samples_per_whl_sample*i)+res_samples_per_whl_sample;
+	  start_res_value=res_value_for_whl_sample-(res_samples_per_whl_sample/2); // start of whl sample
+	  end_res_value=res_value_for_whl_sample+(res_samples_per_whl_sample/2); // end of whl sample
+	  // start with the assumption that time to add is  = 0; as if outside the valid intervals
+	  res_value_to_add=0;
+	  
+	  // then add res_time if there are intervals between start_res_value and end_res_value
+	  while(start_interval[interval_index]<end_res_value && interval_index<interval_lines)
+	    {
+	      if(end_interval[interval_index]>start_res_value) // need to add some time
+		{
+		  // add the total interval time, and then remove what is not overlapping the whl sample
+		  res_value_to_add=end_interval[interval_index]-start_interval[interval_index]; 
+		  
+		  if (start_interval[interval_index]<start_res_value)
+		    {
+		      res_value_to_add=res_value_to_add-(start_res_value-start_interval[interval_index]);
+		    }
+		  if (end_interval[interval_index]>end_res_value)
+		    {
+		      res_value_to_add=res_value_to_add-(end_interval[interval_index]-end_res_value);
+		    }
+		}
+	      interval_index++; // go to the next interval
+	    }
+	  interval_index--;
+	  // calculate the time in ms, and add it to the right bin of the occ map
+	  time_to_add=ms_per_sample*((double)res_value_to_add/res_samples_per_whl_sample);
+	 
+	  for (int j = 0; j < num_repetitions; j++)
+	    {
+	      bin_x = (int) x_whl[i]/pixels_per_bin_x + ((x_bins/num_repetitions)*j);
+	      assert (bin_x < x_bins);
+	      map[bin_x]=map[bin_x]+time_to_add;
+	    }
+	}
+    }
+  
+  // set the bins that have less then min_occ ms
+  for(int x = 0; x < x_bins; x++)
+    {
+      if ( map[x] <= min_occ)
+	{
+	  map[x] = -1.0;
+	}
+    }
+}
+
+
+
+
+bool spike_head_direction(string prog_name,
+			  double *x_whl,
+			  int whl_lines,
+			  int *res,
+			  int res_lines,
+			  double *x_spike,
+			  int res_samples_per_whl_sample)
+{
+  //////////////////////////////////////////////////////////
+  //	Function to get the head direction of each spike
+  ///////////////////////////////////////////////////////////// 
+  int whl_index;
+  int residual;
+  double deg_diff;
+  double corr_hd;
+  for (int i = 0; i < res_lines; i++)
+    {
+      if (res[i] != -1.0)
+	{
+	  whl_index = (res[i] / res_samples_per_whl_sample) - 1;
+	  if (whl_index >=  whl_lines || (whl_index < 0 && whl_index != -1))
+	    {
+	      cerr << prog_name << ": whl file is too small for some res value\n" << '\n';
+	      cerr << "whl_line: " << whl_lines << "   spk time/res_samples_per_whl_sample: " 
+		   << res[i]/res_samples_per_whl_sample << '\n';
+	      cerr << "error from spike_position function" << '\n';
+	    }
+	  residual = res[i] % res_samples_per_whl_sample;
+	  // spikes before the first frame capture
+	  if (whl_index == -1)
+	    {
+	      x_spike[i] = x_whl[0];
+	    }
+
+	  // spikes between the first and last frame capture
+	  if ((whl_index < whl_lines -1) && 
+	      (whl_index != -1) && 
+	      (x_whl[whl_index] != -1.0) &&
+	      (x_whl[whl_index+1]!= -2))
+	    {
+	      // circular data
+	      deg_diff=sqrt((x_whl[whl_index+1]-x_whl[whl_index])*
+			    (x_whl[whl_index+1]-x_whl[whl_index]));
+	      if (deg_diff <= 180)
+		{
+		  x_spike[i] =
+		    x_whl[whl_index] +
+		    ((x_whl[whl_index+1]- x_whl[whl_index])
+		     /res_samples_per_whl_sample * residual);
+		}
+	      else // the difference is larger than 180
+		{
+		  if ( x_whl[whl_index+1] >= x_whl[whl_index])
+		    {
+		      corr_hd=x_whl[whl_index]+360;
+		      x_spike[i] =  corr_hd +
+			((x_whl[whl_index+1]- corr_hd)
+			 /res_samples_per_whl_sample * residual);
+		    }
+		  
+		  if ( x_whl[whl_index+1] < x_whl[whl_index])
+		    {
+		      corr_hd=x_whl[whl_index+1]+360;
+		      x_spike[i] = x_whl[whl_index] +
+			((corr_hd- x_whl[whl_index])
+			 /res_samples_per_whl_sample * residual);
+		    }
+		  if ( x_spike[i] >= 360)
+		    {
+		      x_spike[i]= x_spike[i]-360;
+		    }
+		}
+	    }
+	  // if spikes after the last frame capture
+	  if (whl_index == whl_lines -1)
+	    {
+	      x_spike[i] = x_whl[whl_index];
+	    }
+	  
+	  
+	  // cope with the -1 in whl
+	  if (x_whl[whl_index] == -1.0 || x_whl[whl_index+1]==-1.0)
+	    {
+	      x_spike[i] = -1.0;
+	    }
+	}
+      
+      else // the res value was set at -1
+	{
+	  x_spike[i] = -1.0;
+	}
+    }
+  return true;
+}
+
+
+bool spike_position(string prog_name,
+		    double *x_whl,
+		    double *y_whl,
+		    int whl_lines,
+		    int *res,
+		    int res_lines,
+		    double *x_spike,
+		    double *y_spike,
+		    int res_samples_per_whl_sample)
+{
+  //////////////////////////////////////////////////////////
+  //	Function to get the position of each spike
+  // assigned x_spike[] and y spike[]
+  ///////////////////////////////////////////////////////////// 
+  int whl_index;
+  int residual;
+  for (int i = 0; i < res_lines; i++)
+    {
+      if (res[i] != -1.0)
+	{
+	  whl_index = (res[i] / res_samples_per_whl_sample) - 1;
+	  if (whl_index >=  whl_lines || (whl_index < 0 && whl_index != -1))
+	    {
+	      cerr << prog_name << ": whl file is too small for some res value\n" << '\n';
+	      cerr << "whl_line: " << whl_lines << "   spk time/res_samples_per_whl_sample: " 
+		   << res[i]/res_samples_per_whl_sample << '\n';
+	      cerr << "error from spike_position function" << '\n';
+	    }
+	  residual = res[i] % res_samples_per_whl_sample;
+	  // spikes before the first frame capture
+	  if (whl_index == -1)
+	    {
+	      x_spike[i] = x_whl[0];
+	      y_spike[i] = y_whl[0];
+	    }
+	  
+	  // spikes between the first and last frame capture
+	  if ((whl_index < whl_lines -1) && (whl_index != -1))
+	    {
+	      x_spike[i] =
+		x_whl[whl_index] +
+		((x_whl[whl_index+1]- x_whl[whl_index])
+		 /res_samples_per_whl_sample * residual);
+	      
+	      y_spike[i] =
+		y_whl[whl_index] +
+		((y_whl[whl_index+1]- y_whl[whl_index])
+		 /res_samples_per_whl_sample * residual);
+	    }
+	  
+	  // if spikes after the last frame capture
+	  if (whl_index == whl_lines -1)
+	    {
+	      x_spike[i] = x_whl[whl_index];
+	      y_spike[i] = y_whl[whl_index];
+	    }
+	  
+	  
+	  // cope with the -1 in whl
+	  if (x_whl[whl_index] == -1.0 || x_whl[whl_index+1]==-1.0)
+	    {
+	      x_spike[i] = -1.0;
+	      y_spike[i] = -1.0;
+	    }
+	}
+      
+      else // the res value was set at -1
+	{
+	  x_spike[i] = -1.0;
+	  y_spike[i] = -1.0;
+	}
+    }
+  return true;
+}
+
+
+bool spike_position(string prog_name,
+		    double *x_whl,
+		    double *y_whl,
+		    int whl_lines,
+		    int *res,
+		    int res_lines,
+		    double *x_spike,
+		    double *y_spike,
+		    int res_samples_per_whl_sample,
+		    int* start_interval,
+		    int* end_interval,
+		    int interval_lines)
+{
+  ///////////////////////////////////////////////////////////////////
+  //	Function to get the position of each spike within intervals//
+  ///////////////////////////////////////////////////////////////////
+
+  // get the res index for the intervals
+  int* start_interval_index;
+  int* end_interval_index;
+  start_interval_index = new int[interval_lines];
+  end_interval_index = new int[interval_lines];
+  res_index_for_intervals(prog_name, 
+			  interval_lines,
+			  start_interval,
+			  end_interval, 
+			  res_lines, 
+			  res,
+			  start_interval_index,
+			  end_interval_index);
+  // set all the spike position to -1
+  set_array_to_value(x_spike,res_lines,-1.0);
+  set_array_to_value(y_spike,res_lines,-1.0);
+
+  //loop for each interval and set the position when valid//
+  int whl_index;
+  int residual;
+    for (int k = 0; k < interval_lines; k++)
+    {
+      for (int i = start_interval_index[k]; i < end_interval_index[k]; i++)
+	{
+	  if (res[i] != -1.0)
+	    {
+	      whl_index = (res[i] / res_samples_per_whl_sample) - 1;
+	      if (whl_index >=  whl_lines || (whl_index < 0 && whl_index != -1))
+		{
+		  cerr << prog_name << ": whl file is too small for some res value\n" << '\n';
+		  cerr << "whl_line: " << whl_lines << "   spk time/res_samples_per_whl_sample: " 
+		       << res[i]/res_samples_per_whl_sample << '\n';
+		  cerr << "error from spike_position function" << '\n';
+		}
+	      residual = res[i] % res_samples_per_whl_sample;
+	      // spikes before the first frame capture
+	      if (whl_index == -1)
+		{
+		  x_spike[i] = x_whl[0];
+		  y_spike[i] = y_whl[0];
+		}
+	      // spikes between the first and last frame capture
+	      if ((whl_index < whl_lines -1) && (whl_index != -1))
+		{
+		  x_spike[i] =
+		    x_whl[whl_index] +
+		    ((x_whl[whl_index+1]- x_whl[whl_index])
+		     /res_samples_per_whl_sample * residual);
+		  
+		  y_spike[i] =
+		    y_whl[whl_index] +
+		    ((y_whl[whl_index+1]- y_whl[whl_index])
+		     /res_samples_per_whl_sample * residual);
+		}
+	      
+	      // if spikes after the last frame capture
+	      if (whl_index == whl_lines -1)
+		{
+		  x_spike[i] = x_whl[whl_index];
+		  y_spike[i] = y_whl[whl_index];
+		}
+	      // cope with the -1 values from the whl file
+	      if (x_whl[whl_index] == -1.0 || x_whl[whl_index+1]==-1.0)
+		{
+		  x_spike[i] = -1.0;
+		  y_spike[i] = -1.0;
+		}
+	    }
+	  else // the res value was set at -1
+	    {
+	      x_spike[i] = -1.0;
+	      y_spike[i] = -1.0;
+	    }
+	}
+    }
+    delete[] start_interval_index;
+    delete[] end_interval_index;
+    return true;
+}
+
+
+
+bool spike_position(string prog_name,
+		    double *x_whl,
+		    int whl_lines,
+		    int *res,
+		    int res_lines,
+		    double *x_spike,
+		    int res_samples_per_whl_sample)
+{
+  //////////////////////////////////////////////////////////
+  //	Function to get the linear position of each spike
+  ///////////////////////////////////////////////////////////// 
+  int whl_index;
+  int residual;
+  for (int i = 0; i < res_lines; i++)
+    {
+      if (res[i] != -1.0)
+	{
+	  whl_index = (res[i] / res_samples_per_whl_sample) - 1;
+	  if (whl_index >=  whl_lines || (whl_index < 0 && whl_index != -1))
+	    {
+	      cerr << prog_name << ": whl file is too small for some res value\n" << '\n';
+	      cerr << "whl_line: " << whl_lines << "   spk time/res_samples_per_whl_sample: " 
+		   << res[i]/res_samples_per_whl_sample << '\n';
+	      cerr << "error from spike_position function" << '\n';
+	    }
+	  residual = res[i] % res_samples_per_whl_sample;
+	  // spikes before the first frame capture
+	  if (whl_index == -1)
+	    {
+	      x_spike[i] = x_whl[0];
+	    }
+	  
+	  // spikes between the first and last frame capture
+	  if ((whl_index < whl_lines -1) && (whl_index != -1))
+	    {
+	      x_spike[i] =
+		x_whl[whl_index] +
+		((x_whl[whl_index+1]- x_whl[whl_index])
+		 /res_samples_per_whl_sample * residual);
+	    }
+	  
+	  // if spikes after the last frame capture
+	  if (whl_index == whl_lines -1)
+	    {
+	      x_spike[i] = x_whl[whl_index];
+	    }
+	  
+	  
+	  // cope with the -1 in whl
+	  if (x_whl[whl_index] == -1.0 || x_whl[whl_index+1]==-1.0)
+	    {
+	      x_spike[i] = -1.0;
+	    }
+	}
+      
+      else // the res value was set at -1
+	{
+	  x_spike[i] = -1.0;
+	}
+    }
+  return true;
+}
+
+bool spike_position(string prog_name,
+		    double *x_whl,
+		    int whl_lines,
+		    int *res,
+		    int res_lines,
+		    double *x_spike,
+		    int res_samples_per_whl_sample,
+		    int* start_interval,
+		    int* end_interval,
+		    int interval_lines)
+{
+  ///////////////////////////////////////////////////////////////////
+  //	Function to get the position of each spike within intervals//
+  ///////////////////////////////////////////////////////////////////
+
+  // get the res index for the intervals
+  int* start_interval_index;
+  int* end_interval_index;
+  start_interval_index = new int[interval_lines];
+  end_interval_index = new int[interval_lines];
+  res_index_for_intervals(prog_name, 
+			  interval_lines,
+			  start_interval,
+			  end_interval, 
+			  res_lines, 
+			  res,
+			  start_interval_index,
+			  end_interval_index);
+  // set all the spike position to -1
+  set_array_to_value(x_spike,res_lines,-1.0);
+
+  //loop for each interval and set the position when valid//
+  int whl_index;
+  int residual;
+    for (int k = 0; k < interval_lines; k++)
+    {
+      for (int i = start_interval_index[k]; i < end_interval_index[k]; i++)
+	{
+	  if (res[i] != -1)
+	    {
+	      whl_index = (res[i] / res_samples_per_whl_sample) - 1;
+	      if (whl_index >=  whl_lines || (whl_index < 0 && whl_index != -1))
+		{
+		  cerr << prog_name << ": whl file is too small for some res value\n" << '\n';
+		  cerr << "whl_line: " << whl_lines << "   spk time/res_samples_per_whl_sample: " 
+		       << res[i]/res_samples_per_whl_sample << '\n';
+		  cerr << "error from spike_position function" << '\n';
+		}
+	      residual = res[i] % res_samples_per_whl_sample;
+	      // spikes before the first frame capture
+	      if (whl_index == -1)
+		{
+		  x_spike[i] = x_whl[0];
+		}
+	      // spikes between the first and last frame capture
+	      if ((whl_index < whl_lines -1) && (whl_index != -1))
+		{
+		  x_spike[i] =
+		    x_whl[whl_index] +
+		    ((x_whl[whl_index+1]- x_whl[whl_index])
+		     /res_samples_per_whl_sample * residual);
+		  
+		}
+	      
+	      // if spikes after the last frame capture
+	      if (whl_index == whl_lines -1)
+		{
+		  x_spike[i] = x_whl[whl_index];
+		}
+	      // cope with the -1 values from the whl file
+	      if (x_whl[whl_index] == -1.0 || x_whl[whl_index+1]==-1.0)
+		{
+		  x_spike[i] = -1.0;
+		}
+	    }
+	  else // the res value was set at -1
+	    {
+	      x_spike[i] = -1.0;
+	    }
+	}
+    }
+    delete[] start_interval_index;
+    delete[] end_interval_index;
+    return true;
+}
+
+
+void update_spike_count_map (int x_bins,
+			     int y_bins, 
+			     int pixels_per_bin_x,
+			     int pixels_per_bin_y,
+			     int* map,
+			     double *x_spike, 
+			     double *y_spike,
+			     int *res,
+			     int *clu,
+			     int res_lines,
+			     int target_cell,
+			     int start_interval,
+			     int end_interval)
+{
+  /*********************************************
+  function to update the spike count in a map
+  using the data from one interval
+  **********************************************/
+  int bin_x, bin_y, total_bins;
+  total_bins=y_bins*x_bins;
+  for(int i = 0; i < res_lines; i++)
+    {
+      if (res[i] >= start_interval && res[i] < end_interval)
+	{
+	  if (clu[i]==target_cell)
+	    {
+	      if (x_spike[i] != -1.0)
+		{
+		  bin_x = (int) x_spike[i]/pixels_per_bin_x;
+		  bin_y = (int) y_spike[i]/pixels_per_bin_y;
+		  // check that this is in the map
+		  if ((bin_x<x_bins)&&(bin_y<y_bins))
+		    {
+		      assert (((bin_x * y_bins) + bin_y) < total_bins);
+		      map[((bin_x * y_bins) + bin_y)]++;
+		    }
+		}	  
+	    }
+	}
+      if (res[i]>end_interval)
+	{ // after the interval so can stop
+	  return;
+	}
+    }
+}
+
+void firing_map_from_spike_count_and_occ_maps(int* spike_count_map,
+					      double* occ_map,
+					      double* fr_map,
+					      int num_bins)
+{
+  for (int i = 0; i < num_bins; i++)
+    {
+      if (occ_map[i] == -1.0)
+	{
+	  fr_map[i] = -1.0;
+	}
+      else
+	{
+	  if (occ_map[i] == 0)
+	    {
+	      fr_map[i] = -1.0;
+	    }
+	  if (occ_map[i] != 0 && spike_count_map[i] != 0) // 
+	    {
+	      fr_map[i] = (double)spike_count_map[i]/((double)occ_map[i]/1000);
+	    }
+	  if (occ_map[i] != 0 && spike_count_map[i] == 0)
+	    {
+	      fr_map[i] = 0;
+	    }
+	}
+
+    }
+}
+void get_limits_linear_field (int num_bins,
+			      double* field,
+			      int& start_x,
+			      int& peak_x,
+			      int& end_x,
+			      double& max_fr,
+			      int percent_of_peak_limit)
+{
+  // function to get the limit of a linear field
+  // the function starts at the max fr and go both way
+  // until it drops below the limit
+  double limit_field;
+  max_fr=find_max(num_bins,field);
+  peak_x=find_max_index(num_bins,field);
+  limit_field=max_fr*percent_of_peak_limit/100;
+  start_x=0;
+  end_x=num_bins-1;
+  // find the start of the field
+  for (int i = peak_x; i > 0; i--)
+    {
+      if(field[i]<limit_field)
+	{
+	  start_x=i;
+	  i=0;
+	}
+    }
+  // find the end of the field
+  for (int i = peak_x; i < num_bins; i++)
+    {
+      if(field[i]<limit_field)
+	{
+	  end_x=i;
+	  i=num_bins;
+	}
+    }
+
+}
+
+
+
+void create_place_field( int x_bins,
+			 int y_bins, 
+			 int pixels_per_bin_x,
+			 int pixels_per_bin_y,
+			 double *x_spike, 
+			 double *y_spike,
+			 int *clu,
+			 int res_lines,
+			 int target_cell,
+			 double *occupancy_map,
+			 double *place_field)
+{
+  /*******************************************************
+    function to calculate the firing rate map of one cell
+    needs an occupency map and the x and y position
+    of all the spikes
+  *********************************************************/
+  int total_bins = x_bins * y_bins;
+  int bin_x;
+  int bin_y;
+  // set the place_field array to 0
+  for (int i = 0; i < total_bins ; i++)
+    {
+      place_field[i] = 0;
+    }
+  
+  // add the number of spikes in the place_field array
+  for(int i = 0; i < res_lines; i++)
+    {
+      if (clu[i]==target_cell)
+	{
+	  if (x_spike[i] != -1.0)
+	    {
+	      bin_x = (int) x_spike[i]/pixels_per_bin_x;
+	      bin_y = (int) y_spike[i]/pixels_per_bin_y;
+	      // check that this is in the map
+	      if ((bin_x<x_bins)&&(bin_y<y_bins))
+		{
+		  assert (((bin_x * y_bins) + bin_y) < total_bins);
+		  place_field[((bin_x * y_bins) + bin_y)]++;
+		}
+	    }	  
+	}
+    }
+  ////////////// get the firing rate for every bin////////////////
+  for (int i = 0; i < total_bins; i++)
+    {
+      if (occupancy_map[i] == -1.0)
+	{
+	  place_field[i] = -1.0;
+	}
+
+      if (occupancy_map[i] != -1.0)
+	{
+	  if (place_field[i] != 0) // 
+	    {
+	      place_field[i] = (double)place_field[i]/((double)occupancy_map[i]/1000);
+	    }
+	}
+    }
+}
+
+
+void create_place_field_phase_band( int x_bins,
+				    int y_bins, 
+				    int pixels_per_bin_x,
+				    int pixels_per_bin_y,
+				    double *x_spike, 
+				    double *y_spike,
+				    int *clu,
+				    int res_lines,
+				    int target_cell,
+				    double *occupancy_map,
+				    double *place_field,
+				    double min_phase,
+				    double max_phase,
+				    double* phase_spike)
+{
+  /*******************************************************
+    function to calculate the firing rate map of one cell
+    using only the spikes with a given phase
+    needs an occupency map and the x and y position,
+    and the phase of all the spikes
+  *********************************************************/
+  int total_bins = x_bins * y_bins;
+  int bin_x;
+  int bin_y;
+  // set the place_field array to 0
+  for (int i = 0; i < total_bins ; i++)
+    {
+      place_field[i] = 0;
+    }
+  
+  // add the number of spikes in the place_field array
+  for(int i = 0; i < res_lines; i++)
+    {
+      if (clu[i]==target_cell)
+	{
+	  if (x_spike[i]!=-1.0 && phase_spike[i]>=min_phase && phase_spike[i]<max_phase)
+	    {
+	      bin_x = (int) x_spike[i]/pixels_per_bin_x;
+	      bin_y = (int) y_spike[i]/pixels_per_bin_y;
+	      // check that this is in the map
+	      if ((bin_x<x_bins)&&(bin_y<y_bins))
+		{
+		  assert (((bin_x * y_bins) + bin_y) < total_bins);
+		  place_field[((bin_x * y_bins) + bin_y)]++;
+		}
+	    }	  
+	}
+    }
+  ////////////// get the firing rate for every bin////////////////
+  for (int i = 0; i < total_bins; i++)
+    {
+      if (occupancy_map[i] == -1.0)
+	{
+	  place_field[i] = -1.0;
+	}
+
+      if (occupancy_map[i] != -1.0)
+	{
+	  if (place_field[i] != 0) // 
+	    {
+	      place_field[i] = (double)place_field[i]/((double)occupancy_map[i]/1000);
+	    }
+	}
+    }
+}
+
+
+void create_place_field_linear( int x_bins,
+				int pixels_per_bin, 
+				double *x_spike, 
+				int *clu,
+				int res_lines,
+				int target_cell,
+				double *occupancy_map,
+				double *place_field,
+				int num_repetitions)
+{
+  /*********************************************************
+  function to calculate the linear place field of one cell
+  *********************************************************/
+  int total_bins = x_bins;
+  int bin_x;
+  // set the spike array to 0
+  set_array_to_value(place_field,total_bins,0);
+  
+  // add the number of spikes for each bin
+  for(int i = 0; i <res_lines; i++)
+    {
+      if (clu[i]==target_cell)
+	{
+	  if (x_spike[i] != -1.0)
+	    {
+	      for (int j = 0; j < num_repetitions; j++)
+		{
+		  bin_x = (int) x_spike[i]/pixels_per_bin + ((x_bins/num_repetitions)*j);
+		  assert (bin_x < total_bins);
+		  place_field[bin_x]++;
+		}
+	    }	  
+	}
+    }
+  ////////////// get the firing rate for every bin////////////////
+  for (int i = 0; i < total_bins; i++)
+    {
+      if (occupancy_map[i] == -1.0)
+	{
+	  place_field[i] = -1.0;
+	}
+      
+      if (occupancy_map[i] != -1.0)
+	{
+	  if (place_field[i] != 0)
+	    {
+	      place_field[i] = (double)place_field[i]/((double)occupancy_map[i]/1000);
+	    }
+	}
+    }
+}
+void create_spatio_temporal_map( int x_bins, // the number of bins for the position
+				 int y_bins, // the number of bins for the degree (total with repetition)
+				 int pixels_per_bin, // for the x axis
+				 int deg_per_bin, // for the y axis
+				 double *x_spike, 
+				 double *deg_spike,
+				 int *clu,
+				 int res_lines,
+				 int target_cell,
+				 double *occupancy_map,
+				 double *map,
+				 int repetitions // number of time degree from 0 to 360 are plotted
+				 )
+{
+  /*******************************************************
+    function to calculate the spatio-temporal map for one cell
+    needs an occupency map and the x position and the phase
+    of all the spikes
+  *********************************************************/
+  int total_bins = x_bins * y_bins;
+  int bin_x;
+  int bin_y;
+  // set the place_field array to 0
+  for (int i = 0; i < total_bins ; i++)
+    {
+      map[i] = 0;
+    }
+  // add the number of spikes in the map array
+  for(int i = 0; i < res_lines; i++)
+    {
+      if (clu[i]==target_cell)
+	{
+	  if (x_spike[i] != -1.0 && deg_spike[i] != -1.0)
+	    {
+	      bin_x = (int)x_spike[i]/pixels_per_bin;
+	      for (int j  = 0; j < repetitions; j++) // add the spike for each repetition
+		{
+		  bin_y = (int)((deg_spike[i]+(360*j))/deg_per_bin);
+		  assert(((bin_x * y_bins) + bin_y) < total_bins);
+		  map[((bin_x * y_bins) + bin_y)]++;		  
+		}
+	    }	  
+	}
+    }
+  ////////////// get the firing rate for every bin////////////////
+  for (int i = 0; i < total_bins; i++)
+    {
+      if (occupancy_map[i] == -1.0)
+	{
+	  map[i] = -1.0;
+	}
+      if (occupancy_map[i] != -1.0)
+	{
+	  if (map[i] != 0) // 
+	    {
+	      map[i] = (double)map[i]/((double)occupancy_map[i]/1000);
+	    }
+	}
+    }
+}
+
+///////////////////////////////////////////////
+// Function to get the speed from a whl file //
+///////////////////////////////////////////////
+void speed_from_whl(double* x_whl,
+		    double* y_whl,
+		    double* speed,
+		    int whl_lines,
+		    int look_back_max,
+		    int look_ahead_max,
+		    double px_per_cm,
+		    int res_sampling_rate, // ex 20 000
+		    int res_samples_per_whl_sample) // ex 512
+{
+  double samples_per_sec=(double)res_sampling_rate/(double)res_samples_per_whl_sample;
+  int after_distance = 0;
+  int before_distance = 0;
+  int before_index=0;
+  int after_index=0;
+  double diff_x;
+  double diff_y;
+  double distance_px;
+  double distance_cm;
+  for (int i = 0; i < whl_lines; i++)
+   {
+     if ( x_whl[i] == -1.0 || y_whl[i] == -1.0)
+       {
+	 speed[i]=-1.0;
+       }
+     else
+       {
+	 after_index=i;
+	 after_distance=0;
+	 before_index=i;
+	 before_distance=0;
+
+	 // look after except if the last value in whl
+	 if (i < whl_lines-1)
+	   {
+	     // look if valid ok after
+	     do
+	       {
+		 after_index++;
+		 after_distance++;
+	       } while ((x_whl[after_index] == -1.0) && 
+			(after_distance < look_ahead_max) &&
+			(after_index < whl_lines));
+	   }
+	 // look before except if the first value in whl
+	 if ( i > 0)
+	   {
+	     // look if valid ok before
+	     do
+	       {
+		 before_index--;
+		 before_distance++;
+	       } while ((x_whl[before_index] == -1.0) && 
+			(before_distance < look_back_max) &&
+			(before_index >= 0));
+	   }
+
+	  if(x_whl[before_index] != -1.0 && x_whl[after_index] != -1.0)
+	   {
+	     // get the distance between current and after
+	     diff_x = sqrt(pow((x_whl[before_index] - x_whl[after_index]),2)); // distance px x
+	     diff_y = sqrt(pow((y_whl[before_index] - y_whl[after_index]),2)); // distance px y
+	     distance_px = diff_x*diff_x + diff_y*diff_y; // pythagoras
+	     distance_px = sqrt(distance_px)/ (after_distance+before_distance); //  pythagoras + ahead or back
+	     distance_cm = distance_px/px_per_cm; // in cm
+	     speed[i] = distance_cm*samples_per_sec;
+	   }
+	  else
+	    {
+	      speed[i] = -1.0;
+	    }
+       }
+   }
+}
+
+///////////////////////////////////////////////
+// Function to get the speed from a whl file //
+///////////////////////////////////////////////
+void speed_from_whl(double* x_whl,
+		    double* speed,
+		    int whl_lines,
+		    int look_back_max,
+		    int look_ahead_max,
+		    double px_per_cm,
+		    int res_sampling_rate, // ex 20 000
+		    int res_samples_per_whl_sample) // ex 512
+{
+  double samples_per_sec=(double)res_sampling_rate/(double)res_samples_per_whl_sample;
+  int after_distance = 0;
+  int before_distance = 0;
+  int before_index=0;
+  int after_index=0;
+  double diff_x;
+  double distance_px;
+  double distance_cm;
+  for (int i = 0; i < whl_lines; i++)
+    {
+      if ( x_whl[i] == -1.0)
+	{
+	  speed[i]=-1.0;
+	}
+      else
+	{
+	  after_index=i;
+	  after_distance=0;
+	  before_index=i;
+	  before_distance=0;
+
+	  // look after except if the last value in whl
+	  if (i < whl_lines-1)
+	   {
+	     // look if valid ok after
+	     do
+	       {
+		 after_index++;
+		 after_distance++;
+	       } while ((x_whl[after_index] == -1.0) && 
+			(after_distance < look_ahead_max) &&
+			(after_index < whl_lines));
+	   }
+	  // look before except if the first value in whl
+	  if ( i > 0)
+	    {
+	      // look if valid ok before
+	      do
+		{
+		  before_index--;
+		  before_distance++;
+		} while ((x_whl[before_index] == -1.0) && 
+			 (before_distance < look_back_max) &&
+			 (before_index >= 0));
+	    }
+	  if(x_whl[before_index] != -1.0 && x_whl[after_index] != -1.0)
+	   {
+	     // get the distance between current and after
+	     diff_x = sqrt(pow((x_whl[before_index] - x_whl[after_index]),2)); // distance px x
+	     distance_px = sqrt(diff_x*diff_x);
+	     distance_px = distance_px/(after_distance+before_distance); //  ahead or back
+	     distance_cm = distance_px/px_per_cm; // in cm
+	     speed[i] = distance_cm*samples_per_sec;
+	   }
+	  else
+	    {
+	      speed[i] = -1.0;
+	    }
+	}
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+double hux_heading(double delta_x, double delta_y)
+{
+  /*********************mHux_Heading*************************************
+ - calculate: heading from change in x-position & y-position
+ - requires: xchange (x), ychange (y)
+ - returns: angle (0-359, 0=east, 90=north, 180=west, 270=south)
+************************************************************************/
+	double angle;
+	if(delta_x==0)
+	{
+        if(delta_y==0) return(0);
+        else if(delta_y>0) return(90);
+        else return(270);
+	}
+	else if(delta_y==0)
+	{
+		if(delta_x<0) return(180);
+		else return(0);
+	}
+    else 
+	{
+		angle = atanf(delta_y/delta_x)*57.29577951308232087685; /* 57.295... = 180/pi */
+		if(delta_x<0) angle+=180;
+		else if (delta_x>0&&delta_y<0) angle+=360;
+		return(angle);
+	}
+}
+
+
+void create_spatial_autocorrelation_map(string prog_name,
+					double *one_place, // pointer to one place field map
+					double *one_auto, // pointer to one spatial autocorrelation map
+					int x_bins_place_map, // x size of the place field map (num bins)
+					int y_bins_place_map, // y size of the place field map
+					int x_bins_auto_map, // x size of the autocorrelation map
+					int y_bins_auto_map, // y size of the autocorreltion map
+					int min_for_correlation) // minimum of valid values to do the correlation
+{
+/*************************************************************
+ funciton to do the spatial autocorrelation for a place firing
+map. 
+
+ one_place should have a size = x_bins_place_map*y_bins_place_map
+ x_bins_auto_map should = (x_bins_place_map*2)+1
+ y_bins_auto_map should = (y_bins_place_map*2)+1
+ one_auto should have a size =  x_bins_auto_map * y_bins_auto_map
+
+*************************************************************/
+  int min_x_offset = 0 - x_bins_place_map;
+  int max_x_offset = x_bins_place_map;
+  int min_y_offset = 0 - y_bins_place_map;
+  int max_y_offset = y_bins_place_map;
+  int mid_x = x_bins_place_map; // mid x value in autocorrelation
+  int mid_y = y_bins_place_map; // min y value in autocorrelation
+  int auto_x;
+  int auto_y;
+  int index_1;
+  int index_2;
+  int index_auto;
+  int total_bins_place_map = x_bins_place_map * y_bins_place_map;
+  int total_bins_auto_map = x_bins_auto_map * y_bins_auto_map;
+  int offset_x;
+  int offset_y;
+ 
+  int n;
+  double r;
+
+  double* value_1_correlation;
+  double* value_2_correlation;
+  value_1_correlation = new double [total_bins_place_map];
+  value_2_correlation = new double [total_bins_place_map];
+  // set the auto_place map to -2, this is the invalid value, correlation range from -1 to 1
+  for (int i = 0; i < total_bins_auto_map ; i++)
+    {
+      one_auto[i] = -2;
+    }
+  // loop for all possible lags in the x axis
+  for (int x_off = min_x_offset; x_off <= max_x_offset; x_off++)
+    {
+      // loop for all possible lags in the y axis
+      for (int y_off = min_y_offset; y_off <= max_y_offset; y_off++ )
+	{
+	  // for all the possible lags, calculate the following values
+	  n = 0;  // number of valid lags to do the correlation for this offset
+	  r = 0;  // r value of the correlation
+	  // loop for all bins in the place map
+	  for(int x = 0; x < x_bins_place_map; x++)
+	    {
+	      for(int y = 0; y < y_bins_place_map; y++)
+		{
+		  offset_x = x+x_off;
+		  offset_y = y+y_off;
+		  if ((offset_x >=0 && offset_x < x_bins_place_map) && (offset_y >= 0 && offset_y < y_bins_place_map))
+		    {
+		      index_1 = (x*y_bins_place_map) + y; // that is the index for the current bin in the place firing rate map
+		      index_2 = ((offset_x)*y_bins_place_map)+(offset_y); // that is the index in the offset bin relative to the current bin
+		      assert(index_1>=0 && index_1 < total_bins_place_map);
+		      assert(index_2>=0 && index_2 < total_bins_place_map);
+		      
+		      if (one_place[index_1]!=-1.0 && one_place[index_2]!=-1.0) // -1 is the invalid value in the place firing rate map, only take into account the data if not invalid value 
+			{
+			  // copy the value into 2 vectors for the correlation
+			  value_1_correlation[n]=one_place[index_1];
+			  value_2_correlation[n]=one_place[index_2];
+			  n++; 
+			}
+		    }
+		}   
+	    }
+	  // if enough valid data to calculate the r value, if not the value for this lag will stay -2 
+	  if ( n > min_for_correlation)
+	    {
+	      // calculate a correlation
+	      r = correlation(prog_name,value_1_correlation,value_2_correlation,n,-1.0);
+	      auto_x = mid_x + x_off;
+	      auto_y = mid_y + y_off;
+	      index_auto= (auto_x*y_bins_auto_map)+auto_y;
+	      assert(index_auto>=0 && index_auto < total_bins_auto_map);
+	      one_auto[index_auto]=r;
+	    }
+	}
+    }
+  delete[] value_1_correlation;
+  delete[] value_2_correlation;
+}
+void spatial_crosscorrelation_map(string prog_name,double *map_1,double *map_2, double *crosscorrelation, int x_bins_place_map,int y_bins_place_map,int x_bins_cross_map,int y_bins_cross_map,int min_for_correlation)
+{
+/*************************************************************
+ funciton to do the spatial crosscorrelation for two place firing
+map. 
+map_1 and map_2 should have a size = x_bins_place_map*y_bins_place_map
+ x_bins_auto_map should = (x_bins_place_map*2)+1
+ y_bins_auto_map should = (y_bins_place_map*2)+1
+ crosscorrelation should have a size =  x_bins_auto_map * y_bins_auto_map
+
+*************************************************************/
+  int min_x_offset = 0 - x_bins_place_map;
+  int max_x_offset = x_bins_place_map;
+  int min_y_offset = 0 - y_bins_place_map;
+  int max_y_offset = y_bins_place_map;
+  int mid_x = x_bins_place_map; // mid x value in crosscorrelation
+  int mid_y = y_bins_place_map; // min y value in crosscorrelation
+  int cross_x;
+  int cross_y;
+  int index_1;
+  int index_2;
+  int index_cross;
+  int total_bins_place_map = x_bins_place_map * y_bins_place_map;
+  int total_bins_cross_map = x_bins_cross_map * y_bins_cross_map;
+  int offset_x;
+  int offset_y;
+  int n;
+  double r;
+
+  double* value_1_correlation;
+  double* value_2_correlation;
+
+
+  
+  value_1_correlation = new double [total_bins_place_map];
+  value_2_correlation = new double [total_bins_place_map];
+  // set the cross_place map to -2, this is the invalid value, correlation range from -1 to 1
+  for (int i = 0; i < total_bins_cross_map ; i++)
+    {
+      crosscorrelation[i] = -2;
+    }
+  // loop for all possible lags in the x axis
+  for (int x_off = min_x_offset; x_off <= max_x_offset; x_off++)
+    {
+      // loop for all possible lags in the y axis
+      for (int y_off = min_y_offset; y_off <= max_y_offset; y_off++ )
+	{
+	  // for all the possible lags, calculate the following values
+	  n = 0;  // number of valid lags to do the correlation for this offset
+	  r = 0;  // r value of the correlation
+	  // loop for all bins in the place map
+	  for(int x = 0; x < x_bins_place_map; x++)
+	    {
+	      for(int y = 0; y < y_bins_place_map; y++)
+		{
+		  offset_x = x+x_off;
+		  offset_y = y+y_off;
+		  if ((offset_x >=0 && offset_x < x_bins_place_map) && (offset_y >= 0 && offset_y < y_bins_place_map))
+		    {
+		      index_1 = (x*y_bins_place_map) + y; // that is the index for the current bin in the place firing rate map
+		      index_2 = ((offset_x)*y_bins_place_map)+(offset_y); // that is the index in the offset bin relative to the current bin
+		      assert(index_1>=0 && index_1 < total_bins_place_map);
+		      assert(index_2>=0 && index_2 < total_bins_place_map);
+		      if (map_1[index_1]!=-1.0 && map_2[index_2]!=-1.0) // -1 is the invalid value in the place firing rate map, consider if not invalid value 
+		     	{
+			  // copy the value into 2 vectors for the correlation
+			  value_1_correlation[n]=map_1[index_1];
+			  value_2_correlation[n]=map_2[index_2];
+			  n++; 
+			}
+		    }
+		}   
+	    }
+	  
+	  // if enough valid data to calculate the r value, if not the value for this lag will stay -2 
+	  if ( n > min_for_correlation)
+	    {
+	      // calculate a correlation
+	      assert(n<total_bins_place_map);
+	      r = correlation(prog_name,value_1_correlation,value_2_correlation,n,-1.0);
+	      cross_x = mid_x + x_off;
+	      cross_y = mid_y + y_off;
+	      index_cross= (cross_x*y_bins_cross_map)+cross_y;
+	      assert(index_cross>=0 && index_cross < total_bins_cross_map);
+	      crosscorrelation[index_cross]=r;
+	    }
+	  
+	}
+    }
+  delete[] value_1_correlation;
+  delete[] value_2_correlation;
+}
+
+
+bool map_rotate(string prog_name,
+		double* map,
+		int x_bins,
+		int y_bins,
+		double deg,
+		double invalid)
+{
+  //function to rotate a map around the middle of it
+  int x;
+  int y;
+  double hypo;
+  int x_adjacent;
+  int y_opposite;
+  double old_angle;
+  double new_angle; // deg
+  double new_angle_radian; //radians
+  int new_index;
+  int mid_x=x_bins/2;
+  int mid_y=y_bins/2;
+  int map_size=x_bins*y_bins;
+  double* new_map;
+  
+  if (deg < 0 || deg > 360)
+    {
+      cerr << prog_name << ": deg needs to be between 0 and 360 in map_rotate\n"
+	   << "It was " << deg << "\n";
+      return 1;
+    }
+  new_map = new double [map_size];
+  // set the new map to invalid
+  set_array_to_value(new_map,map_size,invalid);
+
+  // do the rotation
+  for (int i = 0; i < map_size; i++)
+    {
+      get_x_and_y_bin_from_index(x_bins,
+				 y_bins,
+				 i,
+				 x,
+				 y);
+
+      
+      // relative to center
+      x=x-mid_x;
+      y=y-mid_y;
+      hypo=sqrt(x*x+y*y);
+      old_angle=hux_heading(x,y);
+      new_angle=old_angle+deg;
+      if (new_angle >= 360)
+	{
+	  new_angle = new_angle -360;
+	}
+      new_angle_radian=degree_to_radian(new_angle);
+      
+         
+      // now we need the angle from 0 to M_PI/2 (90 deg)
+      while (new_angle_radian > M_PI/2)
+	{
+	  new_angle_radian= new_angle_radian-M_PI/2;
+	}
+      
+      // set the new coordinates for the pixel
+      // add .5 and transform to int to round up to closest integer
+      if (new_angle == 0)
+	{
+	  x_adjacent=(int)(hypo+0.5);
+	  y_opposite=0;
+	}
+      if (new_angle > 0 && new_angle < 90)
+	{
+	  x_adjacent=(int)((cos(new_angle_radian)*hypo)+.5);
+	  y_opposite=(int)((sin(new_angle_radian)*hypo)+.5);
+	}
+      if (new_angle == 90)
+	{
+	  x_adjacent=0;
+	  y_opposite=(int)(hypo+.5);
+	}
+      if (new_angle > 90 && new_angle < 180)
+	{
+	  x_adjacent=0-(int)((cos(M_PI/2-new_angle_radian)*hypo)+.5);
+	  y_opposite=(int)((sin(M_PI/2-new_angle_radian)*hypo)+.5);
+	}
+      if (new_angle == 180)
+	{
+	  x_adjacent=0-(int)(hypo+.5);
+	  y_opposite=0;
+	}
+      if (new_angle > 180 && new_angle < 270)
+	{
+	  x_adjacent=0-(int)((cos(new_angle_radian)*hypo)+.5);
+	  y_opposite=0-(int)((sin(new_angle_radian)*hypo)+.5);
+	}
+      if (new_angle == 270)
+	{
+	  x_adjacent=0;
+	  y_opposite=0-(int)(hypo+.5);
+	}
+      if (new_angle > 270 && new_angle < 360)
+	{
+	  x_adjacent=(int)((cos(M_PI/2-new_angle_radian)*hypo)+.5);
+	  y_opposite=0-(int)((sin(M_PI/2-new_angle_radian)*hypo)+.5);
+	}
+
+      // add the value of the center to the rotated coordinates
+      x_adjacent=x_adjacent+mid_x;
+      y_opposite=y_opposite+mid_y;
+     
+      // get the index of the bin in the array
+      if (x_adjacent >= 0 && x_adjacent < x_bins && y_opposite>=0 && y_opposite < y_bins)
+	{
+	  new_index=get_index_from_x_and_y_bin(x_bins,
+					       y_bins,
+					       x_adjacent,
+					       y_opposite);
+	  new_map[new_index]=map[i];
+       	}
+      
+    }
+  for (int i = 0; i < map_size; i++)
+    { map[i]=new_map[i];}
+  delete[] new_map;
+  return true;
+}
+
+bool detect_one_field( double* histo,
+		       int num_bins,
+		       int min_num_bins_fields,
+		       double threshold,
+		       double set_edges_to_minus_one_until_hz, // if edge of field are above that, set to -1
+		       int& min_x_field,
+		       int& max_x_field,
+		       int& peak_location,
+		       double& peak_field,
+		       double invalid)
+{
+  // function to detect one field starting from the peak value
+  // the pixels for which the function tries to cumulate to form a field are set to invalid
+  // so that the function do not always work with the same pixels if called many times
+  // also, the pixels bordering a fields that are above threshold are set to -1 to avoid 
+  // detecting the border of a field as a field
+  int max_index;
+  double max;
+  int num_positive_bins;
+  int move;
+  int move_backward;
+  int move_forward;
+  int off_edges=0;
+  int move_edges=0;
+  max=find_max(num_bins,histo,max_index);
+  if(max<threshold)
+    {  
+      min_x_field=-1.0;
+      max_x_field=-1.0;
+      peak_location=-1.0;
+      peak_field=-1.0;
+    }
+  else
+    {
+      move_forward=0;
+      move_backward=0;
+      num_positive_bins=0;
+      off_edges=0;
+      histo[max_index]=-1.0;
+      // start from max and go backward to add bins to the field
+      move=max_index-1;
+      while(move>=0 && histo[move]>threshold)
+	{
+	  histo[move]=-1.0;
+	  num_positive_bins++;
+	  move_backward++;
+	  move--;
+	}
+      // remove possible edges
+      move_edges=move;
+      while(move_edges>=0 && histo[move]>set_edges_to_minus_one_until_hz)
+	{
+	  histo[move]=-1.0;
+	  move_edges--;
+	}
+      // start from max and go forward to add bins to the field
+      move=max_index+1;
+      while(move<num_bins && histo[move]>threshold)
+	{
+	  histo[move]=-1.0;
+	  num_positive_bins++;
+	  move_forward++;
+	  move++;
+	}
+      // remove possible edges
+      move_edges=move;
+      while(move_edges<num_bins&& histo[move]>set_edges_to_minus_one_until_hz)
+	{
+	  histo[move]=-1.0;
+	  move_edges++;
+	}
+      if ( num_positive_bins >= min_num_bins_fields )
+	{
+	  min_x_field=max_index-move_backward;
+	  max_x_field=max_index+move_forward;
+	  peak_location=max_index;
+	  peak_field=max;
+	}
+      else 
+	{
+	  min_x_field=-1.0;
+	  max_x_field=-1.0;
+	  peak_location=-1.0;
+	  peak_field=-1.0;
+	}
+    }
+  return 1;  
+}
+bool detect_one_field( double* map,
+		       int x_bins,
+		       int y_bins,
+		       int min_num_bins_fields,
+		       double threshold,
+		       double& mean_x_field,
+		       double& mean_y_field,
+		       double& max_radius_field,
+		       int& num_bins_field,
+		       double invalid)
+{
+  //  one improvment would be to modify so that the edge of a field could be treated as a field if the firing rate is above threshold
+  // that only occurs if a field has a firing rate above 25 Hz, which is rare for ca1
+  
+  // function to detect on field starting from the peak value
+  // the pixels for which the function tries to cumulate to form a field are set to invalid
+  // so that the function do not always work with the same pixels if called many times
+  int* x_positive_pixels; // x value of the positive pixels
+  int* y_positive_pixels; // y value of the positive pixels
+  int num_positive_pixels=0; 
+  int num_bins= x_bins*y_bins; // in the map
+  int max_index; // index of the peak in the map
+  double max; // peak value
+  int x_max; // x value of the peak
+  int y_max; // y value of the peak
+  int margin; // when distance around the peak to add pixels
+  int x_check;
+  int y_check;
+  int x_adj; // to find positive adjacent pixels
+  int y_adj; 
+  bool added; // flag to see if a pixel was added for a given margin
+  bool* map_positive; // flag for pixels that have been added to field
+  double possible_radius;
+  map_positive = new bool [num_bins];
+  x_positive_pixels = new int [num_bins];
+  y_positive_pixels = new int [num_bins];
+  for (int i = 0 ; i < num_bins; i++)
+    {
+      map_positive[i]=false;
+    }
+  // find the max value in the map
+  max=find_max(num_bins,map,max_index);
+  if(max<threshold)
+    {  
+      mean_x_field=-1.0;
+      mean_y_field=-1.0;
+      max_radius_field=-1.0;
+    }
+  else // get the field information
+    { // add the pixel with the max
+      num_positive_pixels=0;
+      get_x_and_y_bin_from_index(x_bins,
+				 y_bins,
+				 max_index,
+				 x_max,
+				 y_max);
+      x_positive_pixels[num_positive_pixels]= x_max;
+      y_positive_pixels[num_positive_pixels]= y_max;
+      map[max_index]= invalid;
+      map_positive[max_index]=true;
+      margin=0;
+      added=true;
+      // to be added a pixel needs to  1) be above threshold and
+      // 2) contact with a positive pixel
+      while (added==true)
+	{
+	  added=false;
+	  margin++; // radius from the max firing rate pixel in field
+	  //
+	  // do the left vertical band
+	  //
+	  x_check=x_max-margin;
+	  
+	  if(x_check>=0)
+	    {
+	      for (y_check=y_max-margin;y_check <= y_max+margin; y_check++)
+		{
+		  if (y_check >=0 && y_check < y_bins) // if y within legal range
+		    {
+		      if (map[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)] > threshold)
+			{
+			  // we found a pixel in the margin that is above threshold, now look 
+			  // if adjacent pixels were set true in map_positive 
+			  for (x_adj = x_check -1 ; x_adj <= x_check + 1 ;x_adj++)
+			    {
+			      if (x_adj>=0 && x_adj < x_bins)
+				for (y_adj = y_check -1; y_adj <= y_check+1; y_adj++)
+				  {
+				    if (y_adj>=0 && y_adj < y_bins)
+				      {
+					if (map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_adj,y_adj)] == true)
+					  { // we found a pixel adjacent the pixel of interest that is positive
+					    // set the current pixel positive
+					    added=true;
+					    map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)]=true;
+					    num_positive_pixels++;
+					    x_positive_pixels[num_positive_pixels]=x_check;
+					    y_positive_pixels[num_positive_pixels]=y_check;
+					    map[get_index_from_x_and_y_bin(x_bins,
+					    				   y_bins,
+					    				   x_positive_pixels[num_positive_pixels],
+					    				   y_positive_pixels[num_positive_pixels])]= invalid;
+					    // two for loops because the pixel was already added ////
+					    y_adj=y_check+1;
+					    x_adj=x_check+1;
+					  }
+				      }
+				  }
+			    }
+			}
+		      
+		    }
+		}
+	    }
+	  //
+	  // do the right vertical band
+	  //
+	  
+	  x_check=x_max+margin;
+	  if(x_check<x_bins)
+	    {
+	      for (y_check=y_max-margin;y_check <= y_max+margin; y_check++)
+		{
+		  if (y_check >=0 && y_check < y_bins)
+		    {
+		      if (map[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)] > threshold)
+			{
+			  // we found a pixel in the margin that is above threshold, now look 
+			  // if adjacent pixels were set true in map_positive 
+			  for (x_adj = x_check -1 ; x_adj <= x_check + 1 ;x_adj++)
+			    {
+			      if (x_adj>=0 && x_adj < x_bins)
+				for (y_adj = y_check -1; y_adj <= y_check+1; y_adj++)
+				  {
+				    if (y_adj>=0 && y_adj < y_bins)
+				      {
+					if (map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_adj,y_adj)] == true)
+					  { // we found a pixel adjacent the pixel of interest that is positive
+					    // set the current pixel positive
+					    added=true;
+					    map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)]=true;
+					    num_positive_pixels++;
+					    x_positive_pixels[num_positive_pixels]=x_check;
+					    y_positive_pixels[num_positive_pixels]=y_check;
+					    map[get_index_from_x_and_y_bin(x_bins,y_bins,x_positive_pixels[num_positive_pixels],y_positive_pixels[num_positive_pixels])]= invalid;
+					    // should find a way to exit the two for loop to save time ////
+					    y_adj=y_check+1;
+					    x_adj=x_check+1;
+					  }
+				      }
+				  }
+			    }
+			}
+		      
+		    }
+		}
+	    }
+	  //
+	  // do the top horizontal band
+	  //
+	  y_check=y_max+margin;
+	  if(y_check<y_bins)
+	    {
+	      for (x_check=x_max-margin+1;x_check <= x_max+margin-1; x_check++) 
+		{
+		  if (x_check >=0 && x_check < x_bins)
+		    {
+		      if (map[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)] > threshold)
+			{
+			  // we found a pixel in the margin that is above threshold, now look 
+			  // if adjacent pixels were set true in map_positive 
+			  for (x_adj = x_check -1 ; x_adj <= x_check + 1 ;x_adj++)
+			    {
+			      if (x_adj>=0 && x_adj < x_bins)
+				for (y_adj = y_check -1; y_adj <= y_check+1; y_adj++)
+				  {
+				    if (y_adj>=0 && y_adj < y_bins)
+				      {
+					if (map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_adj,y_adj)] == true)
+					  { // we found a pixel adjacent the pixel of interest that is positive
+					    // set the current pixel positive
+					    added=true;
+					    map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)]=true;
+					    num_positive_pixels++;
+					    x_positive_pixels[num_positive_pixels]=x_check;
+					    y_positive_pixels[num_positive_pixels]=y_check;
+					    map[get_index_from_x_and_y_bin(x_bins,y_bins,x_positive_pixels[num_positive_pixels],y_positive_pixels[num_positive_pixels])]= invalid;
+					    // should find a way to exit the two for loop to save time ////
+					    y_adj=y_check+1;
+					    x_adj=x_check+1;
+					  }
+				      }
+				  }
+			    }
+			}
+		      
+		    }
+		}
+	    }
+
+	  //
+	  // do the bottom horizontal band
+	  //
+	  y_check=y_max-margin;
+	  if(y_check>=0)
+	    {
+	      for (x_check=x_max-margin+1;x_check <= x_max+margin-1; x_check++) 
+		{
+		  if (x_check >=0 && x_check < x_bins)
+		    {
+		      if (map[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)] > threshold)
+			{
+			  // we found a pixel in the margin that is above threshold, now look 
+			  // if adjacent pixels were set true in map_positive 
+			  for (x_adj = x_check -1 ; x_adj <= x_check + 1 ;x_adj++)
+			    {
+			      if (x_adj>=0 && x_adj < x_bins)
+				for (y_adj = y_check -1; y_adj <= y_check+1; y_adj++)
+				  {
+				    if (y_adj>=0 && y_adj < y_bins)
+				      {
+					if (map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_adj,y_adj)] == true)
+					  { // we found a pixel adjacent the pixel of interest that is positive
+					    // set the current pixel positive
+					    added=true;
+					    map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)]=true;
+					    num_positive_pixels++;
+					    x_positive_pixels[num_positive_pixels]=x_check;
+					    y_positive_pixels[num_positive_pixels]=y_check;
+					    map[get_index_from_x_and_y_bin(x_bins,y_bins,x_positive_pixels[num_positive_pixels],y_positive_pixels[num_positive_pixels])]= invalid;
+					    // should find a way to exit the two for loop to save time ////
+					    y_adj=y_check+1;
+					    x_adj=x_check+1;
+					  }
+				      }
+				  }
+			    }
+			}
+		      
+		    }
+		}
+	    }
+	    }
+      // if enough pixels were detected to form a field, get the mean x and y 
+      // and set the value to invalid in map
+      if (num_positive_pixels >= min_num_bins_fields)
+	{
+	  num_bins_field=num_positive_pixels+1;// because it is not the index now
+	  mean_x_field=0;
+	  mean_y_field=0;
+	  max_radius_field=0;
+	  for (int i = 0; i < num_positive_pixels; i++)
+	    {
+	      mean_x_field=mean_x_field+x_positive_pixels[i];
+	      mean_y_field=mean_y_field+y_positive_pixels[i];
+	    }
+	  mean_x_field=mean_x_field/num_positive_pixels;
+	  mean_y_field=mean_y_field/num_positive_pixels;
+	  for (int i = 0; i < num_positive_pixels; i++)
+	    {
+	      possible_radius=distance(mean_x_field,mean_y_field,x_positive_pixels[i],y_positive_pixels[i]);
+	      if (possible_radius > max_radius_field)
+		{
+		  max_radius_field=possible_radius;
+		}
+	    }
+	}
+      else
+	{
+
+	  mean_x_field=-1;
+	  mean_y_field=-1;
+	  max_radius_field=-1.0;
+	  num_bins_field=-1;
+	}
+    }
+  delete [] y_positive_pixels;
+  delete [] x_positive_pixels;
+  delete [] map_positive;
+  return 1;
+}
+bool detect_one_field( double* map,
+		       int x_bins,
+		       int y_bins,
+		       int min_num_bins_fields,
+		       double threshold,
+		       double& mean_x_field,
+		       double& mean_y_field,
+		       double& max_radius_field,
+		       int& num_bins_field,
+		       double invalid,
+		       double* field)
+{
+  // function to detect on field starting from the peak value
+  // the pixels for which the function tries to cumulate to form a field are set to invalid
+  // so that the function do not always work with the same pixels if called many times
+  int index;
+  int* x_positive_pixels; // x value of the positive pixels
+  int* y_positive_pixels; // y value of the positive pixels
+  int num_positive_pixels=0; 
+  int num_bins= x_bins*y_bins; // in the map
+  int max_index; // index of the peak in the map
+  double max; // peak value
+  int x_max; // x value of the peak
+  int y_max; // y value of the peak
+  int margin; // when distance around the peak to add pixels
+  int x_check;
+  int y_check;
+  int x_adj; // to find positive adjacent pixels
+  int y_adj; 
+  bool added; // flag to see if a pixel was added for a given margin
+  bool* map_positive; // flag for pixels that have been added to field
+  double possible_radius;
+  map_positive = new bool [num_bins];
+  x_positive_pixels = new int [num_bins];
+  y_positive_pixels = new int [num_bins];
+  for (int i = 0 ; i < num_bins; i++)
+    {
+      map_positive[i]=false;
+    }
+  // set the field array to invalid
+  set_array_to_value(field,num_bins,invalid);
+  // find the max value in the map
+  max=find_max(num_bins,map,max_index);
+  if(max<threshold)
+    {  
+      mean_x_field=-1;
+      mean_y_field=-1;
+      max_radius_field=-1;
+    }
+  else
+    { // loop from the max pixel and try to add as many positive pixels as possible
+      num_positive_pixels=0;
+      get_x_and_y_bin_from_index(x_bins,
+				 y_bins,
+				 max_index,
+				 x_max,
+				 y_max);
+      x_positive_pixels[num_positive_pixels]= x_max;
+      y_positive_pixels[num_positive_pixels]= y_max;
+      field[max_index]=map[max_index];
+      map[max_index]= invalid;
+      map_positive[max_index]=true;
+      margin=0;
+      added=true;
+      // to be added a pixel needs to  1) be above threshold and
+      // 2) contact with a positive pixel
+      while (added==true)
+	{
+	  added=false;
+	  margin++;
+	  //
+	  // do the left vertical band
+	  //
+	  x_check=x_max-margin;
+	  
+	  if(x_check>=0)
+	    {
+	      for (y_check=y_max-margin;y_check <= y_max+margin; y_check++)
+		{
+		  if (y_check >=0 && y_check < y_bins) // if y within legal range
+		    {
+		      if (map[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)] > threshold)
+			{
+			  // we found a pixel in the margin that is above threshold, now look 
+			  // if adjacent pixels were set true in map_positive 
+			  for (x_adj = x_check -1 ; x_adj <= x_check + 1 ;x_adj++)
+			    {
+			      if (x_adj>=0 && x_adj < x_bins)
+				for (y_adj = y_check -1; y_adj <= y_check+1; y_adj++)
+				  {
+				    if (y_adj>=0 && y_adj < y_bins)
+				      {
+					if (map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_adj,y_adj)] == true)
+					  { // we found a pixel adjacent the pixel of interest that is positive
+					    // set the current pixel positive
+					    added=true;
+					    map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)]=true;
+					    num_positive_pixels++;
+					    x_positive_pixels[num_positive_pixels]=x_check;
+					    y_positive_pixels[num_positive_pixels]=y_check;
+					    index=get_index_from_x_and_y_bin(x_bins,
+									     y_bins,
+									     x_positive_pixels[num_positive_pixels],
+									     y_positive_pixels[num_positive_pixels]);
+					    field[index]=map[index];
+					    map[index]= invalid;
+					    // two for loops because the pixel was already added ////
+					    y_adj=y_check+1;
+					    x_adj=x_check+1;
+					  }
+				      }
+				  }
+			    }
+			}
+		      
+		    }
+		}
+	    }
+	  //
+	  // do the right vertical band
+	  //
+	  
+	  x_check=x_max+margin;
+	  if(x_check<x_bins)
+	    {
+	      for (y_check=y_max-margin;y_check <= y_max+margin; y_check++)
+		{
+		  if (y_check >=0 && y_check < y_bins)
+		    {
+		      if (map[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)] > threshold)
+			{
+			  // we found a pixel in the margin that is above threshold, now look 
+			  // if adjacent pixels were set true in map_positive 
+			  for (x_adj = x_check -1 ; x_adj <= x_check + 1 ;x_adj++)
+			    {
+			      if (x_adj>=0 && x_adj < x_bins)
+				for (y_adj = y_check -1; y_adj <= y_check+1; y_adj++)
+				  {
+				    if (y_adj>=0 && y_adj < y_bins)
+				      {
+					if (map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_adj,y_adj)] == true)
+					  { // we found a pixel adjacent the pixel of interest that is positive
+					    // set the current pixel positive
+					    added=true;
+					    map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)]=true;
+					    num_positive_pixels++;
+					    x_positive_pixels[num_positive_pixels]=x_check;
+					    y_positive_pixels[num_positive_pixels]=y_check;
+					    index=get_index_from_x_and_y_bin(x_bins,
+									     y_bins,
+									     x_positive_pixels[num_positive_pixels],
+									     y_positive_pixels[num_positive_pixels]);
+					    field[index]=map[index];
+					    map[index]= invalid;
+					    // should find a way to exit the two for loop to save time ////
+					    y_adj=y_check+1;
+					    x_adj=x_check+1;
+					  }
+				      }
+				  }
+			    }
+			}
+		      
+		    }
+		}
+	    }
+	  //
+	  // do the top horizontal band
+	  //
+	  y_check=y_max+margin;
+	  if(y_check<y_bins)
+	    {
+	      for (x_check=x_max-margin+1;x_check <= x_max+margin-1; x_check++) 
+		{
+		  if (x_check >=0 && x_check < x_bins)
+		    {
+		      if (map[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)] > threshold)
+			{
+			  // we found a pixel in the margin that is above threshold, now look 
+			  // if adjacent pixels were set true in map_positive 
+			  for (x_adj = x_check -1 ; x_adj <= x_check + 1 ;x_adj++)
+			    {
+			      if (x_adj>=0 && x_adj < x_bins)
+				for (y_adj = y_check -1; y_adj <= y_check+1; y_adj++)
+				  {
+				    if (y_adj>=0 && y_adj < y_bins)
+				      {
+					if (map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_adj,y_adj)] == true)
+					  { // we found a pixel adjacent the pixel of interest that is positive
+					    // set the current pixel positive
+					    added=true;
+					    map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)]=true;
+					    num_positive_pixels++;
+					    x_positive_pixels[num_positive_pixels]=x_check;
+					    y_positive_pixels[num_positive_pixels]=y_check;
+					    index=get_index_from_x_and_y_bin(x_bins,
+									     y_bins,
+									     x_positive_pixels[num_positive_pixels],
+									     y_positive_pixels[num_positive_pixels]);
+					    field[index]=map[index];
+					    map[index]= invalid;
+					    // should find a way to exit the two for loop to save time ////
+					    y_adj=y_check+1;
+					    x_adj=x_check+1;
+					  }
+				      }
+				  }
+			    }
+			}
+		      
+		    }
+		}
+	    }
+
+	  //
+	  // do the bottom horizontal band
+	  //
+	  y_check=y_max-margin;
+	  if(y_check>=0)
+	    {
+	      for (x_check=x_max-margin+1;x_check <= x_max+margin-1; x_check++) 
+		{
+		  if (x_check >=0 && x_check < x_bins)
+		    {
+		      if (map[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)] > threshold)
+			{
+			  // we found a pixel in the margin that is above threshold, now look 
+			  // if adjacent pixels were set true in map_positive 
+			  for (x_adj = x_check -1 ; x_adj <= x_check + 1 ;x_adj++)
+			    {
+			      if (x_adj>=0 && x_adj < x_bins)
+				for (y_adj = y_check -1; y_adj <= y_check+1; y_adj++)
+				  {
+				    if (y_adj>=0 && y_adj < y_bins)
+				      {
+					if (map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_adj,y_adj)] == true)
+					  { // we found a pixel adjacent the pixel of interest that is positive
+					    // set the current pixel positive
+					    added=true;
+					    map_positive[get_index_from_x_and_y_bin(x_bins,y_bins,x_check,y_check)]=true;
+					    num_positive_pixels++;
+					    x_positive_pixels[num_positive_pixels]=x_check;
+					    y_positive_pixels[num_positive_pixels]=y_check;
+					    index=get_index_from_x_and_y_bin(x_bins,
+									     y_bins,
+									     x_positive_pixels[num_positive_pixels],
+									     y_positive_pixels[num_positive_pixels]);
+					    field[index]=map[index];
+					    map[index]= invalid;
+					    // should find a way to exit the two for loop to save time ////
+					    y_adj=y_check+1;
+					    x_adj=x_check+1;
+					  }
+				      }
+				  }
+			    }
+			}
+		      
+		    }
+		}
+	    }
+	}
+      // if enough pixels were detected to form a field, get the mean x and y 
+      // and set the value to invalid in map
+      if (num_positive_pixels >= min_num_bins_fields)
+	{
+	  num_bins_field=num_positive_pixels+1;// because it is not the index now
+	  mean_x_field=0;
+	  mean_y_field=0;
+	  max_radius_field=0;
+	  for (int i = 0; i < num_positive_pixels; i++)
+	    {
+	      mean_x_field=mean_x_field+x_positive_pixels[i];
+	      mean_y_field=mean_y_field+y_positive_pixels[i];
+	    }
+	  mean_x_field=mean_x_field/num_positive_pixels;
+	  mean_y_field=mean_y_field/num_positive_pixels;
+	  for (int i = 0; i < num_positive_pixels; i++)
+	    {
+	      possible_radius=distance(mean_x_field,mean_y_field,x_positive_pixels[i],y_positive_pixels[i]);
+	      if (possible_radius > max_radius_field)
+		{
+		  max_radius_field=possible_radius;
+		}
+	    }
+	}
+      else
+	{
+
+	  mean_x_field=-1;
+	  mean_y_field=-1;
+	  max_radius_field=-1;
+	  num_bins_field=-1;
+	}
+    }
+  delete [] y_positive_pixels;
+  delete [] x_positive_pixels;
+  delete [] map_positive;
+  return 1;
+}
+
+
+double detect_and_remove_field(string program_name,
+			       double *map,
+			       int x_bins,
+			       int y_bins,
+			       int num_fields_to_detect,
+			       int min_num_bins_fields,
+			       float threshold,
+			       double invalid)
+{
+  /********************************************************
+      funtion to detect fields in a map and remove them
+  **********************************************************/
+  double* x_field;
+  double* y_field;
+  double* radius_field;
+  int* num_bins_field;
+
+  int index;
+  x_field= new double[num_fields_to_detect];
+  y_field= new double[num_fields_to_detect];
+  radius_field= new double[num_fields_to_detect];
+  num_bins_field= new int[num_fields_to_detect];
+
+  for (int i = 0; i < num_fields_to_detect ; i++)
+    {
+      // that function set to invalid the fieldfield
+      detect_one_field(map,
+		       x_bins,
+		       y_bins,
+		       min_num_bins_fields,
+		       threshold,
+		       x_field[i],
+		       y_field[i],
+		       radius_field[i],
+		       num_bins_field[i],
+		       invalid);
+    }
+  for (int i = 0; i < num_fields_to_detect ; i++)
+    {
+      if (x_field[i] != -1 && y_field[i] != -1)
+	{
+	  // set the mean of the field to 1 in the map
+	  index=get_index_from_x_and_y_bin(x_bins,y_bins,(int)x_field[i],(int)y_field[i]);
+	  map[index]=1;
+	}
+    }
+  delete[] x_field;
+  delete[] y_field;
+  delete[] radius_field;
+  return 0;
+}
+
+
+bool grid_closest_peaks_to_middle(string prog_name,
+				  double *map,
+				  int x_bins,
+				  int y_bins,
+				  int pixels_per_bin,
+				  int num_fields_to_detect,
+				  int min_num_bins_fields,
+				  float threshold,
+				  double invalid,
+				  double* x_field_res, // res for results
+				  double* y_field_res,
+				  double* radius_field_res,
+				  double* distance_to_mid_res,
+				  int* area_field_res,
+				  int num_fields_in_res)
+{
+  /***********************************************************************
+      detect the closest peaks to the middle of the map (include field
+      at center)
+  ************************************************************************/
+  double* x_field;
+  double* y_field;
+  double* distance_to_mid;
+  double* radius_field;
+  int* area_field;
+  int index;
+  int num_valid_fields=0;
+  int mid_x=x_bins/2;
+  int mid_y=y_bins/2;
+
+  x_field = new double [num_fields_to_detect];
+  y_field = new double [num_fields_to_detect];
+  distance_to_mid = new double [num_fields_to_detect];
+  radius_field = new double [num_fields_to_detect];
+  area_field = new int [num_fields_to_detect];
+  // detect the fields
+  for(int i = 0; i < num_fields_to_detect ; i++)
+    { 
+      detect_one_field(map,
+		       x_bins,
+		       y_bins,
+		       min_num_bins_fields,
+		       threshold,
+		       x_field[i],
+		       y_field[i],
+		       radius_field[i],
+		       area_field[i],
+		       invalid);
+      if(x_field[i]!=-1)
+	{num_valid_fields++;}
+    }
+ 
+  set_array_to_value(x_field_res,num_fields_in_res,-1);
+  set_array_to_value(y_field_res,num_fields_in_res,-1);
+  set_array_to_value(radius_field_res,num_fields_in_res,-1);
+  set_array_to_value(distance_to_mid_res,num_fields_in_res,-1);
+  set_array_to_value(area_field_res,num_fields_in_res,-1);
+  
+  // get the distance between each field and center
+  for(int i = 0; i < num_fields_to_detect ; i++)
+    {
+      if (x_field[i] != -1 && y_field[i] != -1)
+	{
+	  distance_to_mid[i]=distance(mid_x,mid_y,x_field[i],y_field[i]);
+	}
+      else
+	{
+	  distance_to_mid[i]=-1;
+	}
+    }
+  // get the position of the fields closer to the center of the map
+  for (int i = 0; i < num_fields_in_res && i < num_valid_fields; i++)
+    {
+      distance_to_mid_res[i]=999999999; // should be larger what is in the data
+      for(int j = 0; j < num_fields_to_detect ; j++)
+	{
+	  if (distance_to_mid[j]!=-1)
+	    {
+	      if (distance_to_mid[j]<distance_to_mid_res[i])
+		{
+		  index=j;
+		  // save the data for the results
+		  distance_to_mid_res[i]=distance_to_mid[j];
+		}
+	    }
+	}
+      // save the results and set the smallest distance to -1
+      x_field_res[i]=x_field[index]*pixels_per_bin;
+      y_field_res[i]=y_field[index]*pixels_per_bin;
+      radius_field_res[i]=radius_field[index]*pixels_per_bin;
+      area_field_res[i]=area_field[index]*pixels_per_bin;
+      distance_to_mid_res[i]=distance_to_mid_res[i]*pixels_per_bin;
+      distance_to_mid[index]=-1;
+    }
+  delete[] x_field;
+  delete[] y_field;
+  delete[] radius_field;
+  delete[] distance_to_mid;
+  delete[] area_field;
+  return true;
+}
+
+
+double grid_spacing(string prog_name,
+		    double *map,
+		    int x_bins,
+		    int y_bins,
+		    int pixels_per_bin,
+		    int num_fields_to_detect,
+		    int min_num_bins_fields,
+		    float threshold,
+		    double invalid)
+{
+  /********************************************************
+      funtion to detect fields in a map and remove them
+  **********************************************************/
+  
+  double* x_field;
+  double* y_field;
+  double* radius;
+  double* distance_to_mid;
+  int* area_field;
+  double mean_distance_to_mid =0;
+  int num_fields = 7;
+  int valid_fields=0;
+  x_field = new double [num_fields];
+  y_field = new double [num_fields];
+  radius = new double [num_fields];
+  distance_to_mid = new double [num_fields];
+  area_field = new int [num_fields];
+  grid_closest_peaks_to_middle(prog_name,
+			       map,
+			       x_bins,
+			       y_bins,
+			       pixels_per_bin,
+			       num_fields_to_detect,
+			       min_num_bins_fields,
+			       threshold,
+			       invalid,
+			       x_field, // res for results
+			       y_field,
+			       radius,
+			       distance_to_mid,
+			       area_field,
+			       num_fields);
+  
+  for (int i = 1; i < num_fields; i++) // start to 1 to eliminate the field at center
+    {
+      if (distance_to_mid[i] != -1)
+	{
+	  mean_distance_to_mid=mean_distance_to_mid+distance_to_mid[i];
+	  valid_fields++;
+	}
+    }
+  
+  delete[] x_field;
+  delete[] y_field;
+  delete[] radius;
+  delete[] distance_to_mid;
+  delete[] area_field;
+  return mean_distance_to_mid/valid_fields;
+}
+
+double grid_orientation(string prog_name,
+			double *map,
+			int x_bins,
+			int y_bins,
+			int pixels_per_bin,
+			int num_fields_to_detect,
+			int min_num_bins_fields,
+			float threshold,
+			double invalid)
+{
+  /********************************************************
+      funtion to detect fields in a map and remove them
+  **********************************************************/
+  double* x_field;
+  double* y_field;
+  double* radius;
+  double* distance_to_mid;
+  int* area_field;
+  double* orientation;
+  int num_fields = 7;
+  double smallest_orientation=0;
+  int mid_x=x_bins*pixels_per_bin/2;
+  int mid_y=y_bins*pixels_per_bin/2;
+  
+  x_field = new double [num_fields];
+  y_field = new double [num_fields];
+  radius = new double [num_fields];
+  distance_to_mid = new double [num_fields];
+  area_field = new int [num_fields];
+  orientation = new double [num_fields];
+  grid_closest_peaks_to_middle(prog_name,
+			       map,
+			       x_bins,
+			       y_bins,
+			       pixels_per_bin,
+			       num_fields_to_detect,
+			       min_num_bins_fields,
+			       threshold,
+			       invalid,
+			       x_field, // res for results
+			       y_field,
+			       radius,
+			       distance_to_mid,
+			       area_field,
+			       num_fields);
+
+  // we now calculate the angle between center of the map and each field
+  smallest_orientation=360;
+  for (int i = 1; i < num_fields; i++) // start at one to eliminate the center of map
+    {
+      if (x_field[i]!=-1)
+	{
+	  // now we need to get the angle for the 
+	  orientation[i]=hux_heading(x_field[i]-mid_x,y_field[i]-mid_y);
+	  if (orientation[i]<smallest_orientation)
+	    {
+	      smallest_orientation=orientation[i];
+	    }
+	}
+    }
+  delete[] x_field;
+  delete[] y_field;
+  delete[] radius;
+  delete[] distance_to_mid;
+  delete[] area_field;
+  delete[] orientation;
+  return smallest_orientation;
+}
+
+bool grid_correlation_rotation(string prog_name,
+			       int target_cell,
+			       double* one_auto_map,
+			       int auto_num_bins_x,
+			       int auto_num_bins_y,
+			       int pixels_per_bin,
+			       int number_fields_to_detect, // min number of bins in fields
+			       int min_num_bins_per_field,
+			       double field_threshold, 
+			       int rotation_degrees,
+			       double invalid)
+{
+  // function to calculate the correlation between the real autocorrelation
+  // and the same rotated autocorrelation
+  int num_fields = 7;
+  int num_bins = auto_num_bins_x*auto_num_bins_y;
+  double* original_map;
+  double* rotated_map;
+  double* x_field;
+  double* y_field;
+  double* radius;
+  double* distance_to_mid;
+  int* area_field;
+  int mid_x=auto_num_bins_x/2;
+  int mid_y=auto_num_bins_y/2;
+  int x;
+  int y;
+  int d;
+  int num_rotations=180/rotation_degrees;
+  double min_radius; // for the ring
+  double max_radius; // for the ring
+  original_map = new double [num_bins];
+  rotated_map = new double [num_bins];
+  x_field = new double [num_fields];
+  y_field = new double [num_fields];
+  radius = new double [num_fields];
+  distance_to_mid = new double [num_fields];
+  area_field = new int [num_fields];
+  // copy the original map before detection of fields
+  for (int i = 0 ; i < num_bins ; i++)
+    {
+      original_map[i] = one_auto_map [i];
+    }
+  // get the position of the 6 fields close to mid of map
+  grid_closest_peaks_to_middle(prog_name,
+			       one_auto_map,
+			       auto_num_bins_x,
+			       auto_num_bins_y,
+			       pixels_per_bin,
+			       number_fields_to_detect,
+			       min_num_bins_per_field,
+			       field_threshold,
+			       invalid,
+			       x_field, // res for results
+			       y_field,
+			       radius,
+			       distance_to_mid,
+			       area_field,
+			       num_fields);
+  
+  // to make the ring that will be rotated
+  min_radius=radius[0]/pixels_per_bin; 
+  if (min_radius >= auto_num_bins_x/4 || min_radius >= auto_num_bins_y/4)
+    {
+      cerr << prog_name << " function grid_correlation_rotation\n"
+	   << "radius of central field was as big as the map\n"
+	   << "set to half\n";
+      min_radius=min_radius/2;
+    }
+  max_radius=0;
+  for (int i = 1 ; i < num_fields; i++)
+    {
+      if (x_field[i] != -1)
+	{
+	  if ((distance_to_mid[i]+radius[i])/pixels_per_bin > max_radius)
+	    {
+	      max_radius=(distance_to_mid[i]+radius[i])/pixels_per_bin;
+	    }
+	}
+    }
+  // set the value outside the ring to invalid
+  for (int i = 0 ; i < num_bins ; i++)
+    {
+      if (original_map[i] != invalid)
+	{
+	  // check the distance between that bin and the center of the map
+	  get_x_and_y_bin_from_index(auto_num_bins_x,
+				     auto_num_bins_y,
+				     i,
+				     x,
+				     y);
+	  d=(int)distance(mid_x,mid_y,x,y);
+	  if (d<min_radius|| d>max_radius)
+	    {
+	      original_map[i] = invalid;
+	    }
+	}
+    }
+  
+    // now we have just the ring containing the six fields around the center
+  // of the autocorrelation map
+  for (int i =0; i < num_rotations; i++)
+    {
+      for (int j = 0; j < num_bins; j++)
+	{
+	  rotated_map[j]=original_map[j];
+	}
+      
+      map_rotate(prog_name,
+		 rotated_map,
+		 auto_num_bins_x,
+		 auto_num_bins_y,
+		 rotation_degrees*i,
+		 invalid);
+      
+      cout << target_cell << " " << rotation_degrees*i << " " << correlation (prog_name,original_map,rotated_map,num_bins,invalid) << '\n';
+    }
+  delete[] original_map;
+  delete[] rotated_map;
+  delete[] x_field;
+  delete[] y_field;
+  delete[] radius;
+  delete[] distance_to_mid;
+  delete[] area_field;
+  return true;
+}
+bool print_rotated_maps_for_correlation(string prog_name,
+			       int target_cell,
+			       double* one_auto_map,
+			       int auto_num_bins_x,
+			       int auto_num_bins_y,
+			       int pixels_per_bin,
+			       int number_fields_to_detect, // min number of bins in fields
+			       int min_num_bins_per_field,
+			       double field_threshold, 
+			       int rotation_degrees,
+			       double invalid)
+{
+  // print all the rotated maps that would be used to do gridness score
+  int num_fields = 7;
+  int num_bins = auto_num_bins_x*auto_num_bins_y;
+  double* original_map;
+  double* rotated_map;
+  double* x_field;
+  double* y_field;
+  double* radius;
+  double* distance_to_mid;
+  int* area_field;
+  int mid_x=auto_num_bins_x/2;
+  int mid_y=auto_num_bins_y/2;
+  int x;
+  int y;
+  int d;
+  int num_rotations=180/rotation_degrees;
+  double min_radius; // for the ring
+  double max_radius; // for the ring
+  original_map = new double [num_bins];
+  rotated_map = new double [num_bins];
+  x_field = new double [num_fields];
+  y_field = new double [num_fields];
+  radius = new double [num_fields];
+  distance_to_mid = new double [num_fields];
+  area_field = new int [num_fields];
+  // copy the original map before detection of fields
+  for (int i = 0 ; i < num_bins ; i++)
+    {
+      original_map[i] = one_auto_map [i];
+    }
+  // get the position of the 6 fields close to mid of map
+  grid_closest_peaks_to_middle(prog_name,
+			       one_auto_map,
+			       auto_num_bins_x,
+			       auto_num_bins_y,
+			       pixels_per_bin,
+			       number_fields_to_detect,
+			       min_num_bins_per_field,
+			       field_threshold,
+			       invalid,
+			       x_field, // res for results
+			       y_field,
+			       radius,
+			       distance_to_mid,
+			       area_field,
+			       num_fields);
+  
+  // to make the ring that will be rotated
+  min_radius=radius[0]/pixels_per_bin; 
+  if (min_radius >= auto_num_bins_x/4 || min_radius >= auto_num_bins_y/4)
+    {
+      cerr << prog_name << " function print_rotated_maps_for_correlation\n"
+	   << "radius of central field was as big as the map\n"
+	   << "set to half\n";
+      min_radius=min_radius/2;
+    }
+  max_radius=0;
+  for (int i = 1 ; i < num_fields; i++)
+    {  
+      if (x_field[i] != -1)
+	{
+	  if ((distance_to_mid[i]+radius[i])/pixels_per_bin > max_radius)
+	    {
+	      max_radius=(distance_to_mid[i]+radius[i])/pixels_per_bin;
+	    }
+	}
+    }
+  // set the value outside the ring to invalid
+  for (int i = 0 ; i < num_bins ; i++)
+    {
+      if (original_map[i] != invalid)
+	{
+	  // check the distance between that bin and the center of the map
+	  get_x_and_y_bin_from_index(auto_num_bins_x,
+				     auto_num_bins_y,
+				     i,
+				     x,
+				     y);
+	  d=(int)distance(mid_x,mid_y,x,y);
+	  if (d<min_radius|| d>max_radius)
+	    {
+	      original_map[i] = invalid;
+	    }
+	}
+    }
+  
+    // now we have just the ring containing the six fields around the center
+  // of the autocorrelation map
+  for (int i =0; i < num_rotations; i++)
+    {
+      for (int j = 0; j < num_bins; j++)
+	{
+	  rotated_map[j]=original_map[j];
+	}
+      
+      map_rotate(prog_name,
+		 rotated_map,
+		 auto_num_bins_x,
+		 auto_num_bins_y,
+		 rotation_degrees*i,
+		 invalid);
+      
+
+      for(int x = 0; x < auto_num_bins_x; x++)
+	{
+	  for(int y = 0; y < auto_num_bins_y; y++)
+	    {
+	      cout << target_cell << "00" << rotation_degrees*i << " "
+		   << x << ' ' 
+		   << y << ' ' 
+		   << rotated_map[((x*auto_num_bins_y) + y)] << '\n'; 
+	    }
+	}
+    }
+  delete[] original_map;
+  delete[] rotated_map;
+  delete[] x_field;
+  delete[] y_field;
+  delete[] radius;
+  delete[] distance_to_mid;
+  delete[] area_field;
+  return true;
+}
+
+double gridness_score(string prog_name,
+		      double* one_auto_map,
+		      int auto_num_bins_x,
+		      int auto_num_bins_y,
+		      int pixels_per_bin,
+		      int number_fields_to_detect, // min number of bins in fields
+		      int min_num_bins_per_field,
+		      double field_threshold, 
+		      int rotation_degrees,
+		      double invalid)
+{
+  // function to calculate the gridness score
+  int num_fields = 7;
+  int num_bins = auto_num_bins_x*auto_num_bins_y;
+  double* original_map;
+  double* rotated_map;
+  double* x_field;
+  double* y_field;
+  double* radius;
+  double* distance_to_mid;
+  int* area_field;
+  int mid_x=auto_num_bins_x/2;
+  int mid_y=auto_num_bins_y/2;
+  int x;
+  int y;
+  int d;
+  double min_radius; // for the ring
+  double max_radius; // for the ring
+  double corr_30;
+  double corr_60;
+  double corr_90;
+  double corr_120;
+  double corr_150;
+  original_map = new double [num_bins];
+  rotated_map = new double [num_bins];
+  x_field = new double [num_fields];
+  y_field = new double [num_fields];
+  radius = new double [num_fields];
+  distance_to_mid = new double [num_fields];
+  area_field = new int [num_fields];
+  // copy the original map before detection of fields
+  for (int i = 0 ; i < num_bins ; i++)
+    {
+      original_map[i] = one_auto_map [i];
+    }
+  // get the position of the 6 fields close to mid of map
+  grid_closest_peaks_to_middle(prog_name,
+			       one_auto_map,
+			       auto_num_bins_x,
+			       auto_num_bins_y,
+			       pixels_per_bin,
+			       number_fields_to_detect,
+			       min_num_bins_per_field,
+			       field_threshold,
+			       invalid,
+			       x_field, // res for results
+			       y_field,
+			       radius,
+			       distance_to_mid,
+			       area_field,
+			       num_fields);
+  
+  // to make the ring that will be rotated
+  min_radius=radius[0]/pixels_per_bin; 
+  if (min_radius >= auto_num_bins_x/4 || min_radius >= auto_num_bins_y/4)
+    {
+      //      cerr << prog_name << " function gridness_score\n"
+      //	   << "radius of central field was as big as the map\n"
+      //	   << "set to half\n";
+      min_radius=min_radius/2;
+    }
+  
+
+  max_radius=0;
+  for (int i = 1 ; i < num_fields; i++)
+    {
+      if (x_field[i] != -1)
+	{
+	  if ((distance_to_mid[i]+radius[i])/pixels_per_bin > max_radius)
+	    {
+	      max_radius=(distance_to_mid[i]+radius[i])/pixels_per_bin;
+	    }
+	}
+    }
+  // set the value outside the ring to invalid
+  for (int i = 0 ; i < num_bins ; i++)
+    {
+      if (original_map[i] != invalid)
+	{
+	  // check the distance between that bin and the center of the map
+	  get_x_and_y_bin_from_index(auto_num_bins_x,
+				     auto_num_bins_y,
+				     i,
+				     x,
+				     y);
+	  d=(int)distance(mid_x,mid_y,x,y);
+	  if (d<min_radius|| d>max_radius)
+	    {
+	      original_map[i] = invalid;
+	    }
+	}
+    }
+  
+  // do the 5 correlations for the gridness score
+  for (int j = 0; j < num_bins; j++)
+    {
+      rotated_map[j]=original_map[j];
+    }
+  map_rotate(prog_name,
+	     rotated_map,
+	     auto_num_bins_x,
+	     auto_num_bins_y,
+	     30,
+	     invalid);
+  corr_30=correlation (prog_name,original_map,rotated_map,num_bins,invalid);
+  for (int j = 0; j < num_bins; j++)
+    {
+      rotated_map[j]=original_map[j];
+    }
+  map_rotate(prog_name,
+	     rotated_map,
+	     auto_num_bins_x,
+	     auto_num_bins_y,
+	     60,
+	     invalid);
+  corr_60=correlation (prog_name,original_map,rotated_map,num_bins,invalid);
+  for (int j = 0; j < num_bins; j++)
+    {
+      rotated_map[j]=original_map[j];
+    }
+  map_rotate(prog_name,
+	     rotated_map,
+	     auto_num_bins_x,
+	     auto_num_bins_y,
+	     90,
+	     invalid);
+  corr_90=correlation (prog_name,original_map,rotated_map,num_bins,invalid);
+  for (int j = 0; j < num_bins; j++)
+    {
+      rotated_map[j]=original_map[j];
+    }
+  map_rotate(prog_name,
+	     rotated_map,
+	     auto_num_bins_x,
+	     auto_num_bins_y,
+	     120,
+	     invalid);
+  corr_120=correlation (prog_name,original_map,rotated_map,num_bins,invalid);
+  for (int j = 0; j < num_bins; j++)
+    {
+      rotated_map[j]=original_map[j];
+    }
+  map_rotate(prog_name,
+	     rotated_map,
+	     auto_num_bins_x,
+	     auto_num_bins_y,
+	     150,
+	     invalid);
+  corr_150=correlation (prog_name,original_map,rotated_map,num_bins,invalid);
+  
+  delete[] original_map;
+  delete[] rotated_map;
+  delete[] x_field;
+  delete[] y_field;
+  delete[] radius;
+  delete[] distance_to_mid;
+  delete[] area_field;
+  return ((corr_60+corr_120)/2) - ((corr_30+corr_90+corr_150)/3);
+}
+
+
+
+
+bool print_map_for_gridness(string prog_name,
+			    int target_cell,
+			    double* one_auto_map,
+			    int auto_num_bins_x,
+			    int auto_num_bins_y,
+			    int pixels_per_bin,
+			    int number_fields_to_detect, // min number of bins in fields
+			    int min_num_bins_per_field,
+			    double field_threshold, 
+			    double invalid)
+{
+  // function to print the  autocorrelation that is used for gridness score
+  int num_fields = 7;
+  int num_bins = auto_num_bins_x*auto_num_bins_y;
+  double* original_map;
+  double* x_field;
+  double* y_field;
+  double* radius;
+  double* distance_to_mid;
+  int* area_field;
+  int mid_x=auto_num_bins_x/2;
+  int mid_y=auto_num_bins_y/2;
+  int x;
+  int y;
+  int d;
+  double min_radius; // for the ring
+  double max_radius; // for the ring
+  original_map = new double [num_bins];
+  x_field = new double [num_fields];
+  y_field = new double [num_fields];
+  radius = new double [num_fields];
+  distance_to_mid = new double [num_fields];
+  area_field = new int [num_fields];
+  // copy the original map before detection of fields
+  for (int i = 0 ; i < num_bins ; i++)
+    {
+      original_map[i] = one_auto_map [i];
+    }
+  // get the position of the 6 fields close to mid of map
+  grid_closest_peaks_to_middle(prog_name,
+			       one_auto_map,
+			       auto_num_bins_x,
+			       auto_num_bins_y,
+			       pixels_per_bin,
+			       number_fields_to_detect,
+			       min_num_bins_per_field,
+			       field_threshold,
+			       invalid,
+			       x_field, // res for results
+			       y_field,
+			       radius,
+			       distance_to_mid,
+			       area_field,
+			       num_fields);
+  
+  // to make the ring that will be rotated
+  min_radius=radius[0]/pixels_per_bin; // maximum value would be a radius of 1/4
+  if (min_radius >= auto_num_bins_x/4 || min_radius >= auto_num_bins_y/4)
+    {
+      min_radius=min_radius/2;
+    }
+  
+  max_radius=0;
+  for (int i = 1 ; i < num_fields; i++)
+    {
+      if (x_field[i] != -1)
+	{
+	  if ((distance_to_mid[i]+radius[i])/pixels_per_bin > max_radius)
+	    {
+	      max_radius=(distance_to_mid[i]+radius[i])/pixels_per_bin;
+	    }
+	}
+    }
+  // set the value outside the ring to invalid
+  for (int i = 0 ; i < num_bins ; i++)
+    {
+      if (original_map[i] != invalid)
+	{
+	  // check the distance between that bin and the center of the map
+	  get_x_and_y_bin_from_index(auto_num_bins_x,
+				     auto_num_bins_y,
+				     i,
+				     x,
+				     y);
+	  d=(int)distance(mid_x,mid_y,x,y);
+	  if (d<min_radius|| d>max_radius)
+	    {
+	      original_map[i] = invalid;
+	    }
+	}
+    }
+  
+  for(int x = 0; x < auto_num_bins_x; x++)
+    {
+      for(int y = 0; y < auto_num_bins_y; y++)
+	{
+	  cout << target_cell << ' '
+	       << x << ' ' 
+	       << y << ' ' 
+	       << original_map[((x*auto_num_bins_y) + y)] << '\n'; 
+	}
+    }
+  delete[] original_map;
+  delete[] x_field;
+  delete[] y_field;
+  delete[] radius;
+  delete[] distance_to_mid;
+  delete[] area_field;
+  return true;
+}
+double information_score(string prog_name,
+			 int clu_id,
+			 int* res,
+			 int* clu,
+			 double* x_spike,
+			 int res_lines,
+			 double* fr_map,
+			 double* occ_map,
+			 int map_size)
+{
+  
+  /////////calculation for information score ////////////////
+  /// see Skaggs et al. 1996, hippocampus
+  double information_score=0;
+  double total_occupency=0;
+  double* occupency_probability;
+  int num_valid_spikes =0;
+  double info_j;
+  double info_h;
+  double global_fr;
+
+  occupency_probability = new double[map_size];
+
+  // get a map with occupancy probability
+  for (int i = 0; i < map_size; i++)
+    {
+      if (occ_map[i]==-1.0)
+	{
+	  occupency_probability[i]=-1.0;
+	}
+      else
+	{
+	  occupency_probability[i]=occ_map[i];
+	  total_occupency = total_occupency + occ_map[i];
+	} 
+    }
+  for (int i = 0; i < map_size; i++)
+    {
+      if (occ_map[i] != -1.0)
+	{
+	  occupency_probability[i] = occupency_probability[i]/ total_occupency;
+  	} 
+    }
+  for (int i = 0; i < res_lines; i++)
+    {
+      if (clu[i]==clu_id && x_spike[i]!= -1.0)
+	{
+	  num_valid_spikes++;
+	}
+    }
+  global_fr = num_valid_spikes/total_occupency*1000;
+  for (int i = 0; i < map_size; i++)
+    {
+      if(occupency_probability[i] != -1.0 && fr_map[i] !=-1.0)
+	{
+	  if (fr_map[i] == 0)
+	    {
+	      info_j = 0; 
+	      info_h = 0;
+	    }
+	  else
+	    { 
+	      info_j = occupency_probability[i]*fr_map[i]/global_fr;
+	      info_h = log2(fr_map[i]/global_fr);
+	    }
+	  information_score = information_score + (info_j*info_h);
+	}
+    }
+  delete[] occupency_probability;
+  return information_score;
+}
+double sparsity_score(string prog_name,
+		      int clu_id,
+		      int* res,
+		      int* clu,
+		      double* x_spike,
+		      int res_lines,
+		      double* fr_map,
+		      double* occ_map,
+		      int map_size)
+{
+  /////////calculation for sparsity score ////////////////
+  /// see Skaggs et al. 1996, hippocampus
+  double sparsity_score=0;
+  double total_occupency=0;
+  double* occupency_probability;
+  int num_valid_spikes=0;
+  double sparsity_den=0;
+  double sparsity_num=0;
+  double sparsity_den_sum=0;
+  double sparsity_num_sum=0;
+  occupency_probability = new  double[map_size];
+  // get a map with occupancy probability
+  for (int i = 0; i < map_size; i++)
+    {
+      if (occ_map[i] == -1.0)
+	{
+	  occupency_probability[i] = -1.0;
+	}
+      else
+	{
+	  occupency_probability[i] = occ_map[i];
+	  total_occupency = total_occupency + occ_map[i];
+	} 
+    }
+  for (int i = 0; i < map_size; i++)
+    {
+      if (occ_map[i] != -1.0)
+	{
+	  occupency_probability[i] = occupency_probability[i]/ total_occupency;
+  	} 
+    }
+  for (int i = 0; i < res_lines; i++)
+    {
+      if (clu[i]==clu_id && x_spike[i]!= -1.0)
+	{
+	  num_valid_spikes++;
+	}
+    }
+
+  for (int i = 0; i < map_size; i++)
+    {
+      if(occupency_probability[i] != -1.0 && fr_map[i] !=-1.0)
+	{
+	  if (fr_map[i] == 0)
+	    {
+	      sparsity_num=0;
+	      sparsity_den=0;
+	    }
+	  else
+	    { 
+	      sparsity_num=occupency_probability[i]*fr_map[i];
+	      sparsity_den=occupency_probability[i]*(fr_map[i]*fr_map[i]);
+	    }
+	  sparsity_num_sum=sparsity_num_sum+sparsity_num;
+	  sparsity_den_sum=sparsity_den_sum+sparsity_den;
+	}
+      sparsity_score=(sparsity_num_sum*sparsity_num_sum)/sparsity_den_sum;
+    }
+  delete[] occupency_probability;
+  return sparsity_score;
+}
+
+int num_passes_in_field(double* one_field,
+			int num_x_bins,
+			int num_y_bins,
+			int pixels_per_bin_x,
+			int pixels_per_bin_y,
+			double* whl_x,
+			double* whl_y,
+			int whl_lines,
+			int res_sampling_rate,
+			int res_per_whl,
+			int min_pass_duration_ms,
+			int min_pass_exit_time_ms,
+			double invalid)
+{
+  int num_passes = 0;
+  int x_bin;
+  int y_bin;
+  int index;
+  double ms_per_whl_sample=res_per_whl*1000/(double)res_sampling_rate;
+  double ms_time_in=0; // consecutive time in field
+  double ms_time_out=0; // consecutive time outside field
+  bool animal_outside_field=true;
+  bool just_entered=false;
+  for (int i = 0; i < whl_lines; i++)
+    {
+      // get the bin on the map for that position
+      if (whl_x[i]!=-1.0&&whl_y[i]!=-1.0)
+	{
+	  just_entered=false;
+	  x_bin=(int)(whl_x[i]/pixels_per_bin_x);
+	  y_bin=(int)(whl_y[i]/pixels_per_bin_y);
+	  index=get_index_from_x_and_y_bin(num_x_bins,
+					   num_y_bins,
+					   x_bin,
+					   y_bin);
+	  
+	  // update with current position
+	  if (animal_outside_field == true)// look for an entry
+	    {
+	      if (one_field[index]!=invalid) // animal just got in the field 
+		{
+		  ms_time_in=ms_time_in+ms_per_whl_sample;
+		}
+	    }
+	  if (animal_outside_field == false)
+	    { 
+	      if (one_field[index]==invalid) // animal just got out of the field
+		{
+		  ms_time_out=ms_time_out+ms_per_whl_sample;
+		} 	 
+	    }
+
+	  if ((animal_outside_field==true)&&((int)ms_time_in>min_pass_duration_ms))
+	    {
+	      // consider that the animal enters the field
+	      just_entered=true;
+	      ms_time_in=0;
+	    }
+	  if ((animal_outside_field==false)&&((int)ms_time_out>min_pass_exit_time_ms))
+	    { // consider that the animal has left the field
+	      animal_outside_field=true;
+	      num_passes++;
+	      ms_time_out=0;
+	    } 
+	  if (just_entered==true)
+	    {
+	      animal_outside_field=false;
+	      just_entered=false;
+	    }
+	}
+    }
+  return num_passes;
+}
+
+void pass_in_field_entry_exit_time(double* one_field,
+				   int num_x_bins,
+				   int num_y_bins,
+				   int pixels_per_bin_x,
+				   int pixels_per_bin_y,
+				   double* whl_x,
+				   double* whl_y,
+				   int whl_lines,
+				   int* entry,
+				   int* exit,
+				   int res_sampling_rate,
+				   int res_per_whl,
+				   int min_pass_duration_ms,
+				   int min_pass_exit_time_ms,
+				   double invalid)
+{
+  int num_passes = 0;
+  int x_bin;
+  int y_bin;
+  int index;
+  double ms_per_whl_sample=res_per_whl*1000/(double)res_sampling_rate;
+  double ms_time_in=0; // consecutive time in field
+  double ms_time_out=0; // consecutive time outside field
+  bool animal_outside_field=true;
+  bool just_entered=false;
+  int entry_res;
+
+
+  for (int i = 0; i < whl_lines; i++)
+    {
+      // get the bin on the map for that position
+      if (whl_x[i]!=-1&&whl_y[i]!=-1)
+	{
+	  x_bin=(int)(whl_x[i]/pixels_per_bin_x);
+	  y_bin=(int)(whl_y[i]/pixels_per_bin_y);
+	  index=get_index_from_x_and_y_bin(num_x_bins,
+					   num_y_bins,
+					   x_bin,
+					   y_bin);
+	  // update with current position
+	  if (animal_outside_field == true)// look for an entry
+	    {
+	      if (one_field[index]!=invalid) // animal just got in the field 
+		{
+		  ms_time_in=ms_time_in+ms_per_whl_sample;
+		}
+	    }
+	  if (animal_outside_field == false) // look for exit of field
+	    { 
+	      if (one_field[index]==invalid) // animal just got out of the field
+		{
+		  ms_time_out=ms_time_out+ms_per_whl_sample;
+		} 	 
+	    }
+	  if ((animal_outside_field==true)&&((int)ms_time_in>min_pass_duration_ms))
+	    {
+	      // consider that the animal enters the field
+	      just_entered=true;
+	      entry_res=((i+1)*res_per_whl)-(int)(ms_time_in*1000/res_sampling_rate);// get the time
+	      ms_time_in=0;
+	    }
+	  if ((animal_outside_field==false)&&((int)ms_time_out>min_pass_exit_time_ms))
+	    { // consider that the animal has left the field
+	      exit[num_passes]=((i+1)*res_per_whl)-(int)(ms_time_out*1000/res_sampling_rate);
+	      entry[num_passes]=entry_res;
+	      animal_outside_field=true;
+	      ms_time_out=0;
+	      num_passes++;
+	    } 
+	  if (just_entered==true)
+	    {
+	      animal_outside_field=false;
+	      just_entered=false;
+	    }
+	}
+    }
+  return;
+}
+
+
+// function that do all the work to make
+// the place firing maps, so that it 
+// can be used by different programs
+// without having to past a lot of code
+void create_place_firing_maps(string prog_name,
+			      int num_bins_x,
+			      int num_bins_y, 
+			      int pixels_per_bin_x,
+			      int pixels_per_bin_y,
+			      int total_bins,
+			      int* cells,
+			      int num_cells,
+			      double* x_whl,
+			      double* y_whl,
+			      int whl_lines,
+			      int* res,
+			      int* clu,
+			      int res_lines,
+			      double* x_spike,
+			      double* y_spike,
+			      int* start_interval,
+			      int* end_interval,
+			      int interval_lines,
+			      double* occ_map,
+			      double* all_place_fields,
+			      double ms_per_sample,
+			      int res_samples_per_whl_sample,
+			      double smoothing_factor)
+{
+  int target_cell;
+  double* one_place_field;
+  //////////////////////////////////////////////////////////
+  ///          get the x and y position of every spikes  ///          
+  //////////////////////////////////////////////////////////
+  spike_position(prog_name,
+		 x_whl,
+		 y_whl,
+		 whl_lines,
+		 res,
+		 res_lines,
+		 x_spike,
+		 y_spike,
+		 res_samples_per_whl_sample,
+		 start_interval,
+		 end_interval,
+		 interval_lines);
+  ///////////////////////////////////////////////////////////////////////////
+  ///        get the occupency map                                       ////
+  ///////////////////////////////////////////////////////////////////////////
+  occupency_map(num_bins_x,
+		num_bins_y, 
+		pixels_per_bin_x,
+		pixels_per_bin_y,
+		x_whl,
+		y_whl,
+		whl_lines,
+		occ_map,
+		ms_per_sample,
+		start_interval,
+		end_interval,
+		interval_lines,
+		res_samples_per_whl_sample );
+  // smooth the occupency map
+  smooth_double_gaussian(prog_name,occ_map,num_bins_x, num_bins_y, smoothing_factor,-1.0);
+
+  ///////////////////////////////////////////////////////////////////////////
+  ///       get the place field for every cell                           ////
+  ///////////////////////////////////////////////////////////////////////////
+  
+  for(int i = 0; i < num_cells; i++)
+    {     
+      target_cell = cells[i];
+      // use a pointer to place give the address for each cell
+      one_place_field = all_place_fields + (i*total_bins);
+      create_place_field(num_bins_x,
+			 num_bins_y, 
+			 pixels_per_bin_x,
+			 pixels_per_bin_y,
+			 x_spike, 
+			 y_spike,
+			 clu,
+			 res_lines,
+			 target_cell,
+			 occ_map,
+			 one_place_field);
+      /// smooth the place field
+      smooth_double_gaussian(prog_name,one_place_field,num_bins_x, num_bins_y, smoothing_factor,-1.0);
+    }
+}
+double field_overlap(string prog_name,double* map_one, double* map_two, int map_size,double min_peak, double threshold_field)
+{
+  // returns a value regarding the overlap of the fields in two maps
+  double area_field_one=0;
+  double area_field_two=0;
+  double area_overlap=0;
+  double max_one = find_max(map_size,map_one);
+  double max_two = find_max(map_size,map_two);
+  double threshold_one=max_one*threshold_field/100;
+  double threshold_two=max_two*threshold_field/100;;
+  // get the number of bins above threshold in map_one
+  if (min_peak<max_one) // if there is a field...
+    {
+      for (int i = 0; i < map_size; i++)
+	{
+	  if (map_one[i]>threshold_one)
+	    {
+	      area_field_one++;
+	    }
+	}
+    }
+  // for the number of bins above threshold in map_two
+  if (min_peak<max_two)
+    {
+      for (int i = 0; i < map_size; i++)
+	{
+	  if (map_two[i]>threshold_two)
+	    {
+	      area_field_two++;
+	    }
+	}
+    }
+  // get the number of bins in which both maps are in-field
+  if (min_peak<max_one&&min_peak<max_two) // otherwise will be 0
+    {
+      for (int i = 0; i < map_size; i++)
+	{
+	  if (map_one[i]>threshold_one&&map_two[i]>threshold_two)
+	    {
+	      area_overlap++;
+	    }
+	}
+    }
+  if (area_overlap>0)
+    {
+      return area_overlap; // /(area_field_one+area_field_two);
+    }
+  else
+    {
+      return 0;
+    }
+}
+
+double time_field_overlap(string prog_name,double* map_one, double* map_two, double* occ_map, int map_size,double min_peak, double threshold_field)
+{
+  // returns the time spent in the overlaping fields of two maps
+  double time_overlap=0;
+  double max_one = find_max(map_size,map_one);
+  double max_two = find_max(map_size,map_two);
+  double threshold_one=max_one*threshold_field/100;
+  double threshold_two=max_two*threshold_field/100;;
+
+  // get the time in the overlapping fields 
+  if (min_peak<max_one&&min_peak<max_two) // otherwise there is no field in at least one map
+    {
+      for (int i = 0; i < map_size; i++)
+	{
+	  if (map_one[i]>threshold_one&&map_two[i]>threshold_two)
+	    {
+	      time_overlap=time_overlap+occ_map[i];
+	    }
+	}
+    }
+  return time_overlap;
+}
+
+int num_overlapping_fields(string prog_name, int* clu, double* low_lim, double* peak_loc, double* high_lim, int field_lines)
+{
+  int i,j,num_overlap;
+  num_overlap=0;
+ 
+  if(field_lines<=0)
+    {
+      cerr <<prog_name <<": in function num_overlapping_fields(), field_lines is smaller or equal to 0\n";
+      return -1;
+    }
+ 
+  for (i=0; i<field_lines;i++)
+    {
+      for(j=i+1;j<field_lines;j++)
+	{
+	  if((high_lim[i]>low_lim[j]&&high_lim[i]<high_lim[j])||(low_lim[i]>low_lim[j]&&low_lim[i]<high_lim[j]))
+	    {
+	      //cerr << clu[i] << " " << clu[j] << " " << low_lim[i] << " " << high_lim[i] << " " << low_lim[j] << " " << high_lim[j] << '\n';
+	      num_overlap++;
+	    }
+	}
+    }
+  return num_overlap;
+}
+int overlapping_fields(string prog_name, int* clu, double* low_lim, double* peak_loc, double* high_lim, int field_lines, int* clu1, int* clu2,double* low_lim_1, double* low_lim_2, double* peak_loc_1, double* peak_loc_2,double* high_lim_1, double* high_lim_2)
+{
+  int i,j,num_overlap;
+  num_overlap=0;
+  if(field_lines<=0)
+    {
+      cerr <<prog_name <<": in function overlapping_fields(), field_lines is smaller or equal to 0\n";
+      return -1;
+    }
+  for (i=0; i<field_lines;i++)
+    {
+      for(j=i+1;j<field_lines;j++)
+	{
+	  if((high_lim[i]>low_lim[j]&&high_lim[i]<high_lim[j])||(low_lim[i]>low_lim[j]&&low_lim[i]<high_lim[j]))
+	    {
+	      clu1[num_overlap]=clu[i];
+	      clu2[num_overlap]=clu[j];
+	      low_lim_1[num_overlap]=low_lim[i];
+	      low_lim_2[num_overlap]=low_lim[j];
+	      peak_loc_1[num_overlap]=peak_loc[i];
+	      peak_loc_2[num_overlap]=peak_loc[j];
+	      high_lim_1[num_overlap]=high_lim[i];
+	      high_lim_2[num_overlap]=high_lim[j];
+	      num_overlap++;
+	    }
+	}
+    }
+  return 0;
+}
+
+int peak_distance_cm(string prog_name, double* peak_1, double* peak_2, double px_per_cm, double* distance_cm, int num_pairs)
+{
+  int i;
+  if(num_pairs<1)
+    {
+      cerr <<prog_name <<": in function peak_distance_cm(), num_pairs is smaller or equal to 0\n";
+      return -1;
+    }
+  if(px_per_cm<0)
+    {
+      cerr <<prog_name <<": in function peak_distance_cm(), px_per_cm < 0\n";
+      return -1;
+    }
+  for(i=0; i < num_pairs;i++)
+    {
+      distance_cm[i]=(peak_2[i]-peak_1[i])/px_per_cm;
+    }
+  return 0;
+}
+
+int crosscorrelation_in_field(int* clu, int* res, double* x_spike, int res_lines, 
+			      double* all_histo, int one_histo_size, int window_size_res, 
+			      int* start_interval_index, int* end_interval_index, int interval_lines,
+			      int* clu1,int* clu2,double* low_lim_1, double* low_lim_2, double* high_lim_1, double* high_lim_2,int num_pairs)
+{
+  int i,j;
+  int* clu_mod;
+  double* one_histo;
+  clu_mod=new int[res_lines];
+  
+  // for each cell pair, 
+  for (i=0; i < num_pairs; i++)
+    {
+      // copy the clu file into clu_mod
+      for(j=0; j < res_lines;j++) 
+	{
+	  clu_mod[j]=clu[j];
+	}
+      
+      // change the clu id to -1 for spikes of cell one that are not in the field of interest
+      for(j=0; j < res_lines;j++) 
+	{
+	  if(clu[j]==clu1[i]) // first cell
+	    {
+	      if(x_spike[j]<low_lim_1[i]||x_spike[j]>high_lim_1[i])
+		{
+		  clu_mod[j]=-1;
+		}
+	    }
+	}
+      // change the clu id to -1 for spikes of cell two that are not in the field of interest
+      for(j=0; j < res_lines;j++) 
+	{
+	  if(clu[j]==clu2[i]) // second cell
+	    {
+	      if(x_spike[j]<low_lim_2[i]||x_spike[j]>high_lim_2[i])
+		{
+		  clu_mod[j]=-1;
+		}
+	    }
+	}
+
+      // calculate the crosscorrelation
+      one_histo=all_histo+one_histo_size*i;
+      crosscorrelation(clu1[i], // cell of interest1
+		       clu2[i], // cell of interest2
+		       clu_mod,  
+		       res, 
+		       res_lines,
+		       one_histo, // pointer to one histogram
+		       one_histo_size, // histo_size
+		       window_size_res, // size of the window_size in res value
+		       start_interval_index,
+		       end_interval_index,
+		       interval_lines);
+      
+    }
+  delete[] clu_mod;
+  return 0;
+}
+
+
+/*
+bool speed_in_windows(string prog_name,
+		      int window_size_res,
+		      double* speed,
+		      int speed_lines,
+		      double* instantaneous_speed,
+		      int number_windows,
+		      int* start_interval,
+		      int* end_interval,
+		      int interval_lines,
+		      int& num_valid_windows)
+{
+  // returns an array with the speed in each time window
+  // the function works only on the intervals given
+  num_valid_windows=0;
+  int start_win, end_win;
+  set_array_to_value(instantaneous_speed,number_windows,-1);
+  
+  // loop for each interval
+  for (int j = 0; j < interval_lines;j++)
+    {
+      
+      // set the first window at the beginning of interval
+      start_win_index=start_interval_index[j];
+      start_win=res[start_interval_index[j]];
+      end_win=start_win+window_size_res;
+      
+      if(end_interval_index[j]==res_lines)
+	{
+	  end_interval_index[j]=end_interval_index[j]-1;
+	}
+      
+      
+      // as long as the beginning of the window is within the interval
+      // warning: the end of window might be after the end of interval, 
+      // but the spike occurring after the end of the interval won't be added
+      while(start_win<res[end_interval_index[j]])
+	{
+	  // get number of spikes that fall in window and interval
+	  res_index=start_win_index;
+	  while (res[res_index]<end_win&&res[res_index]<res[end_interval_index[j]])
+	    {
+	      if(clu[res_index]==cell_list[i])
+		{
+		  pt[win]++;
+		}
+	      res_index++; //next res value
+	    }
+	  // move to the next window
+	  start_win=end_win;
+	  end_win=start_win+window_size_res;
+	  start_win_index=res_index;
+	  win++;
+	}
+    }
+  num_valid_windows=win;
+  return true;
+}
+*/

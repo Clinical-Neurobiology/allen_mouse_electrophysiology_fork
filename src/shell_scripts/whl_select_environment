@@ -1,0 +1,109 @@
+#!/bin/bash
+
+#
+# filter whl file from the environment the animal was in
+# keep only the values for a given environment, the rest is set to -1
+#
+# arg : filebase environment
+#
+#
+# opt -d : will use the whd file instead of whl file
+#
+#
+
+needed_arg=2
+dflag=
+while getopts d name
+do
+    case $name in
+	d)
+	    dflag=1;;
+	*)  echo $0 makes whl files with selected environment only, rest at -1 >&2
+	    echo Usage: $0 [-d] session_name env >&2
+	    echo "-d = make a whd file instead" >&2
+            exit 2;;
+    esac
+done
+shift $(($OPTIND - 1))
+
+## check for the arguments
+if [ "$#" -lt "$needed_arg" ]
+then
+    echo "$0 needs a filebase and environment_code as arg" >&2
+    echo "-d will filter the whd file instead of whl" >&2
+    echo "environment code is the first column of the desen file" >&2
+    echo "output via std::cout" >&2
+    exit 1
+fi
+sel_envi=$2
+for file in $1.par $1.resofs $1.desen
+do
+    if [ ! -e $file ]
+    then
+	echo "$0 needs this file:$file">&2
+	exit 1
+    fi
+done
+if [ "$dflag" = "1" ]
+then
+    if [ ! -e $1.whd ]
+    then
+	echo "$0 dflag is on">&2
+	echo "$0 needs this file:$1.whd">&2
+	exit 1
+    fi
+fi
+if [ "$dflag" = "" ]
+then
+    if [ ! -e $1.whl ]
+    then
+	echo "$0 needs this file:$1.whl">&2
+	exit 1
+    fi
+fi
+
+
+## get the list of sessions
+cat $1.par | grep ^[a-Z] > /tmp/ses.$$
+cat $1.desen | awk '{print $1}' > /tmp/env.$$
+
+### check the length of the desen
+len_desen=`cat $1.desen | wc -l`
+len_ses=`cat /tmp/ses.$$ | wc -l`
+if [ ! "$len_desen" = "$len_ses" ]
+then
+    echo "$0, lenth of $1.desen is not equals to number of recording trials">&2
+    exit 1
+fi
+
+
+##################################################
+## find the intervals for the environment       ##
+##################################################
+i=0
+for ses in `cat /tmp/ses.$$`
+do
+    ## get the res ofset for each session
+    if [ "$i" != "0" ]
+    then
+	start=`cat $1.resofs | head -n $i | tail -n 1`
+    else
+	start=0
+    fi
+    end=`cat $1.resofs | head -n $((i+1)) | tail -n 1` 
+    ## get the environment for each session
+    i=$((i+1))
+    envi=`cat /tmp/env.$$ | head -n $i | tail -n 1`
+    echo $envi $start $end
+done | grep "^$sel_envi " | cut -d " " -f 2,3 > int
+
+if [ "$dflag" != "1" ]
+then
+    whl_remove_but_intervals $1.whl int 
+fi
+if [ "$dflag" = "1" ]
+then
+    whl_remove_but_intervals $1.whd int 
+fi
+
+rm /tmp/ses.$$ /tmp/env.$$

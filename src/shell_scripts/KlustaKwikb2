@@ -1,0 +1,127 @@
+#! /bin/sh
+# program to do klustakwik, 
+#               artefact removal
+#               second run of klustakwik
+#               join clusters with clustassist
+#               delete dirty clusters with clustassist
+# this script should be run like that: KlustaKwikb2 filebase tetrode_no
+if [ "$#" != "2" ]
+then
+    echo "$0 needs 2 arg; filebase and tetrode no" >&2
+    exit 1
+fi
+
+first_run_wait=6
+second_run_wait=8
+mouse=`echo $1 | cut -d "-" -f 1`
+dir=/data/processing/$mouse/$1
+ip_file=/data/processing/early_processing_ip ### list of computer ip that can run KlustaKwik
+                                                                       ### need to remove our ip so that there is no overload on the system
+
+current_ip=`/sbin/ifconfig  | grep 'inet addr:'| grep -v '127.0.0.1' | cut -d: -f2 | awk '{ print $1}' | head -n 1 |  nslookup | grep name | awk '{print $NF}' | sed 's/.$//g'`
+## if the current_ip is not in the ip_file, stop that here. It might be Tina trying to run stuff on random computer ;)
+
+if ! grep "$current_ip" $ip_file  > /dev/null 2>&1
+then
+    echo "There is no free ip to run KlustaKwik on $current_ip" >&2
+    echo "Try another computer available in $ip_file" >&2
+    exit 1
+fi
+
+## remove one instance of the current ip from the ip_file for the time this program is running
+number_current_ip_in_file=`cat $ip_file | grep "$current_ip" | wc -l`
+cat $ip_file | grep -v "$current_ip" > /tmp/ip_list.$$
+for i in `seq 1 $((number_current_ip_in_file-1))`
+do
+    echo $current_ip >> /tmp/ip_list.$$
+done
+mv /tmp/ip_list.$$ $ip_file
+chmod o+wr $ip_file
+echo "$0 $1 $2 removing $current_ip from $ip_file `date`" >&2
+
+
+
+if [ -d $dir ] ## is a directory
+then
+    cd $dir
+else
+    echo "$0 can't access $dir" >&2
+    echo "$0 $1 $2 returning $current_ip to $ip_file  `date`" >&2
+    echo $current_ip >>  $ip_file ## free ip
+    exit 1
+fi
+
+## check for the files that we need
+for file in $1.par.$2 $1.fet.$2 $1.res.$2 $1.spk.$2
+do
+    if [ ! -e $file ]
+    then
+	echo "$0 needs $file" >&2
+	pwd >&2
+	echo "$0 $1 $2 returning $current_ip to $ip_file  `date`" >&2
+	echo $current_ip >>  $ip_file ## free ip
+	exit 1
+    fi
+done
+
+### set some parameters for KlustaKwik1
+elno=`cat $1.par.$2  | head -n 1 | cut -d " " -f 2`
+if [ $elno -lt 4 ]
+then
+    ftmpl=`head -1 $1.fet.$2 | awk '{no=$1-5;for(i=0;i<no;i++) printf "1";printf "00001"}'`
+else
+    ftmpl=`head -1 $1.fet.$2 | awk '{no=$1-5;no=no/3;for(i=0;i<no;i++) printf "110";printf "00001"}'`
+fi
+
+### run KlustaKwik1 for the first time and kill it, check if running 32 or 64 bit processor
+echo "$0 starting KlustaKwik1 $1 $2 first run `date`" >&2
+/software/KlustaKwik/KlustaKwik_64 $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
+pid=$! # get pid of last process run with & 
+# wait 6 hours and then wait until there is a clu file
+sleep $first_run_wait"h"
+while [ ! -e $1.clu.$2 ] # if no clu file, check every 10 min until it is there
+do
+    sleep 10m
+done
+kill $pid # stop KlustaKwik1
+echo "$0 just kill KlustaKwik1 $1 $2 first run `date`" >&2
+### remove the artefacts, cluster with no refactory period
+echo "$0 removes artefacts on $1 $2 `date`" >&2
+cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
+/software/electrophys/bin/clustassist $1 $2 -a -w > $1.artefacts.$2 # will only modify the .clu. file
+/software/jozsef/sps/sremartfb $1 $2 # eliminate those spikes from the data
+
+
+
+### run KlustaKwik1 for a second time
+echo "$0 starting KlustaKwik1 $1 $2 second run `date`" >&2
+/software/KlustaKwik/KlustaKwik_64 $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
+##/software/jozsef/sps/KlustaKwik1 $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &  # old line of code
+pid=$!
+## wait until KlustaKwik1 is done or has run 10 hours
+time=0
+while true
+do
+    # if process not there
+    if ! ps aux | grep "$1 $2 -UseFeatures" | grep -v "grep" > /dev/null
+    then
+	break
+    else
+	sleep 1h
+	time=$((time+1))
+	if [ "$time" -gt "$second_run_wait" ]
+	then
+	    kill $pid
+	    break
+	fi
+    fi
+done
+echo "$0 KlustaKwik1 $1 $2 second over, doing automatic clustering `date`" >&2
+### do the automatic clustering
+cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
+/software/electrophys/bin/clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
+
+## add back current ip address to ip_file for further use
+echo "$0 $1 $2 returning $current_ip to $ip_file  and ends `date`" >&2
+echo $current_ip >>  $ip_file
+chmod o+wr $ip_file

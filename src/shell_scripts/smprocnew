@@ -1,0 +1,188 @@
+#!/bin/sh
+#### function to calculate sampling rate, smpl is in micro_second per samples!!
+mul(){
+    if [ $smpl = 100 ] 
+    then 
+	mull=1
+    else
+	if [ $smpl = 50 ] || [ $smpl = 42 ] ## 50 micro = 20000 Hz, 42 == 24000
+	then 
+	    mull=2
+	else 
+	    if [ $smpl = 25 ]
+	    then
+		mull=3
+	    fi
+	fi
+    fi
+    res=`echo $1 $mull | awk '{print $1*$2}'`
+    echo $res
+}
+
+### create the par files
+make_tetrode_par(){ 
+ref=8  #refractoriness after detection
+rms=2  #rms integration wind for detection
+thres=5. # 6. detection thershold 
+winl=16	#extraction window for spike
+winm=8 #middle of the extraction window
+pwinl=10 # window to search for spike peak
+pwinm=5 # middle of the peak window
+slenb=4 # samples before peak to be used at eigen
+slena=4 # samples after peak to be used at eigen
+einsm=16 # number of samples used at eigen
+freqhi=`cat $1.par | head -n 2 | tail -n 1 | cut -d " " -f 2` 
+echo $chno $chpr $smpl  >$1.par.$i # first line, num of channels in dat file, channel on tet, sampling rate
+col=""
+for ii in `seq 2 $coln` 
+do 
+    col=$col" "`cat $1.par | head -n $rown | tail -n 1 | cut -d " " -f $ii`
+done
+echo $col  >>$1.par.$i ## print the list of channels for that tetrode
+echo `mul $ref` `mul $rms`  >>$1.par.$i
+echo $thres  >>$1.par.$i
+echo `mul $winl` `mul $winm`  >>$1.par.$i
+echo `mul $pwinl` `mul $pwinm`  >>$1.par.$i
+echo `mul $slena` `mul $slenb`  >>$1.par.$i
+npca=3
+if [ $chpr -lt 4 ]
+then
+npca=4
+fi
+
+if [ $chpr = 1 ]
+then
+npca=5
+fi
+echo $npca $einsm  >>$1.par.$i
+echo $freqhi  >>$1.par.$i
+}
+
+
+
+
+
+######################################
+####   smprocnew starts here       ###
+######################################
+### remove the files we don't need
+for file in `ls * | grep -v "notes" |grep  -v "par" | grep -v "dat" | grep -v "trk" | grep -v "spots"| grep -v "whl" | grep -v "des" | grep -v "desen" | grep -v "desel" | grep -v "up" | grep -v "px_per_cm" | grep -v "maze_vectors"`
+do
+    rm $file
+done
+
+### check if par file is there
+for file in $1.par
+do
+    if [ ! -e $file ]
+	then
+	echo "$0, $file does not exist" >&2
+	exit 1
+    fi
+done
+### check if dat files are there
+for ses in `cat $1.par | grep "^[a-Z]"`
+do
+    dat_file=$ses.dat
+    if [ ! -e $dat_file ]
+    then
+	echo "$0 needs $dat_file" >&2
+	exit 1
+    fi
+done
+
+
+chno=`head -n 1 $1.par | cut -d " " -f 1` # number of channels in dat
+bit=`head -n 1 $1.par | cut -d " " -f 2` # number of bit per data point
+smpl=`head -n 2 $1.par | tail -n 1 | cut -d " " -f 1` # sampling rate (us per sample)
+nel=`head -n 3 $1.par | tail -n 1 | cut -d " " -f 1` #number of tetrodes
+
+for i in `seq 1 $nel` # loop for each tetrode
+do
+    rown=$((i+3)) ## par file line
+    chpr=`cat $1.par | head -n $rown | tail -n 1 | cut -d " " -f 1` # num channels on this tetrode
+    coln=$((chpr+1)) ## num column on this line
+    make_tetrode_par $1 ## make the par for each tetrode
+done
+## get the number of recorded sessions
+rown=$((rown+1))
+nfile=`cat $1.par  | head -n $rown | tail -n 1 | cut -d " " -f 1`
+echo "Number of files to process: $nfile" >&2
+
+#### remove the files if already exist
+for i in `seq 1 $nel`
+do
+    for file in $1.res.$i $1.spk.$i
+    do
+	if [ -e $file ]
+	then
+	    rm $file
+	fi
+    done
+done
+for file in  $1.resofs
+do 
+    if [ -e $file ]
+    then
+	rm $file
+    fi
+done
+
+resofs=0
+### for each session
+for i in `seq 1 $nfile`
+do
+    rown=$((rown+1))
+    fname=`cat $1.par | head -n $rown | tail -n 1 | cut -d " " -f 1`
+    echo $fname 
+    cp $1.par $fname.par
+       
+    #### filter the dat file for spike extraction
+    echo "Running filter_for_spikes $fname to create $fname.fil file" >&2
+    filter_for_spikes $fname ## create .fil file .dat, same size
+                             ## .fil: band pass filter 800-5000Hz
+    
+    #######################################
+    ### loop for each tetrode##############
+    #######################################
+    ### spike extraction     ##############
+    #######################################
+    for ii in `seq 1 $nel`
+    do
+	cp $1.par.$ii $fname.par.$ii
+
+        echo "Running detect_spikes_times $fname $ii $i" >&2
+	detect_spike_times $fname $ii $i # call spower which uses .fil file
+	                     # and sdetect, generate .res.
+	                     # snpeakb (use res, fil and output a new res)
+	                     ##### I am now integrating that shell script to our software now
+
+	echo "Running sm1m2b $fname $ii" >&2
+	sm1m2b $fname $ii   # call sm1m2 and create m1m2.tetrode file
+	cp $fname.m1m2.$ii $1.m1m2.$ii 
+
+	echo "Running sgetsegb $fname $ii" >&2
+	sgetsegb $fname $ii   ## call sgetseg and create spk.tetrode file
+	awk '{print $1+'$resofs'}' $fname.res.$ii >> $1.res.$ii
+	cat $fname.spk.$ii >> $1.spk.$ii 
+    done
+
+    ######################################
+    #### end of spike extraction##########
+    ######################################
+    ### create the resofs
+    let resofs=$resofs+`ls -l $fname.fil | awk '{printf "%i",$5/2/'$chno'}'`
+    echo $resofs >>$1.resofs
+    rm $fname.fil  ## delete the fil file as they are   
+done
+
+for i in `seq 1 $nel` # what is that word doing here: slistprch
+do
+    ######################################
+    #### spike features            #######
+    ######################################
+    ### for clustering ###################
+    ######################################
+    #echo "Running sfeatureb $1 $i" >&2
+    sfeatureb $1 $i # call sfeature and create fet files
+done

@@ -1,0 +1,237 @@
+#! /bin/bash
+######################################################
+## shell script to make the bindata and processing directories 
+## also make a .notes and .par file by default
+## Copyright (C) 2010 Kevin Allen
+tflag= # give the number of micro second per sample in .dat file (50 or 42)
+pflag= # tell on which hard drive to put the processing dir
+bflag= # tell on which hard drive to put the bindata dir
+
+ext_drive_bindata=d2 ## value by default
+ext_drive_processing=d6 ## value by default
+sampling_micro_sec=50
+
+while getopts t:p:b: name
+do
+    case $name in
+	t)  tflag=1
+	    sampling_micro_sec="$OPTARG";;
+	p) 
+	    pflag=1
+	    ext_drive_processing="$OPTARG";;
+	b)
+	    bflag=1
+	    ext_drive_bindata="$OPTARG";;
+	[?])  echo $0 make the mouse directories >&2
+	    echo Usage: [-t] [-p <drive>] [-b <drive>] filebase >&2
+	    echo "-t = give the number of microsecond per sample in .dat file (50 or 42)" >&2
+	    echo "-p = give the hard drive on which to put the processing directory" >&2
+	    echo "-b = give the hard drive on which to put the bindata directory" >&2
+            exit 1;;
+    esac
+done
+shift $((OPTIND-1))
+if [ "$#" != "1" ]
+then 
+    echo "$0 Usage: [-t] [-p <drive>] [-b <drive>] filebase " >&2
+    echo "-t = give the number of microsecond per sample in .dat file (50 or 42)" >&2
+    echo "-p = give the hard drive on which to put the processing directory" >&2
+    echo "-b = give the hard drive on which to put the bindata directory" >&2
+    exit 1
+fi
+
+## hard drives to make the bindata
+session=`echo $1 | sed 's:/$::g'` # sed is to get rid of trailling "/"
+mouse=`echo $session | cut -d "-" -f 1`
+mouse_bin="/data/bindata/$mouse"
+mouse_pro="/data/processing/$mouse"
+
+### if the mouse directories already exist, we should change the external drives
+### first implementation steps are there
+if [ -e $mouse_bin ] 
+then
+    echo "$mouse_bin already exists" >&2
+    #ext_drive_bindata=d2 ## value by default
+fi
+if [ -e $mouse_pro ] 
+then
+    echo "$mouse_pro already exists" >&2
+    #ext_drive_processing=d6 ## value by default
+fi
+
+
+bindata_drive="/ext_drives/$ext_drive_bindata/data/bindata/$mouse"
+processing_drive="/ext_drives/$ext_drive_processing/data/processing/$mouse"
+mouse_bin_ses="/data/bindata/$mouse/$session"
+mouse_pro_ses="/data/processing/$mouse/$session"
+min_space_bindata=50000 #mb
+min_space_processing=5000 #mb
+email=allen@uni-heidelberg.de
+
+echo processing directory: $processing_drive
+echo bindata directory: $bindata_drive
+
+
+
+
+
+###
+### check for space on the hard drives
+###
+if df -m | grep $ext_drive_bindata > /dev/null 2>&1
+then
+    ## mounted ext hard drive
+    space_left_bindata=`df -m -P | grep $ext_drive_bindata | awk '{print $4}'`
+else # most likely local drive
+    space_left_bindata=`df -m -P | head -n 2 | tail -n 1 | awk '{print $4}'`
+fi
+if df -m | grep $ext_drive_processing > /dev/null 2>&1
+then
+    ## mounted ext hard drive
+    space_left_processing=`df -m -P | grep $ext_drive_processing | awk '{print $4}'`
+else # most likely local drive
+    space_left_processing=`df -m -P | head -n 2 | tail -n 1 | awk '{print $4}'`
+fi
+echo space left for processing directory: $space_left_processing MB
+echo space left for bindata directory: $space_left_bindata MB
+
+if [ "$space_left_bindata" -lt "$min_space_bindata" ]
+then
+    echo "$0 $1: need to make space for the bindata
+only $space_left_bindata mb left on $ext_drive_bindata and need $min_space_bindata
+`date`" > /tmp/err_message.$$
+    cat /tmp/err_message.$$ >&2
+    cat /tmp/err_message.$$ | mail -s "$0 warning" $email
+fi
+if [ "$space_left_processing" -lt "$min_space_processing" ]
+then
+    echo "$0 $1: need to make space for the processing
+only $space_left_processing mb left on $ext_drive_processing and need $min_space_processing
+`date`" > /tmp/err_message.$$
+    cat /tmp/err_message.$$ >&2
+    cat /tmp/err_message.$$ | mail -s "$0 warning" $email
+fi
+
+
+###
+### check if the mouse has a bindata and processing directory
+###
+if [ ! -e $mouse_bin ]
+then
+    if [ ! -e $bindata_drive ]
+    then
+	echo "making $bindata_drive"
+	mkdir $bindata_drive
+    fi
+    ln -s $bindata_drive $mouse_bin
+fi
+
+if [ ! -e $mouse_pro ]
+then
+    if [ ! -e $processing_drive ]
+    then
+	echo "making $processing_drive"
+	mkdir $processing_drive
+    fi
+    ln -s $processing_drive $mouse_pro
+fi    
+
+### check if the mouse has a session directory in bin and processing directory
+if [ ! -e $mouse_bin_ses ]
+then
+    echo "making $mouse_bin_ses"
+    mkdir $mouse_bin_ses
+fi
+
+if [ ! -e $mouse_pro_ses ]
+then
+    echo "making $mouse_pro_ses"
+    mkdir $mouse_pro_ses
+fi
+
+### get the number of sessions from that guy
+num_sessions=`ls /data/processing/$mouse/ | grep -v "$session" | wc -l | awk '{print $1+1}'`
+
+###
+### make a template for the notes file
+###
+
+if [ ! -e $mouse_bin_ses/$session.notes ]
+then
+    echo "making $mouse_bin_ses/$session.notes" >&2
+   ## default template
+    echo "$session
+`date`
+`who i am | awk '{print $1}'`
+
+session no $num_sessions
+
+######
+mvt of tetrodes before recording
+
+######
+tetrodes
+`seq 1 8`
+
+######
+sessions
+hc fam
+
+hc fam
+
+hc fam
+
+hc fam
+
+hc fam
+
+######
+mvt after recording
+`seq 1 8`
+" > $mouse_bin_ses/$session.notes
+fi 
+
+
+
+### make a template for the par file
+if [ ! -e $mouse_pro_ses/$session.par ]
+then
+    ## if possible copy from another session and change session specific lines
+    if [ "$num_sessions" -gt "1" ] 
+    then
+	cd /data/processing/$mouse/
+	old_session=`ls | grep -v $session | tail -n 1`
+	if [ -e /data/processing/$mouse/$old_session/$old_session.par ]
+	then
+	    echo "making /data/processing/$mouse/$session/$session.par from old" >&2
+	    cp /data/processing/$mouse/$old_session/$old_session.par /data/processing/$mouse/$session/$session.par
+	    ## change the date in the list of session
+	    old_day=`echo $old_session | cut -d "-" -f 2`
+	    new_day=`echo $session | cut -d "-" -f 2`
+	    cat /data/processing/$mouse/$session/$session.par | sed 's/'$old_day'/'$new_day'/g' > /data/processing/$mouse/$session/$session.par1
+	    mv /data/processing/$mouse/$session/$session.par1 /data/processing/$mouse/$session/$session.par
+	fi
+    fi
+    if [ ! -e $mouse_pro_ses/$session.par ] ## if there is still no par file
+    then
+	echo "making default /data/processing/$mouse/$session/$session.par from old" >&2
+	 ## first session so create a template of par file
+	new_day=`echo $session | cut -d "-" -f 2`
+	echo "33 16
+$sampling_micro_sec 800. 
+8 7
+4 0 1 2 3
+4 4 5 6 7
+4 8 9 10 11
+4 12 13 14 15
+4 16 17 18 19
+4 20 21 22 23
+4 24 25 26 27
+4 28 29 30 31
+9" > /data/processing/$mouse/$session/$session.par
+	for trial in `seq 1 9`
+	do
+	    echo $mouse"-"$new_day"_0"$trial 
+	done >> /data/processing/$mouse/$session/$session.par
+    fi
+fi

@@ -1,0 +1,37 @@
+#!/bin/sh
+
+if [ "$#" != "1" ]
+then
+    echo "$0 need only one argument, name of session" >&2
+    exit 1
+fi
+chno=`cat $1.par | head -n 1 | tail -n 1 | cut -d " " -f 1` ## number of chan
+smpl=`cat $1.par | head -n 2 | tail -n 1 | cut -d " " -f 1` ## sampling rate 
+if [ $smpl == 50 ]
+then
+    filter1=/software/electrophys/dat/filter_bank/20k0-450-128.txt
+    filter2=/software/electrophys/dat/filter_bank/20k800-8000-50.txt
+fi
+if [ $smpl == 42 ]
+then
+    filter1=/software/electrophys/dat/filter_bank/24k0-450-128.txt
+    filter2=/software/electrophys/dat/filter_bank/24k800-8000-50.txt
+fi
+if [ $smpl != 42 ] && [ $smpl != 50 ]
+then
+    echo "$0, sampling rate not supported" >&2
+    exit 1
+fi
+for file in $filter1 $filter2 $1.dat $1.par
+do
+    if [ ! -e $file ]
+    then
+	echo "$file is missing" >&2
+	echo "$0" >&2
+	exit 1
+    fi
+done
+
+## make the fil file 
+dconvj $1.dat $filter2 $1.fil $chno
+

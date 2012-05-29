@@ -1,0 +1,94 @@
+#! /bin/sh
+# Copyright (C) 2010 Kevin Allen
+#
+# copy the session files to the results directory
+#
+# arg 
+# $1 = file with the sessions
+# $2 = file extention of the file to copy
+#
+# option -t, will copy the file from different tetrodes : $sessions.$2.*
+# option -r, will remove the files with the same extention that were already in the results directory
+
+tflag=
+dflag=
+while getopts tr name
+do
+    case $name in
+	t)
+	    tflag=1;;
+	r)
+	    rflag=1;;
+	*)  echo Usage: $0 [-t][-d] session_list file_ext>&2
+            exit 2;;
+    esac
+done
+shift $((OPTIND-1)) ## remove opt from $# 
+
+#check if 2 arg
+if [ "$#" != "2" ]
+then
+    echo "$0 needs a file with sessions and a file extension" >&2
+    echo "$0 copies the session files to the results directory" >&2
+    echo "-t will copy all tetrode specific files with the format ext.tetrode_no" >&2
+    echo "-r will remove the files with the same extention that were already in the results directory" >&2
+    exit 1
+fi
+
+## check that the session list file exists
+if [ ! -e $1 ]
+then
+    echo "$0 needs $1" >&2
+    exit 1
+fi
+current_dir=`pwd`
+
+## check that the results directory exists
+if [ ! -e $current_dir/results ]
+then
+    echo "$0 needs $current_dir/results" >&2
+    exit 1
+fi
+
+## delete previous files fitting the extention
+if [ ! -z $rflag ]
+then
+    if [ ! -z $tflag ]
+    then 
+	rm -f $current_dir/results/*.$2.*
+    else
+	rm -f $current_dir/results/*.$2
+    fi
+fi
+
+
+## do the copying
+cat $1 |
+while read session
+do
+    rat=`echo $session | cut -d - -f 1`
+    ## move in the directory
+    if  [ -d $rat/$session ]
+    then
+	cd $rat/$session
+	if [ ! -z $tflag ]
+	then ### cp the tetrode files
+	    if ls $session.$2.* > /dev/null 2> /dev/null
+	    then
+		cp $session.$2.* $current_dir/results/
+	    else
+		echo "no $session.$2.* in $rat/$session" >&2
+	    fi
+	else ### cp the session fille
+	    if [ -e $session.$2 ]
+	    then
+		cp $session.$2 $current_dir/results/
+	    else
+		echo "no $session.$2 in $rat/$session" >&2
+	    fi
+	fi
+	cd ../..
+    else
+	echo "$0 no $rat/$session directory">&2
+    fi
+done

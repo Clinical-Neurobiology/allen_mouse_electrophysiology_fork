@@ -1,0 +1,160 @@
+#! /bin/bash
+#########################################################################
+## shell script to be runned by cron to do early processing
+##
+##
+## will only run on session for which the bindata are stored locally, as doing early_processing over network is crasy
+##
+## status file is a flag to prevent many copies of the program to run at same time on the same computer
+## ip_file has a list of ip to run KlustaKwik
+## drive_file tells the program which data drive is local
+#
+# to run as a cron job...
+# as root do crontab -e
+# add
+# #mh hd dm my dw command
+# 0  * * *   /software/electrophys/early_processing_b
+#
+# if doesn't run as root from the computer, read next line
+# make sure root from a remote computer can modify $summary_file and $status_file (chmod o+wr file)
+# if the summary file is not writable, then you will not see the error message in the summary file!!
+
+
+## set the path so that it can run our program
+PATH="$PATH:/software/kevin:/software/KlustaKwik:/software/jozsef/fproc:/software/jozsef/sps:/software/jozsef/anal:/software/electrophys/bin"
+## file with the session list
+session_list="/data/processing/sessions_to_early_process"
+## file with output
+summary_file="/data/processing/early_processing_log"
+## file to know if already running: TRUE = running 
+status_file="/data/processing/early_processing_status"
+### file with a list of IP to do Klustakwik
+ip_file="/data/processing/early_processing_ip"
+drive_file="/data/processing/early_processing_drives"
+min_working_ip_per_process="6"
+user_id="kevin"
+current_ip=`/sbin/ifconfig  | grep 'inet addr:'| grep -v '127.0.0.1' | cut -d ":" -f 2 | awk '{ print $1}' | head -n 1 |  nslookup | grep name | awk '{print $NF}' | sed 's/.$//g'`
+local_log_file="/tmp/early_processing_log"
+
+
+#####################################
+### check for the needed files                                     ###
+##################################### 
+for file in $ip_file $status_file $session_list $drive_file
+do
+    if [ ! -e $file ] ## check if files are there and writable
+    then 
+	echo "$0 , $file is missing" >&2
+	echo "$0 , $file is missing" >> local_log_file
+	exit 1
+    fi
+done 
+for file in $summary_file $status_file # only file that this program is changing
+do
+    if [ ! -w $file ] ## check if file is writable
+    then 
+	echo "$0 , $file is not writable" >&2
+	echo "$0 , $file is not writable" >> local_log_file
+	exit 1
+    fi
+done
+
+####################################################
+## check if another copy of this program is already running on this computer   ###
+####################################################
+status=`cat $status_file | grep "^$current_ip " | cut -d " " -f 2`
+if [ "$status" != "TRUE" ] && [ "$status" != "FALSE" ]
+then
+    echo "$0 $current_ip problem getting status: $status,  for $current_ip `date`" >> $summary_file
+    echo "status should be TRUE of FALSE">> $summary_file
+    exit 1
+fi
+if [ "$status" = "TRUE" ]
+then
+    echo "$0 already running on $current_ip `date`" >> $summary_file
+    exit 0
+fi
+
+#########################################
+## check if we have enough ip addresses to run KlustaKwik      ###
+#########################################
+
+num_running_processes=`cat $status_file | grep "TRUE" | wc -l`
+cat $ip_file |
+while read c_ip
+do
+    if  ping -w 3 -i 3 $c_ip > /dev/null ## check if online
+    then 
+	echo $c_ip
+    fi
+done > /tmp/list.$$
+working_ip=`cat /tmp/list.$$ | wc -l`
+needed_ip=$(((num_running_processes+1)*min_working_ip_per_process))
+if [ "$working_ip" -lt "$needed_ip" ]
+then
+    echo "$0 on $current_ip only has $working_ip ips and need $needed_ip, not enough, stop here `date`" >> $summary_file
+    exit 0
+fi
+echo "$0 on $current_ip has $working_ip available ips and needs $needed_ip to run klustakwik `date`" >> $summary_file
+
+###################################################################
+## no other version is running on this computer and so we run and prevent other copies from running  ###
+###################################################################
+cat $status_file | grep -v "^$current_ip " > /tmp/status.$$
+echo "$current_ip TRUE" > $status_file
+cat /tmp/status.$$ >> $status_file
+chown kevin $status_file
+chgrp data $status_file
+chmod g+wr $status_file
+chmod o+wr $status_file
+
+
+
+######################################
+## drive on the current machine used to early_process ###
+######################################
+cat $drive_file | grep "^$current_ip " | cut -d " " -f 2 >> /tmp/local_drives.$$
+echo "$0 $current_ip, local drive are:" >> $summary_file
+cat /tmp/local_drives.$$ >> $summary_file
+
+#####################################
+## get on which drive are the sessions to processed    ###
+cat $session_list | grep -v "^$" | while read ses
+do
+    mouse=`echo $ses | cut -d "-" -f 1`
+    session_drive=`ls -l /data/bindata/$mouse | awk '{print $NF}' | cut -d "/" -f 3`
+    echo $session_drive $ses
+done > /tmp/session_drives.$$
+cat /tmp/session_drives.$$ >> $summary_file
+######################################
+### check if some of the session_drives are local     #####
+session=`cat /tmp/session_drives.$$ | while read drive ses
+do
+    if  cat /tmp/local_drives.$$ | grep "^$drive$"  >  /dev/null 2>&1 
+    then
+	echo $ses
+	echo  "$0 found $ses, located on $drive" >> $summary_file
+	break
+    fi
+done`
+
+#############################################
+### if we found a session stored locally, run early_processing         ###
+if [ "$session" = "" ]
+then
+    echo "$0 $current_ip has not found a local session to process `date`"  >> $summary_file
+else
+    echo "$0 $current_ip will attempt to run on $session `date`" >> $summary_file
+    # run the early_processing as kevin, so that the permission of generated files is right
+    echo "$0 $current_ip starting su - kevin -c \"early_processing $session >> $summary_file  2>> $summary_file\"" >> $summary_file
+    su - kevin -c "early_processing $session >> $summary_file  2>> $summary_file"
+    echo "early_processing returning on $current_ip $session `date`" >> $summary_file
+fi
+## now allow other copies of this program to run
+cat $status_file | grep -v "^$current_ip " > /tmp/status.$$
+echo "$current_ip FALSE" > $status_file
+cat /tmp/status.$$ >> $status_file
+chown kevin $status_file
+chgrp data $status_file
+chmod g+wr $status_file 
+chmod o+wr $status_file

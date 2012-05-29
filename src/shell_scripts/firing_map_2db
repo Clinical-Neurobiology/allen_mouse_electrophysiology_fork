@@ -1,0 +1,117 @@
+#! /bin/sh
+################################################
+# GOAL: give place field to the screen
+#  
+#
+# Copyright (C) 2010 Kevin Allen
+#################################################
+
+#### get the options ####
+eflag=""
+eval=""
+sflag=""
+sval=""
+cflag=""
+cval=""
+while getopts c:s:e: name
+do
+    case $name in
+	c)
+	    cflag=1
+	    cval="$OPTARG";;
+	s)
+	    sflag=1
+	    sval="$OPTARG";;
+	e)
+	    eflag=1
+	    eval="$OPTARG";;
+	*)  echo $0 make the place field maps >&2
+	    echo Usage: $0 [-e environment][-s min_speed]>&2
+	    echo "-e = select on environment" >&2
+	    echo "-s = filter for speed" >&2
+	    echo "-c = cell_list_file" >&2
+            exit 2;;
+    esac
+done
+shift $(($OPTIND - 1))
+
+smooth=1.5
+space_pix=10
+cm_per_bin=2
+px_per_bin=12 # defalut, overwritten if $1.px_per_cm exists
+
+
+#check at least 1 arg
+if [ "$#" = "0" ]
+then
+    echo "$0 needs at least 1 arg but had $#" >&2
+    echo "-e = select on environment" >&2
+    echo "-s = filter for speed" >&2
+    echo "-c = cell_list_file" >&2
+    exit 1
+fi
+
+if [ -e $1.par ]
+then 
+    sampling_rate=`get_sampling_rate_dat $1`
+    option_to_add="-s $sampling_rate"
+fi
+
+if [ ! -z "$cflag" ]
+then 
+    option_to_add="$option_to_add -c $cval"
+fi
+
+if [ -e $1.px_per_cm ]
+then
+    px_per_cm=`cat $1.px_per_cm`
+    px_per_bin=`echo $px_per_cm $cm_per_bin | awk '{print $1*$2}' | cut -d "." -f 1`
+fi
+
+if [ "$eflag" != "" ] 
+then
+    if [ ! -e $1.desen ]
+    then 
+	echo "$0 needs $1.desen if you use it with -e option" >&2
+	exit 1
+    fi
+    whl_select_environment $1 $eval > $1.whl_sel
+    
+    if [ "$eval" = "zz" ]  ## plot two running direction next to each other
+    then
+	zigzag_maze_linear_whl $1.whl_sel $1.maze_vectors > /tmp/whl_lin.$$
+	## make a 2d whl_file where the N and S directions are plot as different locations
+	glurd_whl_zigzag_2d_separate_NS $1.whl_sel /tmp/whl_lin.$$ $space_pix > /tmp/whl_sel1.$$; mv /tmp/whl_sel1.$$ $1.whl_sel
+    fi
+fi
+
+if [ "$sflag" != "" ]
+then
+    if [ ! -e $1.px_per_cm ] 
+    then
+	echo "$0, you need $1.px_per_cm to do speed filtering" >&2
+	exit 1
+    fi
+    ## filter the whl_sel file for speed
+    speed $1.whl_sel $px_per_cm $sampling_rate -f -l $sval -h 200 > /tmp/whl_filter.$$
+    mv /tmp/whl_filter.$$ $1.whl_sel
+fi
+
+if [ "$#" = "1" ]
+then
+    firing_map_2d $1.res $1.clu $1.whl_sel $smooth $px_per_bin $px_per_bin $option_to_add > map
+fi
+
+if [ "$#" = "2" ]
+then
+    firing_map_2d $1.res.$2 $1.clu.$2 $1.whl_sel $smooth $px_per_bin $px_per_bin $option_to_add > map
+fi
+if [ "$#" = "3" ]
+then
+    cell_type=$2
+    region=$3
+    cell_selection $1 $cell_type $region > /tmp/cell.$$
+    firing_map_2d $1.res $1.clu $1.whl_sel $smooth $px_per_bin $px_per_bin $option_to_add -c /tmp/cell.$$ > map
+fi
+print_postscript map -m > map.ps
+gv map.ps &

@@ -1,0 +1,73 @@
+#! /bin/sh
+################################################
+# GOAL: make head direction plot
+#  
+#
+# Copyright (C) 2012 Kevin Allen
+#################################################
+
+#### get the options ####
+eflag=""
+eval=""
+while getopts e: name
+do
+    case $name in
+	e)
+	    eflag=1
+	    eval="$OPTARG";;
+	*)  echo "$0 makes the head direction histograms" >&2
+	    echo "Usage: $0 [-e environment]" >&2
+	    echo "-e = select on environment" >&2
+            exit 2;;
+    esac
+done
+shift $(($OPTIND - 1))
+
+smooth=1
+deg_per_bin=10
+repetition=1
+
+#check at least 1 arg
+if [ "$#" = "0" ]
+then
+    echo "$0 needs at least 1 arg" >&2
+    echo "Usage: $0 [-e environment]" >&2
+    exit 1
+fi
+
+if [ -e $1.par ]
+then 
+    sampling_rate=`get_sampling_rate_dat $1`
+    option_to_add="-s $sampling_rate"
+fi
+
+
+if [ "$eflag" != "" ] 
+then
+    if [ ! -e $1.desen ]
+    then 
+	echo "$0 needs $1.desen if you use it with -e option" >&2
+	exit 1
+    fi
+    whl_select_environment -d $1 $eval > $1.whd_sel
+fi
+
+if [ "$#" = "1" ]
+then
+    head_direction $1.res $1.clu $1.whd_sel $smooth $deg_per_bin -r $repetition $option_to_add > hd
+fi
+
+if [ "$#" = "2" ]
+then
+    head_direction $1.res.$2 $1.clu.$2 $1.whd_sel $smooth $deg_per_bin -r $repetition $option_to_add > hd
+fi
+
+if [ "$#" = "3" ]
+then
+    cell_type=$2
+    region=$3
+    cell_selection $1 $cell_type $region > /tmp/cell.$$
+    head_direction 1.res $1.clu $1.whd_sel $smooth $deg_per_bin -r $repetition $option_to_add -c /tmp/cell.$$ > hd
+fi
+print_postscript hd -a > hd.ps
+gv hd.ps &

@@ -1,0 +1,190 @@
+#! /bin/sh
+######################################################
+####     program to do the theta detection       #####
+####     updated on 12.10.2009                   #####
+######################################################
+# Copyright (C) 2010 Kevin Allen
+#### do one for each tetrode, because they could be in different brain area
+#### 
+#### calculate the theta/delta ratio for the power
+#### detect the epochs of theta activity
+#### filter for theta
+#### detect the cycles
+####
+
+min_ratio=2 #minimum theta/delta ratio to be considered for theta epochs
+
+while getopts t: name
+do
+    case $name in
+	t)  min_ratio="$OPTARG";;
+	[?])  echo $0 detect swr >&2
+	    echo Usage: [-t <minimum ration threshold>] filebase >&2
+	    echo "-t = give the minimum theta/delta ratio (2 by default)" >&2
+            exit 1;;
+    esac
+done
+shift $((OPTIND-1))
+
+if [ $# != "1" ]
+    then
+    echo "$0 needs 1 arg which are filebase of recording day" >&2
+    echo "-t = give the minimum theta/delta ratio (2 by default)" >&2
+    exit 1
+fi
+
+## check that the files are there
+for file in $1.par  $1.resofs
+do
+    if [ ! -e $file ] 
+    then
+	echo "$0 needs $file" >&2
+	exit 1
+    fi
+done
+
+#################################
+#### variables for detection                            ####
+#################################
+#data file variables
+
+sampling_rate=`get_sampling_rate_dat $1`
+if [ "$sampling_rate" != "20000" ] && [ "$sampling_rate" != "24000" ]
+then
+    echo "$0 , the sampling rate is $sampling_rate, weird" >&2
+    exit
+fi
+extension=".dat"
+## the rest is independent of file type 
+num_channels=`cat $1.par | head -n 1 | cut -d " " -f 1`
+num_tetrodes=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+#list of the first channel for each tetrode
+to_skip=3 # lines in the par file
+cat $1.par | head -n $((to_skip+$num_tetrodes)) | tail -n $num_tetrodes | cut -d " " -f 2 | awk 'BEGIN{no=1}{print no,$1} {no=no+1}' > channel_list
+
+# limit for filter in Hz for power calculation
+m=65536 ## for fft
+theta_low_pow=6
+theta_high_pow=10
+delta_low_pow=2
+delta_high_pow=4
+power_window_size_ms=500
+power_window_size=`echo $sampling_rate $power_window_size_ms | awk '{print $1/1000*$2}' | cut -d "." -f 1`
+theta_low_osc=5
+theta_high_osc=14
+points_per_cycle=2 # or 5
+echo "win size: $power_window_size_ms ms, min ratio: $min_ratio, freq delta: $delta_low_pow.$delta_high_pow, freq theta: $theta_low_pow.$theta_high_pow, freq theta osc: $theta_low_osc.$theta_high_osc, file $extension">&2
+
+if [ "$points_per_cycle" != "5" ] && [ "$points_per_cycle" != "2" ] 
+then
+    echo "$0, points_per_cycle should be 2 or 5 but is $points_per_cycle" >&2
+    exit 1
+fi
+
+#############################################
+###### check if the dat files are there #####
+#############################################
+cat $1.par | grep ^[a-z] |  # line starting with letter are names of sessions
+while read session
+do
+    if [ ! -e $session$extension ] || [ ! -s $session$extension ]
+    then
+	echo "$0 needs $session$extension file" >&2
+	exit 1
+    fi
+done
+
+
+
+###################################################
+#### CALCULATE THE THETA/DELTA RATIO          #####
+###################################################
+
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    cat channel_list | 
+    while read tetrode channel
+    do
+	
+	oscillation_power $session$extension $num_channels $channel $sampling_rate $theta_low_pow $theta_high_pow $power_window_size -m $m > $session.tp
+	oscillation_power $session$extension $num_channels $channel $sampling_rate $delta_low_pow $delta_high_pow $power_window_size -m $m > $session.dp
+## get the ratio
+	paste $session.tp $session.dp | awk '{print $1,$2,$3/$6}' > $session.theta_delta.$tetrode
+	rm $session.tp $session.dp
+    done
+done
+
+##########################################
+#### GET EPOCHS OF THETA ACTIVITY                                  ####
+##########################################
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    cat channel_list | 
+    while read tetrode channel
+    do
+	cat $session.theta_delta.$tetrode | awk '{if ($3>'$min_ratio') print $1,$2}' > int
+	### join adjacent and overlapping intervals
+	join_intervals_one_file int -o > $session.theta_epochs.$tetrode
+    done
+done
+
+
+######################################################
+##### DETECT THE OSCILLATIONS IN THE THETA EPOCHS ####
+######################################################
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    cat channel_list | 
+    while read tetrode channel
+    do
+	if [ "$points_per_cycle" = "2" ]
+	then
+	    oscillations_in_intervals $session$extension $num_channels $channel $sampling_rate $theta_low_osc $theta_high_osc $session.theta_epochs.$tetrode  -z > $session.the.$tetrode
+	fi
+	if [ "$points_per_cycle" = "5" ] 
+	then
+	    oscillations_in_intervals $session$extension $num_channels $channel $sampling_rate $theta_low_osc $theta_high_osc $session.theta_epochs.$tetrode  -a > $session.the.$tetrode
+	fi
+    done
+done
+
+
+########################################################
+######  MAKE THE BIG FILES FOR THE ENTIRE REC DAY  #####
+########################################################
+
+rm -f $1.the.*
+rm -f $1.theta_epochs.*
+rm -f $1.theta_delta.*
+i=0
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    ## get the res ofset for each session
+    if [ "$i" != "0" ]
+    then
+	ofset=`cat $1.resofs | head -n $i | tail -n 1`
+    else
+	ofset=0
+    fi
+    i=$((i+1))
+    cat channel_list | 
+    while read tetrode channel
+    do
+        ## add the ofset and make the day file
+	if [ "$points_per_cycle" = "2" ]
+	then
+	    cat $session.the.$tetrode | awk '{print $1+'$ofset',$2+'$ofset'}' >> $1.the.$tetrode
+	fi
+	if [ "$points_per_cycle" = "5" ]
+	then
+            cat $session.the.$tetrode | awk '{print $1+'$ofset',$2+'$ofset',$3+'$ofset',$4+'$ofset',$5+'$ofset'}' >> $1.the.$tetrode
+	fi
+	cat $session.theta_epochs.$tetrode  | awk '{print $1+'$ofset',$2+'$ofset'}' >> $1.theta_epochs.$tetrode
+	cat $session.theta_delta.$tetrode | awk '{print $1+'$ofset',$2+'$ofset',$3 }' >> $1.theta_delta.$tetrode
+    done
+done
+rm -f channel_list

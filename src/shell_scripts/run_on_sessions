@@ -1,0 +1,79 @@
+#! /bin/sh
+# Copyright (C) 2010 Kevin Allen
+# Shell script to run other programs on every session
+# arg
+# $1 = file with all the sessions
+# $2 = program_to_run 
+# and the rest of the arguments
+# opt -p will run in parallel
+
+
+#### get the options ####
+min_arg=2
+pflag=
+oflag=
+option_file=
+while getopts po: name
+do
+    case $name in
+	p)
+	    pflag=1;;
+	o)  
+	    oflag=1
+            option_file="$OPTARG";;
+	*)  echo $0 runs programs on a list of sessions >&2
+	    echo Usage: $0 [-p] session_list_file program>&2
+	    echo "-p = run in parallel" >&2
+	    echo "-o file = to call the program with a list of option, put one option per line in the file"
+            exit 2;;
+    esac
+done
+shift $(($OPTIND - 1))
+
+## check for the arguments
+if [ "$#" -lt "$min_arg" ]
+then
+    echo "$0 needs at least $min_arg arg, file with sessions and program to run" >&2
+    echo "the first argument of each program must be the filebase" >&2
+    echo "-o to give option list, -p to run in parallel">&2
+    exit 1
+fi
+
+## check that the file with the session names is there
+if [ ! -e $1 ]
+then
+    echo "$0 needs the file $1" >&2
+    echo "that's a file with the list of sessions" >&2
+    exit 1
+fi
+
+## get the rest of the arguments
+if [ "$#" -gt "2" ]
+then
+    echo $@ | cut -d " " -f `seq -s "," 3 $#` > /tmp/a.$$ #arg 3 and rest
+    rest=`cat /tmp/a.$$`
+fi
+
+## get the option for the program
+if [ "$oflag" = "1" ]
+then
+    options=`cat $option_file`
+
+fi
+
+cat $1 | 
+while read session
+do
+    rat=`echo $session | cut -d "-" -f 1`
+    cd $rat/$session
+    echo "running $2 $options $session $rest" >&2
+    if [ "$pflag" = "1" ] ## if in parallel, run in background
+    then
+	sleep 20s
+	$2 $options $session $rest &
+    else
+	$2 $options $session $rest
+    fi
+    cd ../..
+done
+rm -f /tmp/a.$$

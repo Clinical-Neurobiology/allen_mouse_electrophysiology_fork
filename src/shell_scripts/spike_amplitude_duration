@@ -1,0 +1,90 @@
+#!/bin/bash
+#
+# program to calculate the spike amplitude and duration of all the clusters
+#
+# could be much faster if that was done in a c program but can be bother to write it...
+# computer time is cheaper than mine ;)
+#
+# arg : filebase
+#
+
+if [ "$#"  != "1" ]
+then
+    echo "$0 needs at 1 arg, filebase" >&2
+    exit 1
+fi
+
+for file in $1.par $1.clu $1.res
+do
+    if [ ! -e $file ]
+    then
+	echo "$0 needs this file: $file" >&2
+	exit 1
+    fi
+done
+
+window_size_ms=5
+number_spikes=100
+low_filter=500
+high_filter=5000
+sampling_rate_res=`get_sampling_rate_dat $1`
+divisor_to_microvolt=`get_divisor_to_microvolt $1`
+ext=spike_amplitude_duration
+
+rm -f $1.$ext
+
+## get the list of dat files
+cat $1.par | grep ^[a-Z] | awk '{print $1".dat"}' > /tmp/dat_files.$$
+num_channels=`cat $1.par | head -n 1 | cut -d " " -f 1`
+num_cells=`cat $1.clu | head -n 1`
+if [ "$num_cells" -lt "2" ]
+then
+    echo "$0: no cell to work on" >&2
+    exit 1
+fi
+seq 2 $num_cells > /tmp/clu_list.$$
+kev_clu_to_tetrode $1 /tmp/clu_list.$$ | cut -d " " -f 1 > /tmp/tetrode_list.$$
+if [ ! -s /tmp/tetrode_list.$$ ]
+then
+    echo "$0, problem finding the clu number per tetrode">&2
+    exit 1
+fi
+
+paste -d " "  /tmp/clu_list.$$ /tmp/tetrode_list.$$ | 
+while read clu tet 
+do
+    tet_par_line=$((3+tet))
+    cat $1.par | head -n $tet_par_line | tail -n 1 > /tmp/tetrode_line.$$
+    res_cell $1.res $1.clu $clu | head -n $number_spikes > /tmp/spike_times.$$
+    if [ ! -s /tmp/spike_times.$$ ]
+    then
+	echo "$0: /tmp/spike_times.$$ is empty for clu $clu, which comes from tetrode $tet" >&2
+	exit 1
+    fi
+    number_wires=`cat /tmp/tetrode_line.$$ | cut -d " " -f 1`
+    ## get the values and wave form for all wires
+    for wire in `seq 1 $number_wires`
+    do
+	channel_no=`cat /tmp/tetrode_line.$$ | cut -d " " -f $((1+wire))`
+	## print wave form information (amplitude, duration)
+	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -v | awk '{print '$wire',$0}'
+	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -t > /tmp/wave.$wire.$$
+    done  > /tmp/wire.data.$$
+    ## find the wire with highest amplitude
+    max_amplitude=`cat /tmp/wire.data.$$ | cut -d " " -f 2 | stats max`
+    wire=`cat /tmp/wire.data.$$ | awk '{if ($2=='$max_amplitude') print $1}'`
+    ## make a file with the wave form in the session directory
+    mv /tmp/wave.$wire.$$ $1.wave_form.$clu
+    cat /tmp/wire.data.$$ | grep "^$wire " | awk '{print $2,$3,$4,$5,$6,$7,$8}'
+done  > $1.$ext
+
+#col vd in $1.$ext
+# 1 spike amplitude
+# 2 spike duration
+# 3 duration before trough
+# 4 duration after trough
+# 5 peak from baseline before trough
+# 6 peak from baseline after trough 
+# 7 peak amplitude assymetry
+
+rm /tmp/*.$$

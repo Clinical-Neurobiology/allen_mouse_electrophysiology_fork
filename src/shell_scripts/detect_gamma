@@ -1,0 +1,183 @@
+#! /bin/sh
+######################################################
+####     program to do the gamma detection       #####
+######################################################
+# Copyright (C) 2010 Kevin Allen
+#STEPS
+####
+#### do one for each tetrode, because they could be in different brain area
+#### 
+#### calculate  gamma power 
+#### calculate a threshold
+#### detect the epochs of gamma activity
+#### filter for gamma and detect the cycles
+####
+
+if [ $# != "1" ]
+    then
+    echo "$0 needs 1 arg which are filebase of recording day" >&2
+    exit 1
+fi
+
+## check that the files are there
+for file in $1.par
+do
+    if [ ! -e $file ] 
+    then
+	echo "$0 needs $file" >&2
+	exit 1
+    fi
+done
+
+rm -f *.gam_power.* *.gam_threshold.* *.gam_epochs.* *.gam.*
+#################################
+#### variables for detection ####
+#################################
+sampling_rate=`get_sampling_rate_dat $1`
+if [ "$sampling_rate" != "20000" ] && [ "$sampling_rate" != "24000" ]
+then
+    echo "$0 , the sampling rate is $sampling_rate, weird" >&2
+    exit
+fi
+
+extension=".dat" 
+num_channels=`cat $1.par | head -n 1 | cut -d " " -f 1`
+num_tetrodes=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+gamma_low_pow=30 # band pass lower limit for power calculation
+gamma_high_pow=80 # band pass high limit for power calculation
+gamma_low_osc=30  # band pass lower limit for cycle detection
+gamma_high_osc=80 # band pass high limit for cycle detection
+power_window_size_ms=24 # as Csicsvari 2003 ## window size should be even
+power_window_size=`echo $sampling_rate $power_window_size_ms | awk '{print $1/1000*$2}'| cut -d "." -f 1`
+power_window_slide=`echo $power_window_size | awk '{print $1/2}'`
+threshold=1.5 #power threshold for gamma epochs, in standard deviation above the mean (Z score) (was 1.5)
+limit=0.25 #limit of the gamma epochs, in sd above the mean 
+#echo "sampling_rate: $sampling_rate window_size: $power_window_size_ms ms $power_window_size res, $gamma_low_osc.$gamma_high_osc threshold (z-score): $threshold, limit: $limit files used: $extension, window slide: $power_window_slide res" >&2
+#list of the first channel for each tetrode
+to_skip=3 # in the par file
+cat $1.par | head -n $((to_skip+$num_tetrodes)) | tail -n $num_tetrodes | cut -d " " -f 2 | awk 'BEGIN{no=1}{print no,$1} {no=no+1}' > channel_list
+points_per_cycle=2 # or 5
+
+
+if [ "$points_per_cycle" != "5" ] && [ "$points_per_cycle" != "2" ] 
+then
+    echo "$0, points_per_cycle should be 2 or 5 but is $points_per_cycle" >&2
+    exit 1
+fi
+
+#############################################
+###### check if the data files are there #####
+#############################################
+cat $1.par | grep ^[a-z] |  # line starting with letter are names of sessions
+while read session
+do
+    if [ ! -e $session$extension ] || [ ! -s $session$extension ]
+    then
+	echo "$0 needs $session$extension file" >&2
+	exit 1
+    fi
+done
+
+###################################################
+#### CALCULATE THE GAMMA POWER                #####
+###################################################
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    cat channel_list | 
+    while read tetrode channel
+    do
+	oscillation_power $session$extension $num_channels $channel $sampling_rate $gamma_low_pow $gamma_high_pow $power_window_size  -s $power_window_slide > $session.gam_power.$tetrode
+    done
+done
+
+###################################################
+#### threshold for each channel for entire day  ###
+###################################################
+cat channel_list |
+while read tetrode channel
+do
+    cat $1.par | grep ^[a-z] |
+    while read session
+    do
+	cat $session.gam_power.$tetrode 
+    done > $1.gam_power.$tetrode
+    mean_se=`cat $1.gam_power.$tetrode | cut -d " " -f 3 | stats mean sd`
+    mean_gamma_power=`echo $mean_se | cut -d " " -f 1`
+    std_gamma_power=`echo $mean_se | cut -d " " -f 2`
+    tetrode_threshold=`echo $mean_gamma_power $std_gamma_power | awk '{print $1+($2*'$threshold')}'`
+    tetrode_limit=`echo $mean_gamma_power $std_gamma_power | awk '{print $1+($2*'$limit')}'`
+    echo "$tetrode_threshold $tetrode_limit" > $1.gam_threshold.$tetrode
+done
+
+
+##########################################
+#### GET EPOCHS OF GAMMA ACTIVITY     ####
+##########################################
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    cat channel_list | 
+    while read tetrode channel
+    do
+	tetrode_threshold=`cat $1.gam_threshold.$tetrode | cut -d " " -f 1`
+	tetrode_limit=`cat $1.gam_threshold.$tetrode | cut -d " " -f 2`
+	epochs $session.gam_power.$tetrode $tetrode_threshold $tetrode_limit -p > $session.gam_epochs.$tetrode
+    done
+done
+
+
+######################################################
+##### DETECT THE OSCILLATIONS IN THE GAMMA EPOCHS ####
+######################################################
+cat $1.par | grep ^[a-z] |
+while read session
+do
+    cat channel_list | 
+    while read tetrode channel
+    do
+	cat $session.gam_epochs.$tetrode | cut -d " " -f 1,3 > /tmp/int.$$
+	if [ "$points_per_cycle" = "2" ]
+	then
+	    oscillations_in_intervals $session$extension $num_channels $channel $sampling_rate $gamma_low_osc $gamma_high_osc /tmp/int.$$ -z > $session.gam.$tetrode
+	fi
+	if [ "$points_per_cycle" = "5" ] 
+	then
+	    oscillations_in_intervals $session$extension $num_channels $channel $sampling_rate $gamma_low_osc $gamma_high_osc /tmp/int.$$ -a > $session.gam.$tetrode
+	fi
+    done
+done
+
+########################################################
+######  MAKE THE BIG FILES FOR THE ENTIRE REC DAY  #####
+########################################################
+rm -f $1.gam.* $1.gam_epochs.*
+
+cat channel_list | 
+while read tetrode channel
+do
+    i=0
+    cat $1.par | grep ^[a-z] |
+    while read session
+    do
+    ## get the res ofset for each session
+	if [ "$i" != "0" ]
+	then
+	    ofset=`cat $1.resofs | head -n $i | tail -n 1`
+	else
+	    ofset=0
+	fi
+	i=$((i+1))
+        ## add the ofset and make the day file
+	if [ "$points_per_cycle" = "2" ]
+	then
+	    cat $session.gam.$tetrode | awk '{print $1+'$ofset',$2+'$ofset'}' >> $1.gam.$tetrode
+	fi
+	if [ "$points_per_cycle" = "5" ]
+	then
+	    cat $session.gam.$tetrode | awk '{print $1+'$ofset',$2+'$ofset',$3+'$ofset',$4+'$ofset',$5+'$ofset'}' >> $1.gam.$tetrode
+	fi
+	cat $session.gam_epochs.$tetrode | awk '{print $1+'$ofset',$2+'$ofset',$3+'$ofset',$4}' >> $1.gam_epochs.$tetrode
+    done
+done
+rm /tmp/*.$$

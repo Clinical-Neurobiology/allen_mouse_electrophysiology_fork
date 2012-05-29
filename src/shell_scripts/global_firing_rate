@@ -1,0 +1,25 @@
+#!/bin/bash
+# program to calculate the mean firing rate of all clusters
+# arg : filebase
+if [ "$#"  != "1" ]
+then
+    echo "$0 needs at 1 arg, filebase" >&2
+    exit 1
+fi
+for file in $1.par $1.clu $1.res
+do
+    if [ ! -e $file ]
+    then
+	echo "$0 needs this file: $file" >&2
+	exit 1
+    fi
+done
+
+sampling_rate_res=`get_sampling_rate_dat $1`
+ext=global_firing_rate
+num_cells=`head -n 1 $1.clu`
+seq 2 $num_cells > /tmp/cells.$$
+
+## get the firing rate of all clusters for the entire recording period
+firing_rate $1.res $1.clu -s $sampling_rate_res -c /tmp/cells.$$ | cut -d " " -f 2 > $1.$ext
+

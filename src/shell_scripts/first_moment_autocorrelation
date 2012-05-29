@@ -1,0 +1,28 @@
+#!/bin/bash
+# program to calculate the first moment of the autocorrelation
+# arg : filebase
+if [ "$#"  != "1" ]
+then
+    echo "$0 needs at 1 arg, filebase" >&2
+    exit 1
+fi
+for file in $1.par $1.clu $1.res
+do
+    if [ ! -e $file ]
+    then
+	echo "$0 needs this file: $file" >&2
+	exit 1
+    fi
+done
+
+window_size_ms=50
+sampling_rate_res=`get_sampling_rate_dat $1`
+num_bins=50
+ext=first_moment_autocorrelation
+num_cells=`head -n 1 $1.clu`
+seq 2 $num_cells > /tmp/cells.$$
+
+## get the positive half of the autocorrelation for entire recording
+autocorrelation $1.res $1.clu $window_size_ms $num_bins -s $sampling_rate_res -c /tmp/cells.$$ | awk '{if($2>=0)print $0}'> /tmp/auto.$$
+histo_stats /tmp/auto.$$ | cut -d " " -f 2 > $1.$ext
+rm /tmp/*.$$

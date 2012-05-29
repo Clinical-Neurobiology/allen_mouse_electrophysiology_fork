@@ -1,0 +1,43 @@
+#! /bin/sh
+# copy the backup the clu files and then run clustassis on the tetrodes 
+#
+
+if [ "$#" != "1" ]
+then
+    echo "$0 needs 1 arg; filebase" >&2
+    exit 1
+fi
+
+## check for the files that we need
+for file in $1.par
+do
+    if [ ! -e $file ]
+    then
+	echo "$0 needs $file" >&2
+	exit 1
+    fi
+done
+
+num_electrodes=`head -n 3 $1.par | tail -n 1 | cut -d " " -f 1`
+
+
+for tet in `seq 1 $num_electrodes`
+do
+    for file in  $1.fet.$tet $1.res.$tet $1.spk.$tet $1.clu.$tet
+    do
+	if [ ! -e $file ]
+	then
+	    echo "$0 needs $file" >&2
+	    exit 1
+	fi
+    done
+    
+    ## backup the clu file
+    cp $1.clu.$tet $1.clu.$tet.bk
+    ## run clustassis
+    clustassist $1 $tet -j -r -g -d -w > $1.clustassist.$tet &
+done
+
+
+
+

@@ -1,0 +1,69 @@
+#!/bin/bash
+#
+# program to create the whl files for sessions and entire day
+# use the $1.up and $1.spots files made by make_whl_file_sesionb
+#
+#
+# opt -d : will do a whd file instead of a whl file
+#          whd file has this format: x y head_direction 
+#
+#      the option needs to be before the arguments
+#
+# arg : filebase
+#
+#
+#### get the options ####
+num_arg=1
+dflag=
+while getopts d name
+do
+    case $name in
+	d)
+	    dflag=1;;
+	*)  echo $0 makes whl files for the session >&2
+	    echo Usage: $0 [-d] session_name >&2
+	    echo "-d = make a whd file instead" >&2
+            exit 2;;
+    esac
+done
+shift $(($OPTIND - 1))
+
+## check for the arguments
+if [ "$#"  != "$num_arg" ]
+then
+    echo "$0 needs at least $num_arg arg, filebase" >&2
+    echo "-d = make a whd file instead" >&2
+    echo "options need to come before arguments" >&2
+    exit 1
+fi
+
+for file in $1.par
+do
+    if [ ! -e $file ]
+    then
+	echo "$0 needs this file: $file" >&2
+	exit 1
+    fi
+done
+
+## get the list of sessions, the lines in par file that starts with j or k 
+cat $1.par | grep ^[a-Z] > ses
+num_channels=`cat $1.par | head -n 1 | cut -d " " -f 1`
+trk_channel=`cat $1.par | head -n 1 | awk '{print $1-1}'` # assumes that trk synch signal is on the last channel
+## make the whl for each session from the trk and dat file
+if [ "$dflag" != "1" ]
+then
+    for ses in `cat ses`
+    do
+	make_whl_file_sessionb $ses $num_channels $trk_channel
+    done
+    make_whl_file_dayb $1
+fi
+if [ "$dflag" = "1" ]
+then
+    for ses in `cat ses`
+    do
+       	make_whd_file_sessionb $ses $num_channels $trk_channel
+    done
+    make_whd_file_dayb $1
+fi
