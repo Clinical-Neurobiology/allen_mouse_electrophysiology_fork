@@ -1,3 +1,4 @@
 2012-05-29	Kevin Allen	<allen@uni-heidelberg>
 	* configure.ac: Now use autotools
 	* Makefile.am: Now using automake
+	* all: Now using git to manage changes in my main programs
