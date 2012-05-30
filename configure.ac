@@ -1,5 +1,5 @@
 # Process this file with autoconf to produce a configure script.
-AC_PREREQ(2.64)
+AC_PREREQ(2.62)
 AC_INIT([electrophys],[0.02])
 AC_COPYRIGHT([Copyright (C) 2012 Kevin Allen])
 AM_INIT_AUTOMAKE
