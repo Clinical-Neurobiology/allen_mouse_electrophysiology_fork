@@ -63,9 +63,10 @@ int init_group_data_file_si(struct group_data_file_si* gdf, string* file_names,i
 int group_data_file_si_get_data_one_channel(struct group_data_file_si * gdf,int channel_no, short int* one_channel, long int start_index, long int end_index)
 {
   // function to get the data from one channel, intervals can cover more than one file
+  // we do one read operation per file until we get all we need
   short int* ptr;
   int file_index;
-  long int num_samples_read, to_read, within_file_start_index;
+  long int num_samples_read, to_read, within_file_start_index,total_needed;
   // check that the index given make sense
   if (start_index<0)
     {
@@ -100,11 +101,11 @@ int group_data_file_si_get_data_one_channel(struct group_data_file_si * gdf,int 
   
   // set variables to know when we have enough data
   num_samples_read=0;
-
-  // loop until we got all the data needed
-  while(num_samples_read<to_read&&file_index<gdf->num_files)
+  total_needed=end_index-start_index;
+  while(num_samples_read<total_needed&&file_index<gdf->num_files)
     {
-      to_read=end_index-start_index-num_samples_read;
+      to_read=total_needed-num_samples_read;
+      
       // if we need more data that what is available in this file, read until the end of this file
       if(to_read > gdf->file_group[file_index].num_samples_in_file-within_file_start_index)
 	{
@@ -112,8 +113,8 @@ int group_data_file_si_get_data_one_channel(struct group_data_file_si * gdf,int 
 	}
       
       ptr=one_channel+num_samples_read;
-     
-      //     fprintf(stderr,"reading file %d from %ld to %ld\n",file_index,within_file_start_index,within_file_start_index+to_read);
+      
+      //  fprintf(stderr,"reading file %d from %ld to %ld\n",file_index,within_file_start_index,within_file_start_index+to_read);
       
       if((data_file_si_get_data_one_channel(&gdf->file_group[file_index], channel_no, ptr, within_file_start_index, within_file_start_index+to_read))!=0)
 	{

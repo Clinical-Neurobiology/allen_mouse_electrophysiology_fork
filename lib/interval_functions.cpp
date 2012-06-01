@@ -1227,7 +1227,6 @@ bool res_index_for_intervals(string prog_name,
 	    }
 	}
       interval_lines=interval_lines-invalid_int;
-  
       if (invalid_int>20)
 	{
 	  // this assumes that the intervals are chronologically ordered
@@ -1295,7 +1294,7 @@ bool res_index_for_intervals(string prog_name,
 	    }
 	  for(int j=start_interval_index[i]; j < res_lines; j++)
 	    {
-	      if(res[j]>= end[i])
+	      if(res[j]> end[i])
 		{
 		  end_interval_index[i] = j-1;
 		  j = res_lines;
@@ -1305,11 +1304,12 @@ bool res_index_for_intervals(string prog_name,
     }
   else // that is chronology between and within interval is assumed, speed up the loop
     {
-      
+
       for(int i = 0; i < interval_lines; i++)
 	{ 
 	  start_interval_index[i]=0;
 	  end_interval_index[i]=res_lines;
+	  
 	  if (i==0)
 	    {	 
 	      pre_end_index=0;
@@ -1318,6 +1318,7 @@ bool res_index_for_intervals(string prog_name,
 	    {
 	      pre_end_index=end_interval_index[i-1];
 	    }
+	  // find the start index
 	  for(int j= pre_end_index; j < res_lines; j++)
 	    {
 	      if(res[j] > start[i])
@@ -1326,9 +1327,10 @@ bool res_index_for_intervals(string prog_name,
 		  j = res_lines;
 		}
 	    }
+	  // find the end index
 	  for(int j= pre_end_index; j < res_lines; j++)
 	    {
-	      if(res[j]>= end[i])
+	      if(res[j]> end[i])
 		{
 		  end_interval_index[i] = j-1;
 		  j = res_lines;
@@ -1374,7 +1376,6 @@ bool set_res_outside_interval_to_minus_one(int interval_lines,
 	    {
 	      res[j]=-1;
 	    }
-	  
 	}
       else // not first interval, remove from end of previous to start of current interval
 	{
@@ -1393,6 +1394,47 @@ bool set_res_outside_interval_to_minus_one(int interval_lines,
     }
   return true;
 }
+
+
+bool are_spikes_within_intervals(int* res, int res_lines,int* start_interval_index,int* end_interval_index,int interval_lines,bool* spike_is_inside)
+{
+  // new function 01.06.2012, not tested
+
+  // by default, all spikes are within
+  for (int i = 0; i < res_lines; i++)
+    {
+      spike_is_inside[i]=true;
+    }
+
+  // set spikes outside to false
+  for (int i = 0 ; i < interval_lines; i++)
+    {
+      if (i==0)// first interval, what was before is outside
+	{
+	  for (int j = 0; j < start_interval_index[i]; j++)
+	    {
+	      spike_is_inside[j]=false;
+	    }
+	}
+      else // not first interval, remove from end of previous to start of current interval
+	{
+	  for (int j = end_interval_index[i-1]; j < start_interval_index[i]; j++)
+	    {
+	      spike_is_inside[j]=false;
+	    }
+	}
+      if(i==interval_lines-1) // last interval, remove all after
+	{
+	  for (int j = end_interval_index[i]; j < res_lines; j++)
+	    {
+	      spike_is_inside[j]=false;
+	    }
+	}
+    }
+}
+
+
+
 bool get_mean_phase_in_position_bands(string prog_name,
 				      int target_cell,
 				      int* clu,

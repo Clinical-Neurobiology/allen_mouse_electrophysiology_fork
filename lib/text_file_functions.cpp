@@ -118,7 +118,8 @@ bool read_one_column_file(string prog_name, string file_name,int* data, int num_
 bool read_one_column_file(string prog_name, string file_name,string* data, int num_lines)
 { 
   /* put the values of a one column file into an array */
-  ifstream file; 
+  
+  ifstream file;
   file.open(file_name.c_str());
   if (file.fail())
     {
