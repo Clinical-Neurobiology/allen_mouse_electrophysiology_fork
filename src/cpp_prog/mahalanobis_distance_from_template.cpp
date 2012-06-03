@@ -19,8 +19,8 @@ Date:07.03.2011
 #include <stdlib.h>
 #include "libelectro.h"
 #include "../../config.h"
-#include "../../lib/nr3.h"
-#include "../../lib/gaussj.h"
+#include "../lib/nr3.h"
+#include "../lib/gaussj.h"
 
 using namespace std;
 int main(int argc, char *argv[])

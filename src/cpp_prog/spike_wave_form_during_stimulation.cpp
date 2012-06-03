@@ -33,6 +33,7 @@ using namespace std;
 
 int sort_spikes_within_without(int* res, int* clu, int res_lines, int* res_in_per_clu, int& num_res_in_per_clu, int* res_out_per_clu, int& num_res_out_per_clu, int clu_id, bool* spike_is_inside);
 int get_mean_spike_wave_form(int* res,int num_res,int wire,short* data,long num_data,double* mean_wave_form,int window_size);
+double difference_root_mean_square(double** d1, double** d2,int size,int num_wires);
 /////////////////////////main function ///////////////////////
 int main(int argc, char *argv[])
 {
@@ -208,8 +209,8 @@ int main(int argc, char *argv[])
 
   double** mean_wave_form_without;
   double** mean_wave_form_within;
-  //  double difference_between_within_and_without;
-  // double* shuffled_differences;
+  double difference_within_and_without_rms;
+ // double* shuffled_differences;
 
 
 
@@ -603,8 +604,6 @@ int main(int argc, char *argv[])
 	  return 1;
 	}
     }
-
-
   // do the filtering
   if (with_l_opt)
     {
@@ -613,13 +612,6 @@ int main(int argc, char *argv[])
 	  band_pass_filter_one_channel_fftw(prog_name,data[i],gdf.num_samples_all_files, m,sampling_rate,low_band_pass,high_band_pass);
 	}
     }
-
-
-
-
-
-
-
 
   // allocate memory for mean wave form
   mean_wave_form_without = new double*[wire_lines]; 
@@ -642,7 +634,6 @@ int main(int argc, char *argv[])
   for(int i = 0 ; i < cells_lines; i++)
     {
       sort_spikes_within_without(res, clu, res_lines, res_in_per_clu, num_res_in_per_clu, res_out_per_clu,num_res_out_per_clu,cells[i], spike_is_inside);
-      
       // check if that cells has enough spikes to do that analysis
       cerr << "num_res_in_per_clu: " << num_res_in_per_clu << " num_res_out_per_clu: " << num_res_out_per_clu << '\n';
       cerr << "min_num_res_in_per_clu: " << min_num_res_in_per_clu << " min_num_res_out_per_clu: " << min_num_res_out_per_clu << '\n';
@@ -656,17 +647,19 @@ int main(int argc, char *argv[])
   	    {
   	      get_mean_spike_wave_form(res_out_per_clu,num_res_out_per_clu,wire[j],data[j],gdf.num_samples_all_files,mean_wave_form_without[j],window_size);
   	    }
-  	}
-      
-      //     3) Get the difference between the two
 
-      //     4) Do some shuffling by modifying step 1 and repeating steps 2 and 3
+	  difference_within_and_without_rms=difference_root_mean_square(mean_wave_form_within, mean_wave_form_without,window_size,wire_lines);
+	  cout << "rms: " << difference_within_and_without_rms << '\n';
 
-      //     5) Get the probability of the observed difference using shuffling distribution
+	  //     4) Do some shuffling by modifying step 1 and repeating steps 2 and 3
+	  //           get a random number of spikes from res_out_per_clu and put them in res_in_per_clu
+	  //           calculate the mean wave form of that pseudo res_in_per_clu
+	  //           calculate the rms with the res_out_per_clu mean wave from
 
+	  //     5) Get the probability of the observed difference using shuffling distribution
+
+	}
     }
-  
-
   
   // ////////////////// free memory /////////////////////////////
   clean_group_data_file_si(&gdf);
@@ -758,4 +751,17 @@ int get_mean_spike_wave_form(int* res,int num_res,int wire,short* data,long num_
        }
    }
  return 0;
+}
+double difference_root_mean_square(double** d1, double** d2,int size,int num_wires)
+{
+  // get the rms of the difference between d1 and d2 for the four channels together
+  double rms =0;
+  for (int i = 0; i < num_wires;i++)
+    {
+      for (int j = 0; j < size; j++)
+	{
+	  rms+=((d1[i][j]-d2[i][j])*(d1[i][j]-d2[i][j]))/(size*num_wires);
+	}
+    }
+  return sqrt(rms);
 }

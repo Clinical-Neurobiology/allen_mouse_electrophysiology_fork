@@ -1,1 +1,1 @@
-SUBDIRS = lib src/cpp_prog src/shell_scripts
+SUBDIRS = src/cpp_prog src/shell_scripts src/lib

@@ -18,8 +18,8 @@ Date:11.12.2010
 #include <stdlib.h>
 #include "libelectro.h"
 #include "../../config.h"
-#include "../../lib/nr3.h"
-#include "../../lib/gaussj.h"
+#include "../lib/nr3.h"
+#include "../lib/gaussj.h"
 
 struct clu_dist_struct // structure to store the clu_id and mahalanobis distance for each spikes
 {
