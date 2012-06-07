@@ -21,9 +21,7 @@ Date:11.09.2008
 #include "libelectro.h"
 #include "../../config.h"
 using namespace std;
-int identify_border_pixels_in_occupancy_map(double* occ_map, int num_bins_x, int num_bins_y, int* border_map, int* border_x, int* border_y, int& num_bins_border);
-int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
-int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
+
 /////////////////////////main function ///////////////////////
 int main(int argc, char *argv[])
 {
@@ -49,8 +47,8 @@ int main(int argc, char *argv[])
   int non_opt_arguments; // given by the user
   string cell_file_name; // list of cells
   string interval_file_name; // list of intervals
-  int x_bins_opt;
-  int y_bins_opt;
+  int x_bins_opt=0;
+  int y_bins_opt=0;
   int percent_threshold_field =20; // percent of the peak firing rate
   double min_peak_field=5; // in Hz
   int min_bins_in_field=10; 
@@ -210,7 +208,7 @@ int main(int argc, char *argv[])
       cerr <<"option -l, print the mean distance between peak firing rate location and the spikes\n";
       cerr <<"option -u, print the occupency map\n";
       cerr <<"option -j, print detected borders\n";
-      cerr <<"option -k, print border score as in Solstad 2008 in Science\n";
+      cerr <<"option -k, print border score, adapted from Solstad 2008 in Science\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupency outside the time intervals are removed.";
@@ -319,28 +317,32 @@ int main(int argc, char *argv[])
   int num_pairs;
   int* p1;
   int* p2;
-  double* map_p1;
-  double* map_p2;
+  double* map_p1=NULL;
+  double* map_p2=NULL;
   double r;
   double overlap;
    double* spatial_crosscorrelation;
   int size_crosscorrelation_x;
   int size_crosscorrelation_y;
   int size_crosscorrelation_total;
-  double* valid_values_p1; // for map correlation
-  double* valid_values_p2;
+  double* valid_values_p1 = NULL; // for map correlation
+  double* valid_values_p2 = NULL;
 
   // variables for the map centered on the peak
   double* centered_map;
   double* one_centered_map;
   int num_bins_x_centered_map;
   int num_bins_y_centered_map;
-  int peak_x;
-  int peak_y;
+  int peak_x=0;
+  int peak_y=0;
   double peak_fr;
 
+  // variable for the border score
+  double max_possible_distance_to_border;
+  double sum_firing_rate_above_threashold;
+
   // variables to calculate the mean distance of spikes from peak firing rate
-  double* distance;
+  double* distance_spike;
   int num_spikes;
   /////////////////////////////////////////////
  //////////////// read the res file//////////
@@ -537,13 +539,10 @@ int main(int argc, char *argv[])
 			   res_samples_per_whl_sample,
 			   smoothing_factor);
     
-
-
-
-  //////////////////////////////////////////////////////////////////////////////
+  ///////////////////////////////////////////////////////////////////////////////////////////////////////////
   ///      the rest depends on the options given by user               /////////
-  //////////////////////////////////////////////////////////////////////////////
-  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt) // print the place maps
+  ///////////////////////////////////////////////////////////////////////////////////////////////////////////
+  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false) // print the place maps
     {
       
       for(int i = 0; i < cell_lines; i++)
@@ -663,9 +662,7 @@ int main(int argc, char *argv[])
 		       << num_bins_field/(double)valid_bins << " "  // proportion of env cover by field
 		       << valid_bins << "\n";
 		}
-	      
-		max_fr=find_max(total_bins,one_place_map);
-	    
+	      max_fr=find_max(total_bins,one_place_map);
 	    }
 	}
     }
@@ -716,6 +713,8 @@ int main(int argc, char *argv[])
       p1 = new int [num_pairs];
       p2 = new int [num_pairs];
       make_pairs(cell_lines,cells, p1, p2);
+      map_p1=NULL;
+      map_p2=NULL;
       for (int i = 0 ; i < num_pairs; i++)
 	{
 	  for (int j = 0; j < cell_lines; j++)
@@ -877,6 +876,7 @@ int main(int argc, char *argv[])
 	  one_centered_map=centered_map+i*num_bins_x_centered_map*num_bins_y_centered_map;
 	  // find the index of the peak in the map
 	  peak_fr=0;
+
 	  for(int x = 0; x < num_bins_x; x++)
 	    {
 	      for(int y = 0; y < num_bins_y; y++)
@@ -913,7 +913,7 @@ int main(int argc, char *argv[])
     }
   if(with_l_opt==true)
     { // calculate the mean distance of spikes from peak firing location
-      distance = new double [res_lines];
+      distance_spike = new double [res_lines];
       for(int i = 0; i < cell_lines; i++)
 	{
 	  target_cell = cells[i];
@@ -941,13 +941,13 @@ int main(int argc, char *argv[])
 	    {
 	      if(clu[j]==target_cell&&x_spike[j]!=-1.0)
 		{
-		  distance[num_spikes]=sqrt((x_spike[j]-peak_x)*(x_spike[j]-peak_x)+(y_spike[j]-peak_y)*(y_spike[j]-peak_y));
+		  distance_spike[num_spikes]=sqrt((x_spike[j]-peak_x)*(x_spike[j]-peak_x)+(y_spike[j]-peak_y)*(y_spike[j]-peak_y));
 		  num_spikes++;
 		}
 	    }
-	  cout << target_cell << " " << mean(num_spikes,distance) << '\n';
+	  cout << target_cell << " " << mean(num_spikes,distance_spike) << '\n';
 	}
-      delete[] distance;
+      delete[] distance_spike;
     }
   
   if(with_j_opt==true||with_k_opt==true)// border code
@@ -957,33 +957,123 @@ int main(int argc, char *argv[])
       border_x = new int [total_bins]; // list of x index for border bins
       border_y = new int [total_bins]; // list of y index for border bins
       identify_border_pixels_in_occupancy_map(occ_map,num_bins_x,num_bins_y,border_map,border_x,border_y,num_bins_border);
-
       if(with_j_opt)
 	{ // print the borders
 	  for(int x = 0; x < num_bins_x; x++)
 	    {
 	      for(int y = 0; y < num_bins_y; y++)
 		{
-		  cout << target_cell << ' '
-		       << x << ' ' 
-		       << y << ' '
-		       <<  border_map[(x*num_bins_y) + y] << '\n'; 
+		  if (border_map[(x*num_bins_y) + y] == 0)
+		    {
+		      cout <<0 << ' '
+			   << x << ' ' 
+			   << y << ' '
+			   <<  occ_map[(x*num_bins_y) + y] << '\n'; 
+		    }
+		  else
+		    {
+		      cout << 0 << ' '
+			   << x << ' ' 
+			   << y << ' '
+			   << -2 << '\n'; 
+		    }
 		}
 	    }
 	}
       if(with_k_opt)
 	{ // get the border score for each cell
 	  
+	  // for each valid pixel in occ_map, find the closest distance to a border pixel, get the largest closest distance
+	  double min_distance_one_pixel=0;
+	  double dist=0;
+	  double peak_firing_rate;
+	  double firing_rate_threshold;
+	  double* bin_distance_to_nearest_border = new double[total_bins];
+	  double CM=0;
+	  double DM=0;
+	  max_possible_distance_to_border=0;
+	  for(int x = 0; x < num_bins_x; x++)
+	    {
+	      for(int y = 0; y < num_bins_y; y++)
+		{
+		  if (occ_map[(x*num_bins_y) + y] != -1)
+		    {
+		      min_distance_one_pixel=num_bins_x+num_bins_y;
+		      for (int i = 0; i < num_bins_border; i++)
+			{
+			  dist=distance(x,y,border_x[i],border_y[i]);
+			  if(dist<min_distance_one_pixel)
+			    {
+			      min_distance_one_pixel=dist;
+			    }
+			}
+		      if(min_distance_one_pixel>max_possible_distance_to_border)
+			{
+			  max_possible_distance_to_border=min_distance_one_pixel;
+			}
+		    }
+		}
+	    }
+
+	  for(int i = 0; i < cell_lines; i++)
+	    {
+	      target_cell = cells[i];
+	      one_place_map=all_place_maps + (i*total_bins);
+	      peak_firing_rate=find_max(total_bins,one_place_map);
+	      firing_rate_threshold=peak_firing_rate*percent_threshold_field/100;
+	      sum_firing_rate_above_threashold=0;
+	      for (int j = 0; j < total_bins;j++)
+		{
+		  if (one_place_map[j]>=firing_rate_threshold)
+		    {
+		      sum_firing_rate_above_threashold+=one_place_map[j];
+		    }
+		}
+
+	      // calculate the number of border pixels that have a firing rate above the threashold (relative to peak, CM)
+	      CM=0;
+	      for (int j = 0; j < num_bins_border; j++)
+		{
+		  if(one_place_map[(border_x[j]*num_bins_y) + border_y[j]] >= firing_rate_threshold)
+		    {
+		      CM++;
+		    }
+		}
+	      CM=CM/num_bins_border;
+
+	      // calculate the mean distance of pixels that have a firing rate above the threashold from the nearest border, weighted by the firing rate (relative to sum of fr)
+	      // normalise to the largest possible distance between a valid pixel in the occupancy map and the border.
+	      DM=0;
+	      for(int x = 0; x < num_bins_x; x++)
+		{
+		  for(int y = 0; y < num_bins_y; y++)
+		    {
+		      if (one_place_map[(x*num_bins_y) + y] >= firing_rate_threshold)
+			{
+			  // find the closest distance to a border
+			  min_distance_one_pixel=num_bins_x+num_bins_y;
+			  for (int j = 0; j < num_bins_border; j++)
+			    {
+			      dist=distance(x,y,border_x[j],border_y[j]);
+			      if(dist<min_distance_one_pixel)
+				{
+				  min_distance_one_pixel=dist;
+				}
+			    }
+			  DM+=(min_distance_one_pixel/max_possible_distance_to_border)*one_place_map[(x*num_bins_y) + y];
+			}
+		    }
+		}
+	      DM=DM/sum_firing_rate_above_threashold;
+	      cerr << target_cell << " " << CM << " " << DM << " " << (CM-DM)/(CM+DM) << '\n';
+	    }
+	  delete[] bin_distance_to_nearest_border;
 	}
-      
       delete[] border_map;
       delete[] border_x;
       delete[] border_y;
     }
   
-
-  
-
   delete[] res;
   delete[] clu;
   delete[] x_whl;
@@ -995,128 +1085,5 @@ int main(int argc, char *argv[])
   delete[] cells;
   delete[] start_interval;
   delete[] end_interval;
-  return 0;
-}
-int identify_border_pixels_in_occupancy_map(double* occ_map, int num_bins_x, int num_bins_y,int* border_map, int* border_x, int* border_y, int& num_bins_border)
-{
-  for(int i = 0; i < num_bins_x*num_bins_y;i++) // set border map to 0
-    {border_map[i]=0;}
-  num_bins_border=0;
-  
-  while(find_border_starting_point(occ_map, num_bins_x, num_bins_y,border_map,border_x,border_y,num_bins_border))
-    {
-      // recursive algorhythm! Inspired by conversation with Jozsef and Catherine in Vienna
-      find_an_adjacent_border_pixel(occ_map, num_bins_x, num_bins_y,border_map,border_x,border_y,num_bins_border);
-    }
-  return 0;
-}
-int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border)
-{
-  for (int x = 0 ; x < num_bins_x; x++)
-    {
-      for (int y = 0; y < num_bins_y; y++)
-	{
-	  if (x!=0&&x!=num_bins_x-1&&y!=0&&y!=num_bins_y-1)
-	    {  
-	      
-	      // a starting point could be a valid pixel, with 3 non visited pixels on right, and none on the left, or reverse
-	      if((border_map[((x)*num_bins_y)+y]!=1 &&
-		  occ_map[((x)*num_bins_y)+y]!=-1 &&
-		  occ_map[((x-1)*num_bins_y)+y-1]==-1 &&
-		  occ_map[((x-1)*num_bins_y)+y]==-1 &&
-		  occ_map[((x-1)*num_bins_y)+y+1]==-1 &&
-		  occ_map[((x+1)*num_bins_y)+y-1]!=-1 &&
-		  occ_map[((x+1)*num_bins_y)+y]!=-1 &&
-		  occ_map[((x+1)*num_bins_y)+y+1]!=-1)
-		 ||
-		 (border_map[((x)*num_bins_y)+y]!=1 &&
-		  occ_map[((x)*num_bins_y)+y]!=-1 &&
-		  occ_map[((x-1)*num_bins_y)+y-1]!=-1 &&
-		  occ_map[((x-1)*num_bins_y)+y]!=-1 &&
-		  occ_map[((x-1)*num_bins_y)+y+1]!=-1 &&
-		  occ_map[((x+1)*num_bins_y)+y-1]==-1 &&
-		  occ_map[((x+1)*num_bins_y)+y]==-1 &&
-		  occ_map[((x+1)*num_bins_y)+y+1]==-1))
-		{
-		  border_map[(x*num_bins_y)+y]=1;
-		  border_x[num_bins_border]=x;
-		  border_y[num_bins_border]=y;
-		  num_bins_border++;
-		  return 1;
-		}
-	      // a border pixels could have 3 non visited pixels above, and none below, or reverse
-	      if((border_map[((x)*num_bins_y)+y]!=1 &&
-		  occ_map[((x)*num_bins_y)+y]!=-1 &&
-		  occ_map[((x-1)*num_bins_y)+y-1]==-1 &&
-		  occ_map[((x)*num_bins_y)+y-1]==-1 &&
-		  occ_map[((x+1)*num_bins_y)+y-1]==-1 &&
-		  occ_map[((x-1)*num_bins_y)+y+1]!=-1 &&
-		  occ_map[((x)*num_bins_y)+y+1]!=-1 &&
-		  occ_map[((x+1)*num_bins_y)+y+1]!=-1)
-		 ||
-		 (border_map[((x)*num_bins_y)+y]!=1 &&
-		  occ_map[((x)*num_bins_y)+y]!=-1 &&
-		  occ_map[((x-1)*num_bins_y)+y-1]!=-1 &&
-		  occ_map[((x)*num_bins_y)+y-1]!=-1 &&
-		  occ_map[((x+1)*num_bins_y)+y-1]!=-1 &&
-		  occ_map[((x-1)*num_bins_y)+y+1]==-1 &&
-		  occ_map[((x)*num_bins_y)+y+1]==-1 &&
-		  occ_map[((x+1)*num_bins_y)+y+1]==-1))
-		{
-		  border_map[(x*num_bins_y)+y]=1;
-		  border_x[num_bins_border]=x;
-		  border_y[num_bins_border]=y;
-		  num_bins_border++;
-		  return 1;
-		}
-	    }
-	  else
-	    {// border could be a visited bin on the edge of the occ map
-	      if (occ_map[(x*num_bins_y)+y]!=-1&&border_map[((x)*num_bins_y)+y]!=1)
-		{
-		  border_map[(x*num_bins_y)+y]=1;
-		  border_x[num_bins_border]=x;
-		  border_y[num_bins_border]=y;
-		  num_bins_border++;
-		  return 1;
-		}
-	    }
-	}
-    }
-  return 0;
-}
-
-int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border)
-{
-  // look for a pixels around the last added pixel that could be a border
-  for (int x = border_x[num_bins_border-1]-1;x<=border_x[num_bins_border-1]+1;x++)
-    {
-      for (int y = border_y[num_bins_border-1]-1;y<=border_y[num_bins_border-1]+1;y++)
-	{
-	
-	  if(((x>0 && x<num_bins_x-1 && border_map[((x)*num_bins_y)+y]!=1 && occ_map[((x)*num_bins_y)+y]!=-1) &&
-	     ((occ_map[((x-1)*num_bins_y)+y]==-1 ||
-	       occ_map[((x+1)*num_bins_y)+y]==-1) ||
-	      (occ_map[((x-1)*num_bins_y)+y]==-1 ||
-	       occ_map[((x+1)*num_bins_y)+y]==-1)))
-	     ||
-	     (y>0 && y<num_bins_x-1 && border_map[((x)*num_bins_y)+y]!=1 && occ_map[((x)*num_bins_y)+y]!=-1) &&
-	     (
-	      (occ_map[((x)*num_bins_y)+y-1]==-1 ||
-	       occ_map[((x)*num_bins_y)+y+1]==-1) ||
-	      (occ_map[((x)*num_bins_y)+y-1]==-1 ||
-	       occ_map[((x)*num_bins_y)+y+1]==-1))
-	     )
-	    {
-	      border_map[(x*num_bins_y)+y]=1;
-	      border_x[num_bins_border]=x;
-	      border_y[num_bins_border]=y;
-	      num_bins_border++;
-	      find_an_adjacent_border_pixel(occ_map,num_bins_x,num_bins_y,border_map,border_x,border_y,num_bins_border);
-	      // recursive search
-	      return 1;
-	    }
-	}
-    }
   return 0;
 }
