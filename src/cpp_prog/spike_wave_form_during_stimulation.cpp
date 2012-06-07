@@ -27,6 +27,7 @@ Date:30.05.2012
 #include <math.h>
 #include <unistd.h> // gnu c library
 #include <cmath>
+#include <assert.h>
 #include "libelectro.h"
 #include "../../config.h"
 using namespace std;
@@ -34,6 +35,7 @@ using namespace std;
 int sort_spikes_within_without(int* res, int* clu, int res_lines, int* res_in_per_clu, int& num_res_in_per_clu, int* res_out_per_clu, int& num_res_out_per_clu, int clu_id, bool* spike_is_inside);
 int get_mean_spike_wave_form(int* res,int num_res,int wire,short* data,long num_data,double* mean_wave_form,int window_size);
 double difference_root_mean_square(double** d1, double** d2,int size,int num_wires);
+int random_selection_list(int* list,int list_size, int* selection, int selection_size);
 /////////////////////////main function ///////////////////////
 int main(int argc, char *argv[])
 {
@@ -43,21 +45,18 @@ int main(int argc, char *argv[])
   char *prog_name=argv[0];
   double low_band_pass=0;
   double high_band_pass=0;
-  double divider_mv; // to divide the data points to get mv instead of arbitrary scale
+  double divider_mv=1; // to divide the data points to get mv instead of arbitrary scale
+  int num_shufflings=500; // to get the probability
   string interval_file_name;
-  int num_shufflings=500;
   bool with_w_opt=false; // print spike wave form
   bool with_n_opt=false; // flag to normalized the mean to 0
-  bool with_m_opt=false; // to normalized from 0 to 1
   bool with_i_opt=false; // to normalized from 0 to 1
   bool with_l_opt=false; // lower limit of band pass filtering
   bool with_h_opt=false; // higher limit of band pass filtering
   bool with_f_opt=false; // use many files instead of one
-  bool with_t_opt=false; // output will be "time value"
   bool with_d_opt=false; // divide the ouput by a number to get mv scale
-  bool with_s_opt=false;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "wnml:h:fi:td:s:")) != -1)
+  while ((opt=getopt(argc, argv, "wnml:h:fi:d:s:")) != -1)
     {
       switch (opt)
 	{
@@ -69,11 +68,6 @@ int main(int argc, char *argv[])
 	case 'n': // normalized histo mean = 0
 	  {
 	    with_n_opt=true;
-	    break;
-	  }
-	case 'm': // normalized histo from 0 to 1
-	  {
-	    with_m_opt=true;
 	    break;
 	  }
 	case 'l': // to do filtering
@@ -105,15 +99,9 @@ int main(int argc, char *argv[])
 	    divider_mv=atof(optarg);
 	    break;
 	  }
-	case 's': // divide to micro volt
+	case 's': // number of shuffling
 	  {
-	    with_s_opt=true;
 	    num_shufflings=atoi(optarg);
-	    break;
-	  }
-	case 't': // pritn the time value output
-	  {
-	    with_t_opt=true;
 	    break;
 	  }
 	default : 
@@ -137,14 +125,10 @@ int main(int argc, char *argv[])
 	   <<"channel.list is a list of channels representing a tetrode\n\n";
       cerr <<"Option -w, will output the mean wave form within and outside intervals\n";
       cerr <<"Option -i, then give the name of a file containing intervals, analysis will be limited to these intervals\n";
-      cerr <<"Option -n, normalized the output so that the mean is 0, remove dc shift\n";
-      cerr <<"Option -m, normalized the output so that min = 0 and max = 1\n";
       cerr <<"Option -l -h, give the low and high limit of band pass filtering if needed\n";
       cerr <<"Option -f, change the first argument from the name of a dat file to the name of a file containing a list of dat files.\n" ;
-      cerr <<"Option -t, will output time_in_ms value\n";
-      cerr <<"Option -t, set the number of shufflings performed\n";
+      cerr <<"Option -s, set the number of shufflings performed\n";
       cerr <<"Option -d, give a number by which to divide the output to optain the wanted scale (e.g. mV)\n";
-      cerr <<"Option -f, works with a list of dat files\n";
       cerr << "output: mean\n\n";
       cerr << "you gave " << non_opt_arguments << " arg and it needs " << num_arg_needed << "\n";
       for (int i = 0; i < argc; i++)
@@ -203,15 +187,16 @@ int main(int argc, char *argv[])
   int* res_out_per_clu;
   int num_res_in_per_clu;
   int num_res_out_per_clu;
-  int min_num_res_in_per_clu=10;
-  int min_num_res_out_per_clu=min_num_res_in_per_clu*50;
 
+  int min_num_res_in_per_clu=50; // should be enough to get a good estimate of wave form 
+  int min_num_res_out_per_clu=1000; // should be large enough that we can samples different spikes from it 
 
   double** mean_wave_form_without;
   double** mean_wave_form_within;
   double difference_within_and_without_rms;
- // double* shuffled_differences;
-
+  double difference_probability;
+  double* shuffled_differences;
+  srand((unsigned)time(0));
 
 
   // check for the validity of the arguments given
@@ -242,11 +227,7 @@ int main(int argc, char *argv[])
       cerr << prog_name << ": If you use the option l, you must also use the option h\n";
       return(1);
     }
-  if (with_d_opt==true&&with_m_opt==true)
-    {
-      cerr << prog_name<< ": using -d and -m together does not make much sense, does it?\n";
-      cerr << "do you know what you are doing!\n";
-    }
+
   if (with_h_opt)
     {
       if (low_band_pass < 0 || low_band_pass > sampling_rate/2)
@@ -603,6 +584,11 @@ int main(int argc, char *argv[])
 	  delete[] data;
 	  return 1;
 	}
+      if(with_d_opt==true)
+	{
+	  for(int j =0; j < gdf.num_samples_all_files;j++)
+	    {data[i][j]=data[i][j]/divider_mv;}
+	}
     }
   // do the filtering
   if (with_l_opt)
@@ -630,13 +616,13 @@ int main(int argc, char *argv[])
   res_in_per_clu = new int[res_lines]; //max size possible
   res_out_per_clu = new int[res_lines];
   
+  shuffled_differences = new double [num_shufflings];
+
 
   for(int i = 0 ; i < cells_lines; i++)
     {
       sort_spikes_within_without(res, clu, res_lines, res_in_per_clu, num_res_in_per_clu, res_out_per_clu,num_res_out_per_clu,cells[i], spike_is_inside);
       // check if that cells has enough spikes to do that analysis
-      cerr << "num_res_in_per_clu: " << num_res_in_per_clu << " num_res_out_per_clu: " << num_res_out_per_clu << '\n';
-      cerr << "min_num_res_in_per_clu: " << min_num_res_in_per_clu << " min_num_res_out_per_clu: " << min_num_res_out_per_clu << '\n';
       if(num_res_in_per_clu>min_num_res_in_per_clu&&num_res_out_per_clu>min_num_res_out_per_clu)
   	{
   	  for (int j = 0; j < wire_lines;j++)
@@ -648,15 +634,37 @@ int main(int argc, char *argv[])
   	      get_mean_spike_wave_form(res_out_per_clu,num_res_out_per_clu,wire[j],data[j],gdf.num_samples_all_files,mean_wave_form_without[j],window_size);
   	    }
 
-	  difference_within_and_without_rms=difference_root_mean_square(mean_wave_form_within, mean_wave_form_without,window_size,wire_lines);
-	  cout << "rms: " << difference_within_and_without_rms << '\n';
+	  if (with_w_opt==true) // print wave form
+	    {
+	      for(int j = 0; j < window_size; j++)
+		{
+		  cout << j*window_size_ms/window_size << " " << mean_wave_form_within[j] << " " << mean_wave_form_without[j] << '\n';
+		}
 
-	  //     4) Do some shuffling by modifying step 1 and repeating steps 2 and 3
-	  //           get a random number of spikes from res_out_per_clu and put them in res_in_per_clu
-	  //           calculate the mean wave form of that pseudo res_in_per_clu
-	  //           calculate the rms with the res_out_per_clu mean wave from
+	    }
 
-	  //     5) Get the probability of the observed difference using shuffling distribution
+	  if (with_w_opt==false)
+	    {
+	      difference_within_and_without_rms=difference_root_mean_square(mean_wave_form_within, mean_wave_form_without,window_size,wire_lines);
+	      for (int j = 0; j < num_shufflings; j++)
+		{
+		  // get random spikes from res_out_per_clu and put them in res_in_per_clu
+		  random_selection_list(res_out_per_clu, num_res_out_per_clu, res_in_per_clu, num_res_in_per_clu);
+		  // calculate the mean wave form of that pseudo res_in_per_clu
+		  for (int k = 0; k < wire_lines;k++)
+		    {
+		      get_mean_spike_wave_form(res_in_per_clu,num_res_in_per_clu,wire[k],data[k],gdf.num_samples_all_files,mean_wave_form_within[k],window_size);
+		    }
+		  // calculate the rms with the pseudo res_res_out_per_clu mean wave from
+		  shuffled_differences[j]=difference_root_mean_square(mean_wave_form_within, mean_wave_form_without,window_size,wire_lines);
+		  cout << "shuf " << j << " " << shuffled_differences[j] << '\n';
+		}
+	      //get the probability of the observed difference using shuffling distribution
+	      difference_probability=probability_of_being_equal_or_larger(shuffled_differences,
+									  num_shufflings,
+									  difference_within_and_without_rms);
+	      cout << cells[i] <<  " " << difference_within_and_without_rms << " " << difference_probability << " " << num_res_in_per_clu << " " << num_res_out_per_clu << '\n';
+	    }
 
 	}
     }
@@ -686,6 +694,7 @@ int main(int argc, char *argv[])
   delete[] mean_wave_form_within;
   delete[] res_in_per_clu;
   delete[] res_out_per_clu;
+  delete[] shuffled_differences;
   return 0;
 }
 
@@ -764,4 +773,17 @@ double difference_root_mean_square(double** d1, double** d2,int size,int num_wir
 	}
     }
   return sqrt(rms);
+}
+int random_selection_list(int* list,int list_size, int* selection, int selection_size)
+{
+  // select randomly data in list and put them in vector selection.
+  int index;
+ 
+  for (int i = 0; i < selection_size; i++)
+    {
+      index=rand()%list_size;
+      assert(index<list_size&&index>=0);
+      selection[i]=list[index];
+    }
+  return 0;
 }
