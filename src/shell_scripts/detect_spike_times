@@ -30,8 +30,8 @@ echo $nd >>junk # number of channels of the file
 echo $nd >> junk  # number of channels to detect on
 echo `seq 0 $nd1` >> junk # channels ids to detect
 
-echo `awgetxy $1.par.$2 3 1`>> junk  # refractory period of detection
-echo `awgetxy $1.par.$2 4 1` >> junk # set thershold x times the stddev
+echo `head -n 3 $1.par.$2 | tail -n 1 | cut -d " " -f 1`>> junk  # refractory period of detection
+echo `head -n 4 $1.par.$2 | tail -n 1 | cut -d " " -f 1` >> junk # set thershold x times the stddev
 cat jj.tres.$2 >>junk #threshold
 echo $bit >>junk #bit no
 

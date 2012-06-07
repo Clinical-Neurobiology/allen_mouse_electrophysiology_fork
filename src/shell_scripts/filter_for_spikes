@@ -34,4 +34,3 @@ done
 
 ## make the fil file 
 dconvj $1.dat $filter2 $1.fil $chno
-

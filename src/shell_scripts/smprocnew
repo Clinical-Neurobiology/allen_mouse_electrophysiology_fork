@@ -139,7 +139,7 @@ do
        
     #### filter the dat file for spike extraction
     echo "Running filter_for_spikes $fname to create $fname.fil file" >&2
-    filter_for_spikes $fname ## create .fil file .dat, same size
+    filter_for_spikes $fname ## create .fil file .dat, same size, integrated in git and tested
                              ## .fil: band pass filter 800-5000Hz
     
     #######################################
@@ -155,10 +155,10 @@ do
 	detect_spike_times $fname $ii $i # call spower which uses .fil file
 	                     # and sdetect, generate .res.
 	                     # snpeakb (use res, fil and output a new res)
-	                     ##### I am now integrating that shell script to our software now
+	                     ##### that is all integrated in the git directory
 
 	echo "Running sm1m2b $fname $ii" >&2
-	sm1m2b $fname $ii   # call sm1m2 and create m1m2.tetrode file
+	sm1m2b $fname $ii   # call sm1m2 and create m1m2.tetrode file, integrated in git directory
 	cp $fname.m1m2.$ii $1.m1m2.$ii 
 
 	echo "Running sgetsegb $fname $ii" >&2

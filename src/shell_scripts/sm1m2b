@@ -1,0 +1,33 @@
+#! /bin/sh
+
+if [ "$#" != "2" ]
+then
+    echo "$0 needs 2 arguments but had $#" >&2
+    exit 1
+fi
+if [ ! -e $1.par.$2 ]
+then
+    echo "$0 need $1.par.$2" >&2
+    exit 1
+fi
+if [ ! -e $1.par ]
+then
+    echo "$0 need $1.par" >&2
+    exit 1
+fi
+
+
+no=`head -n 1 $1.par.$2 | cut -d " " -f 1` # no of channels in the file
+bit=`head -n 1 $1.par | cut -d " " -f 2` # no of bits
+echo $1.fil $1.res.$2 $1.m1m2.$2 >junk
+echo $bit >>junk
+echo $no >>junk # number of channels of the file
+nd=`head -n 1 $1.par.$2 | cut -d " " -f 2` 
+echo $nd >> junk  # number of channels to detect on
+for i in `seq 1 $nd`
+do
+    echo `head -n 2 $1.par.$2 | tail -n 1 | cut -d " " -f $i`
+done >>junk ## output the list of channel for that tetrode
+echo `head -n 5 $1.par.$2 | tail -n 1 | cut -d " " -f 1` >> junk # channels ids to detect
+echo `head -n 5 $1.par.$2 | tail -n 1 | cut -d " " -f 2` >> junk # channels ids to detect
+sm1m2 junk
