@@ -19,5 +19,5 @@ AC_CHECK_HEADERS(stdlib.h string.h sys/time.h unistd.h)
 AC_FUNC_MALLOC
 AC_PREREQ
 AC_TYPE_OFF_T
-AC_CONFIG_FILES([Makefile src/lib/Makefile src/cpp_prog/Makefile src/shell_scripts/Makefile]) ## generate Makefile from Makefile.in
+AC_CONFIG_FILES([Makefile src/lib/Makefile src/cpp_prog/Makefile src/shell_scripts/Makefile data/Makefile]) ## generate Makefile from Makefile.in
 AC_OUTPUT

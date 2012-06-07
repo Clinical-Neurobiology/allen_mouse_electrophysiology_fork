@@ -9,13 +9,13 @@ chno=`cat $1.par | head -n 1 | tail -n 1 | cut -d " " -f 1` ## number of chan
 smpl=`cat $1.par | head -n 2 | tail -n 1 | cut -d " " -f 1` ## sampling rate 
 if [ $smpl == 50 ]
 then
-    filter1=/software/electrophys/dat/filter_bank/20k0-450-128.txt
-    filter2=/software/electrophys/dat/filter_bank/20k800-8000-50.txt
+    filter1=/usr/local/share/20k0-450-128.txt
+    filter2=/usr/local/share/20k800-8000-50.txt
 fi
 if [ $smpl == 42 ]
 then
-    filter1=/software/electrophys/dat/filter_bank/24k0-450-128.txt
-    filter2=/software/electrophys/dat/filter_bank/24k800-8000-50.txt
+    filter1=/usr/local/share/24k0-450-128.txt
+    filter2=/usr/local/share/24k800-8000-50.txt
 fi
 if [ $smpl != 42 ] && [ $smpl != 50 ]
 then
