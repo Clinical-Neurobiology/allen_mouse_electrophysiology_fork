@@ -375,6 +375,9 @@ int crosscorrelation_in_field(int* clu, int* res,  double* x_spike, int res_line
 			      double* all_histos, int one_histo_size, int window_size_res, 
 			      int* start_interval_index, int* end_interval_index, int interval_lines,
 			      int* clu1,int* clu2,double* low_lim_1, double* low_lim_2, double* high_lim_1, double* high_lim_2,int num_pairs);
+int identify_border_pixels_in_occupancy_map(double* occ_map, int num_bins_x, int num_bins_y, int* border_map, int* border_x, int* border_y, int& num_bins_border);
+int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
+int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
 
 #endif
 /***************************************************************************
