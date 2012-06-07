@@ -1,3 +1,4 @@
+
 /***************************************************************
 prog_name: create_spots_file
 purpose:read a trk file to get the x and y for each frame captured, interpolate missiong points for small missing seg of 10 frames
@@ -11,6 +12,7 @@ author:Kevin Allen
 #include <fstream>
 #include <assert.h>
 #include <cstdlib>
+#include <unistd.h>
 #include "../../config.h"
 using namespace std;
 void interpolate_data(int num_samples, int* array_x, int* array_y, int max_inter);

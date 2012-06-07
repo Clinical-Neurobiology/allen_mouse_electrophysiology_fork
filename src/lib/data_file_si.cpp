@@ -5,6 +5,8 @@ Functions to work with data_file_si structure
 #include <cstdlib>
 #include "libelectro.h"
 #include <string.h>
+#include <sys/types.h>
+#include <unistd.h>
 #include <fcntl.h> // for the open function
 #define MAXBLOCKSIZE 50000000 // 50MB to work with many files at same time
 using namespace std;

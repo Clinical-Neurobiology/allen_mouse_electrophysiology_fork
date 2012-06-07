@@ -1,0 +1,25 @@
+#! /bin/sh
+
+for file in $1.par.$2 $1.res.$2 $1.fil
+do
+    if [ ! -e $file ]
+	then
+	echo "$file does not exist" >&2
+	echo "sgetsegb" >&2
+	exit 1
+    fi
+done
+
+no=`cat $1.par.$2 | head -n 1 | tail -n 1 | cut -d " " -f 1`  # num chan
+echo $1.res.$2 $1.fil $1.spk.$2 >junk ## file names
+echo $no >>junk
+nd=`cat $1.par.$2 | head -n 1 | tail -n 1 | cut -d " " -f 2` 
+echo $nd >> junk  # number of channels to detect on
+for i in `seq 1 $nd`
+do
+    echo `head -n 2 $1.par.$2 | tail -n 1 | cut -d " " -f $i`
+done >>junk ## output the list of channel for that tetrode
+echo `head -n 5 $1.par.$2 | tail -n 1 | cut -d " " -f 1` >>junk # buffer length
+echo `head -n 5 $1.par.$2 | tail -n 1 | cut -d " " -f 2` >>junk # buffer back
+sgetseg junk
+

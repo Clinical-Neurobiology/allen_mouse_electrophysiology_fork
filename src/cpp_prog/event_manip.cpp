@@ -17,6 +17,7 @@ Date:05.11.2010
 #include <fstream>
 #include <assert.h>
 #include <math.h>
+#include <unistd.h>
 #include "libelectro.h"
 #include "../../config.h"
 

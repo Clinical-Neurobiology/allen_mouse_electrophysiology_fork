@@ -16,6 +16,7 @@ Date:11.12.2010
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "libelectro.h"
 #include "../../config.h"
 #include "../lib/nr3.h"

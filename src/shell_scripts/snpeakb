@@ -1,0 +1,27 @@
+#!/bin/sh
+if [ "$#" != "2" ]
+then
+    echo "$0 need 2 args,ses_name tetrode_no" >&2
+    exit 1
+fi
+bit=`head -n 1 $1.par | cut -d " " -f 2` 
+no=`head -n 1 $1.par.$2 | cut -d " " -f 1` # no of channels in the file
+echo $1.res.$2 $1.fil $1.jnk >junk
+nd=`head -n 1 $1.par.$2 | cut -d " " -f 2` 
+echo $no >>junk
+echo $nd >> junk  # number of channels to detect on
+
+for i in `seq 1 $nd`
+do
+    echo `head -n 2 $1.par.$2 | tail -n 1 | cut -d " " -f $i`
+done >>junk ## output the list of channel for that tetrode
+
+echo `head -n 6 $1.par.$2 | tail -n 1 |  cut -d " " -f 1` >>junk
+echo `head -n 6 $1.par.$2 | tail -n 1 | cut -d " " -f 2` >>junk # buffer lenght
+echo `head -n 3 $1.par.$2 | tail -n 1 | cut -d " " -f 1` >>junk # detection refractory time
+echo $bit >>junk
+snpeak junk
+mv $1.res.$2 $1.res.$2~
+mv $1.jnk $1.res.$2
+
+wc -l $1.res.$2 | awk '{ printf "Number of detected spikes: %s\n",$1'}

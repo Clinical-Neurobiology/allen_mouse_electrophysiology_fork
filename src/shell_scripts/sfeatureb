@@ -1,0 +1,27 @@
+#!/bin/sh
+
+echo $1.spk.$2 $1.m1m2.$2 $1.fet.$2 $1.mm.$2 >junk
+echo `head -n 1 $1.par  | cut -d " " -f 2`   >>junk # bits   put 12
+echo `head -n 1 $1.par.$2  | cut -d " " -f 2`   >>junk #sampling rate in micorsecond   
+echo `head -n 5 $1.par.$2 | tail -n 1 | cut -d " " -f 1` >>junk # number of samples in the input file default 32
+echo `head -n 5 $1.par.$2 | tail -n 1 | cut -d " " -f 2` >>junk #peak position in the input file  default  16
+echo `head -n 7 $1.par.$2 | tail -n 1 | cut -d " " -f 1` >>junk # spike lenght before peak default 8
+echo `head -n 7 $1.par.$2 | tail -n 1 | cut -d " " -f 2` >>junk # spike lenght after peak  derfault 8
+echo eigen >>junk
+echo  `head -n 8 $1.par.$2 | tail -n 1 | cut -d " " -f 1` >>junk # no of pca in eigen  3 
+echo  `head -n 8 $1.par.$2 | tail -n 1 | cut -d " " -f 2` >>junk # no of samples in eigen 16
+
+## this creates the fet file
+sfeature junk
+
+
+## get the first line and add 1
+head -n 1 $1.fet.$2 | awk '{ print $1+1}' > jnk
+
+## add the res at the end of the file ??? paste
+tail -n +2 $1.fet.$2 | stcolmerge - $1.res.$2 - >> jnk
+
+mv jnk $1.fet.$2
+
+
+tail -n 1 $1.mm.$2 >> $1.mm.$2

@@ -28,6 +28,7 @@ TO IMPLEMENT:
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "libelectro.h"
 #include "../../config.h"
 
