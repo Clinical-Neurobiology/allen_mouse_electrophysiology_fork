@@ -1,0 +1,28 @@
+#! /bin/sh
+
+if [ "$#" != "1" ] 
+then
+    echo "$0 needs 1 arg, filebase">&2
+    exit 1
+fi
+
+for file in $1.clu $1.res $1.par
+do
+    if ! -e $file
+    then
+	echo "$0 needs $file">&2
+	exit 1
+    fi
+done
+
+
+echo $1.clu >junk
+echo $1.res >>junk
+nopr=`head -n 3 $1.par | tail -n 1 | cut -d " " -f 1`
+echo $nopr >>junk
+for i in `seq 1 $nopr`
+do
+    echo $1.clu.$i >>junk
+    echo $1.res.$i >>junk
+done
+spnmergeclu junk

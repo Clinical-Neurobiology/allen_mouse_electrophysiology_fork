@@ -1,6 +1,6 @@
-AM_CPPFLAGS= -I$(top_srcdir)/src/lib -Wall
+AM_CPPFLAGS= -I$(top_srcdir)/src/lib
 
-bin_PROGRAMS= autocorrelation average_map axona2dat bin_int2txt circular_stats clustassist cofiring continuous_wavelet_transform correlation_confidence_intervals correlation_differences create_spots_file crosscorrelation crosscorrelation_events cut_dat_file cycle_manip dconvj detect_up diff_map epochs event_manip explained_variance_reactivation field_crosscorrelation firing_map_1d firing_map_2d firing_rate grid_properties head_direction instantaneous_firing_rate_relationship instantaneous_firing_correlation isolation_distance join_intervals join_intervals_one_file linear_direction_whl_filter mahalanobis_distance_from_template make_pairs mk_whl_file oscillations_in_intervals oscillation_power pass_through_field phase_corr phase_crosscorrelation phase_histograms phase_stats print_channel print_postscript raster_plot sbaslin sdetect sequence_compression sfeature sgetseg sm1m2 snpeak spatial_reconstruction spatio_temporal_correlation spatio_temporal_field speed speed_intervals spikes_per_event spower spike_wave_form_during_stimulation stcolmerge wave_form wilcoxon_rank_sum_test zigzag_maze_linear_whl 
+bin_PROGRAMS= autocorrelation average_map axona2dat bin_int2txt circular_stats clustassist cofiring continuous_wavelet_transform correlation_confidence_intervals correlation_differences create_spots_file crosscorrelation crosscorrelation_events cut_dat_file cycle_manip dconvj detect_up diff_map epochs event_manip explained_variance_reactivation field_crosscorrelation firing_map_1d firing_map_2d firing_rate grid_properties head_direction instantaneous_firing_rate_relationship instantaneous_firing_correlation isolation_distance join_intervals join_intervals_one_file linear_direction_whl_filter mahalanobis_distance_from_template make_pairs mk_whl_file oscillations_in_intervals oscillation_power pass_through_field phase_corr phase_crosscorrelation phase_histograms phase_stats print_channel print_postscript raster_plot sbaslin sdetect sequence_compression sfeature sgetseg smprocsplit  sm1m2 snpeak spatial_reconstruction spatio_temporal_correlation spatio_temporal_field speed speed_intervals spikes_per_event spnmergeclu  spower spike_wave_form_during_stimulation stcolmerge wave_form wilcoxon_rank_sum_test zigzag_maze_linear_whl 
 
 autocorrelation_SOURCES = autocorrelation.cpp
 autocorrelation_LDADD = ../lib/libelectro.a
@@ -99,6 +99,7 @@ sequence_compression_SOURCES = sequence_compression.cpp
 sequence_compression_LDADD = ../lib/libelectro.a
 sfeature_SOURCES = sfeature.c
 sgetseg_SOURCES = sgetseg.c
+smprocsplit_SOURCES = smprocsplit.c
 sm1m2_SOURCES = sm1m2.c
 snpeak_SOURCES = snpeak.c
 spatial_reconstruction_SOURCES = spatial_reconstruction.cpp
@@ -115,6 +116,7 @@ spikes_per_event_SOURCES = spikes_per_event.cpp
 spikes_per_event_LDADD = ../lib/libelectro.a
 spike_wave_form_during_stimulation_SOURCES= spike_wave_form_during_stimulation.cpp
 spike_wave_form_during_stimulation_LDADD= ../lib/libelectro.a
+spnmergeclu_SOURCES = spnmergeclu.c
 spower_SOURCES = spower.c
 stcolmerge_SOURCES = stcolmerge.c
 wave_form_SOURCES = wave_form.cpp

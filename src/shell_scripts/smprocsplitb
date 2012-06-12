@@ -1,0 +1,30 @@
+#!/bin/sh
+# script writen by Jozsef Csicsvari
+num_electrodes=`head -n 3 $1.par | tail -n 1 | cut -d " " -f 1`
+nrow=$((4+num_electrodes))
+num_files=`head -n $nrow $1.par | tail -n 1 | cut -d " " -f 1`
+echo number of files: $num_files
+echo number of electrodes: $num_electrodes
+rm -f  /tmp/list_of_session_name.$$
+
+for i in `seq 1 $num_files`
+do
+    nrow=$((nrow+1))
+    head -n $nrow $1.par | tail -n 1 | cut -d " " -f 1 >> /tmp/list_of_session_name.$$
+done
+for i in `seq 1 $num_electrodes`
+do
+    nrow=$((3+i))
+    nch=`head -n $nrow $1.par | tail -n 1 | cut -d " " -f 1`
+    nsamp=`head -n 5 $1.par.$i | tail -n 1 | cut -d " " -f 1` # spk lenght
+    spklen=$((nch*$nsamp*2))
+    smprocsplit $1 /tmp/list_of_session_name.$$ $1.resofs $i $spklen
+    for j in `cat list_of_session_name`
+    do
+	cp $1.mm.$i $j.mm.$i
+    done
+done
+for j in `cat /tmp/list_of_session_name.$$`
+do
+    spnmergeclub $j
+done
