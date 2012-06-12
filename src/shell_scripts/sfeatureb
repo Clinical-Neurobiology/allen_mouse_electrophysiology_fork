@@ -1,5 +1,5 @@
 #!/bin/sh
-
+# script from Jozsef Csivsvari
 echo $1.spk.$2 $1.m1m2.$2 $1.fet.$2 $1.mm.$2 >junk
 echo `head -n 1 $1.par  | cut -d " " -f 2`   >>junk # bits   put 12
 echo `head -n 1 $1.par.$2  | cut -d " " -f 2`   >>junk #sampling rate in micorsecond   

@@ -1,4 +1,5 @@
 #!/bin/sh
+# script from Jozsef Csicsvari
 #### function to calculate sampling rate, smpl is in micro_second per samples!!
 mul(){
     if [ $smpl = 100 ] 

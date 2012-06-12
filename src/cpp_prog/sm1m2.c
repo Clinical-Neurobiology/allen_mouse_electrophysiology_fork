@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 // compile: gcc -Wall -g -o sm1m2 sm1m2.c -lm
-
+// by Jozsef Csicsvari
 #define PROCLEN 1000000L /*maximum sample to examine */
 #define BUFF 1024*16
 #define MAX_CH 128

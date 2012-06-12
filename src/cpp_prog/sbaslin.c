@@ -1,5 +1,7 @@
 /* sbasline papam_filename
 
+by Jozsef Csicsvari
+
 param_file:
 
 inout_filename

@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 // compile: gcc -Wall -g -o sgetseg sgetseg.c -lm
-
+// by Jozsef Csicsvari
 
 /* sgetseg2.. debugged end of file spike deletion bug from sgetseg.c */
 /* 2000 Apr 5 */

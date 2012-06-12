@@ -1,4 +1,5 @@
 #!/bin/sh
+# script from Jozsef Csicsvari
 if [ "$#" != "2" ]
 then
     echo "$0 need 2 args,ses_name tetrode_no" >&2

@@ -1,5 +1,5 @@
 #! /bin/sh
-
+# script from Jozsef Csicsvari
 for file in $1.par.$2 $1.res.$2 $1.fil
 do
     if [ ! -e $file ]

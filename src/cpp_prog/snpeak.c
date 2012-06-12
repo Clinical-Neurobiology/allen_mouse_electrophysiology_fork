@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 //compile: gcc -Wall -g -o snpeak snpeak.c -lm
-
+// by Jozsef Csicsvari
 
 #define MXSAMPL 10000000L /*maximum sample to examine */
 #define BUFF 1024*16

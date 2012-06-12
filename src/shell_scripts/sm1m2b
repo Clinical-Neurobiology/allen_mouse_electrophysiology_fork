@@ -1,5 +1,5 @@
 #! /bin/sh
-
+# script from Jozsef Csicsvari
 if [ "$#" != "2" ]
 then
     echo "$0 needs 2 arguments but had $#" >&2

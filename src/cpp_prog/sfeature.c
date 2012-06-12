@@ -1,4 +1,5 @@
 /* (slightly optimized sfeature.c...                       */
+/* by Jozsef Csicsvari */
 /* the optimization is achieved by tabulizing redundant    */
 /* calculations and removing/reducing unneccesary coercions*/
 /* haj 4/17/2000                                           */

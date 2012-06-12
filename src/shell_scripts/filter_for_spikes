@@ -1,5 +1,5 @@
 #!/bin/sh
-
+# script from Jozsef Csicsvari
 if [ "$#" != "1" ]
 then
     echo "$0 need only one argument, name of session" >&2
