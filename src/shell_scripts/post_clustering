@@ -1,0 +1,101 @@
+#!/bin/bash
+#
+# program to generate the des file and do some check on 
+# session
+#
+# arg : filebase
+#
+#
+if [ "$#" != "1" ]
+then
+    echo "$0 needs a filebase as arg" >&2
+    exit 1
+fi
+
+min_distance_interneurons_ca1=40
+max_distance_pyramidal_cells_ca1=20
+
+## file that should be by now in the processing directory
+for file in $1.par $1.desel $1.px_per_cm $1.desen
+do
+    if [ ! -e $file ] || [ ! -s $file ]
+    then
+	echo "$0 needs this file: $file" >&2
+	echo "$file is either empty or not there" >&2
+	exit 1
+    fi
+done
+
+
+## check that the length of the desel is correct
+num_tetrodes=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+desel_length=`cat $1.desel | wc -l`
+if [ "$num_tetrodes" != "$desel_length" ] 
+then
+    echo "$1.desel does not have the right length">&2
+    exit 1
+fi
+
+## check that the length of the desen is correct
+echo "num_tetrodes: $num_tetrodes"
+num_trials=`cat $1.par | head -n $((4+num_tetrodes)) | tail -n 1 | cut -d " " -f 1`
+desen_length=`cat $1.desen | wc -l`
+if [ "$num_trials" != "$desen_length" ] 
+then
+    echo "$1.desen does not have the right length, $desen_length but should be $num_trials">&2
+    exit 1
+fi
+
+
+## if there was some zz maze, we need a maze_vector file
+if grep zz < $1.desen > /dev/null
+then
+    if [ ! -e $1.maze_vectors ]
+    then
+	echo "$1.maze_vectors is missing" >&2
+	exit 1
+    fi
+fi
+
+## old script from Jozsef to
+## group tetrode and separate trials
+echo "running good old spnmergeclub and smprocsplitb"
+spnmergeclub $1
+smprocsplitb $1
+
+## make a default .des file with dn for each cell
+## dn is for don't know
+echo "create $1.des full of dn, the default cell type"
+num_cells=`cat $1.clu | head -n 1 | awk '{print $1-1}'`
+for i in `seq 1 $num_cells`
+do
+    echo "dn"
+done > $1.des
+
+## make sure there is no empty cluster
+for clu in `seq 1 $num_cells`
+do
+    if ! grep "^$clu$" $1.clu > /dev/null
+    then
+	echo $clu > /tmp/l.$$
+	tet_clu=`kev_clu_to_tetrode $1 /tmp/l.$$`
+	echo "$0: cluster $clu is empty" >&2
+	echo "that is tet_clu $tet_clu" >&2
+	echo "you should delete that cluster" >&2
+    fi
+done
+
+echo "running spike_amplitude_duration"
+spike_amplitude_duration $1
+echo "running first_moment_autocorrelation"
+first_moment_autocorrelation $1
+echo "running global_firing_rate"
+global_firing_rate $1
+
+if  grep "ca1" $1.desel > /dev/null
+then
+    echo "running glurd_physiological_identification_pyr_int on ca1 cells"
+    glurd_physiological_identification_pyr_int $1 ca1 /data/projects/glurd/results/pyramidal_cells_feature_template  $max_distance_pyramidal_cells_ca1 $min_distance_interneurons_ca1
+fi
+
+
