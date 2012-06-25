@@ -6,7 +6,7 @@ then
     exit 1
 fi
 
-for file in $1.clu $1.res $1.par
+for file in $1.par
 do
     if ! -e $file
     then
