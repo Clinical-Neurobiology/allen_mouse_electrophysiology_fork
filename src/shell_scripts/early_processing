@@ -103,7 +103,7 @@ do
         map_file=`echo  $dat_file | cut -d "." -f 1 |  sed 's/_/_0/g'`.map
 	BIN_file=`echo  $dat_file | cut -d "." -f 1`.BIN
 	bin_file=`echo  $dat_file | cut -d "." -f 1`.bin
-	if [ -e $map_file ] && [ -s $map_file ]
+	if [ -e $map_file ] && [ -s $map_file ] ## old code to use with Alpha-Omega acq system
 	then
 	    new_map_file=`echo $map_file | sed 's/_0/_/g'`
 	    mv $map_file $new_map_file
