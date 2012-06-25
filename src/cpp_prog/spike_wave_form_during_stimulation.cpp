@@ -129,7 +129,8 @@ int main(int argc, char *argv[])
       cerr <<"Option -f, change the first argument from the name of a dat file to the name of a file containing a list of dat files.\n" ;
       cerr <<"Option -s, set the number of shufflings performed\n";
       cerr <<"Option -d, give a number by which to divide the output to optain the wanted scale (e.g. mV)\n";
-      cerr << "output: mean\n\n";
+      cerr << "Output with -w: cell wire time mean_wave_within mean_wave_without\n";
+      cerr << "Output without -w: cell difference_within_and_without_rms mean_difference_shuffle sd_shuffle difference_probability num_spikes_in num_spikes_out num_wires\n";
       cerr << "you gave " << non_opt_arguments << " arg and it needs " << num_arg_needed << "\n";
       for (int i = 0; i < argc; i++)
 	{
@@ -147,8 +148,8 @@ int main(int argc, char *argv[])
   int num_channels;
   sscanf(argv[optind+5], "%d", &num_channels);
   string cells_file_name=argv[optind+6];
-  int window_size_ms; // in ms
-  sscanf(argv[optind+7], "%d", &window_size_ms);  
+  double window_size_ms; // in ms
+  sscanf(argv[optind+7], "%lf", &window_size_ms);  
   int sampling_rate;
   sscanf(argv[optind+8], "%d", &sampling_rate);
   
@@ -188,16 +189,18 @@ int main(int argc, char *argv[])
   int num_res_in_per_clu;
   int num_res_out_per_clu;
 
-  int min_num_res_in_per_clu=50; // should be enough to get a good estimate of wave form 
-  int min_num_res_out_per_clu=1000; // should be large enough that we can samples different spikes from it 
+  int min_num_res_in_per_clu=25; // should be enough to get a good estimate of wave form 
+  int min_num_res_out_per_clu=150; // should be large enough that we can samples different spikes from it 
 
   double** mean_wave_form_without;
   double** mean_wave_form_within;
   double difference_within_and_without_rms;
   double difference_probability;
   double* shuffled_differences;
+  double mean_difference_shuffle;
+  double sd_shuffle;
   srand((unsigned)time(0));
-
+  
 
   // check for the validity of the arguments given
 
@@ -615,14 +618,13 @@ int main(int argc, char *argv[])
   // allocate memory for the spikes of each cell
   res_in_per_clu = new int[res_lines]; //max size possible
   res_out_per_clu = new int[res_lines];
-  
   shuffled_differences = new double [num_shufflings];
-
 
   for(int i = 0 ; i < cells_lines; i++)
     {
       sort_spikes_within_without(res, clu, res_lines, res_in_per_clu, num_res_in_per_clu, res_out_per_clu,num_res_out_per_clu,cells[i], spike_is_inside);
       // check if that cells has enough spikes to do that analysis
+      //      cerr << num_res_in_per_clu << " " << min_num_res_in_per_clu << " " << num_res_out_per_clu << " " << min_num_res_out_per_clu << '\n';
       if(num_res_in_per_clu>min_num_res_in_per_clu&&num_res_out_per_clu>min_num_res_out_per_clu)
   	{
   	  for (int j = 0; j < wire_lines;j++)
@@ -636,13 +638,14 @@ int main(int argc, char *argv[])
 
 	  if (with_w_opt==true) // print wave form
 	    {
-	      for(int j = 0; j < window_size; j++)
+	      for(int j = 0; j < wire_lines; j++) 
 		{
-		  cout << j*window_size_ms/window_size << " " << mean_wave_form_within[j] << " " << mean_wave_form_without[j] << '\n';
+		  for(int k = 0; k < window_size; k++)
+		    {
+		      cout << cells[i] << " " <<   j << " " << k*window_size_ms/window_size << " " << mean_wave_form_within[j][k] << " " << mean_wave_form_without[j][k] << '\n';
+		    }
 		}
-
 	    }
-
 	  if (with_w_opt==false)
 	    {
 	      difference_within_and_without_rms=difference_root_mean_square(mean_wave_form_within, mean_wave_form_without,window_size,wire_lines);
@@ -657,15 +660,25 @@ int main(int argc, char *argv[])
 		    }
 		  // calculate the rms with the pseudo res_res_out_per_clu mean wave from
 		  shuffled_differences[j]=difference_root_mean_square(mean_wave_form_within, mean_wave_form_without,window_size,wire_lines);
-		  cout << "shuf " << j << " " << shuffled_differences[j] << '\n';
+		  //	  cout << "shuf " << j << " " << shuffled_differences[j] << '\n';
 		}
 	      //get the probability of the observed difference using shuffling distribution
 	      difference_probability=probability_of_being_equal_or_larger(shuffled_differences,
 									  num_shufflings,
 									  difference_within_and_without_rms);
-	      cout << cells[i] <<  " " << difference_within_and_without_rms << " " << difference_probability << " " << num_res_in_per_clu << " " << num_res_out_per_clu << '\n';
-	    }
 
+	      mean_difference_shuffle=mean(num_shufflings, shuffled_differences);
+	      sd_shuffle=standard_deviation(num_shufflings,shuffled_differences);
+	      
+	      cout << cells[i] <<  " " 
+		   << difference_within_and_without_rms << " " 
+		   << mean_difference_shuffle << " " 
+		   << sd_shuffle << " " 
+		   << difference_probability << " " 
+		   << num_res_in_per_clu << " " 
+		   << num_res_out_per_clu << " " 
+		   << wire_lines << '\n';
+	    }
 	}
     }
   
