@@ -61,9 +61,7 @@ bool check_interval_chronology_between(string prog_name,
 	  return false;
 	}
     }
-    return true;
-
-
+  return true;
 }
 bool check_interval_chronology(string prog_name,
 			       int data_lines, 
@@ -1203,6 +1201,7 @@ bool res_index_for_intervals(string prog_name,
 			     int* end_interval_index)
 {
   /* gives the res index for the beginning and end of each intervals*/
+  // the values at start_interval_index and end_interval_index are within the intervals
   // if not chronologically sorted, that takes more time
   int max_res=res[res_lines-1];
   int max_start=find_max(interval_lines, start);
@@ -1243,7 +1242,7 @@ bool res_index_for_intervals(string prog_name,
     {
       // chronologically is fucked within intervals, stop there because makes no sense
       cerr << "res index for intervals check_interval_chronology_within returned false\n";
-      cerr << prog_name << ", chronology between or within intervals is wrong in res_index_for_intervals()\n";
+      cerr << prog_name << ", chronology within intervals is wrong in res_index_for_intervals()\n";
       return false; 
     }
 
@@ -1253,7 +1252,6 @@ bool res_index_for_intervals(string prog_name,
 					 start, 
 					 end))
     {
-      
       // chronology between interval not assumed, slows things down a bit
       for(int i = 0; i < interval_lines; i++)
 	{ 
@@ -1304,12 +1302,10 @@ bool res_index_for_intervals(string prog_name,
     }
   else // that is chronology between and within interval is assumed, speed up the loop
     {
-
       for(int i = 0; i < interval_lines; i++)
 	{ 
 	  start_interval_index[i]=0;
 	  end_interval_index[i]=res_lines;
-	  
 	  if (i==0)
 	    {	 
 	      pre_end_index=0;
@@ -1368,6 +1364,8 @@ bool set_res_outside_interval_to_minus_one(int interval_lines,
 					   int* res)
 {
   /*set the value in the res array to -1 if outside the intervals */
+  // values at start_interval_index and end_interval_index are within intervals
+
   for(int i =0; i < interval_lines; i++)
     {
       if (i==0)// first interval, remove what was before the start
@@ -1379,14 +1377,15 @@ bool set_res_outside_interval_to_minus_one(int interval_lines,
 	}
       else // not first interval, remove from end of previous to start of current interval
 	{
-	  for (int j = end_interval_index[i-1]; j < start_interval_index[i]; j++)
+	  // end_interval_index[i-1]+1, is the first res value after the previous interval
+	  for (int j = end_interval_index[i-1]+1; j < start_interval_index[i]; j++)
 	    {
 	      res[j]=-1;
 	    }
 	}
       if(i==interval_lines-1) // last interval, remove all after
 	{
-	  for (int j = end_interval_index[i]; j < res_lines; j++)
+	  for (int j = end_interval_index[i]+1; j < res_lines; j++)
 	    {
 	      res[j]=-1;
 	    }
@@ -1418,14 +1417,14 @@ bool are_spikes_within_intervals(int* res, int res_lines,int* start_interval_ind
 	}
       else // not first interval, remove from end of previous to start of current interval
 	{
-	  for (int j = end_interval_index[i-1]; j < start_interval_index[i]; j++)
+	  for (int j = end_interval_index[i-1]+1; j < start_interval_index[i]; j++)
 	    {
 	      spike_is_inside[j]=false;
 	    }
 	}
       if(i==interval_lines-1) // last interval, remove all after
 	{
-	  for (int j = end_interval_index[i]; j < res_lines; j++)
+	  for (int j = end_interval_index[i]+1; j < res_lines; j++)
 	    {
 	      spike_is_inside[j]=false;
 	    }
