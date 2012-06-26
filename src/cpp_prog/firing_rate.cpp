@@ -257,7 +257,7 @@ int main(int argc, char *argv[])
     {
       for (int i = 0; i < cell_lines; i++)
 	{
-	  for (int x = start_interval_index[j]; x < end_interval_index[j]; x++)
+	  for (int x = start_interval_index[j]; x <= end_interval_index[j]; x++)
 	    {
 	      if (clu[x] == cells[i])
 		{
@@ -273,14 +273,14 @@ int main(int argc, char *argv[])
   if(with_a_opt==false) // don't want the number of spikes, get firing rate
     {
       for (int i = 0; i < interval_lines ; i++)
-	{
-	  time_res = time_res + (end_interval[i]-start_interval[i]);
-	}
+  	{
+  	  time_res = time_res + (end_interval[i]-start_interval[i]);
+  	}
       time_sec = (double)time_res/(double)res_sampling_rate; // in hz
       for (int i = 0; i < cell_lines; i++)
-	{
-	  firing_rate[i]=firing_rate[i]/time_sec;
-	}
+  	{
+  	  firing_rate[i]=firing_rate[i]/time_sec;
+  	}
     }
   for (int i = 0; i < cell_lines; i++)
     {

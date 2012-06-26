@@ -236,8 +236,6 @@ int main(int argc, char *argv[])
     }
   
 
-
-
   //////////////////////////////////////////////////////////
   /// read the feature_pairs_file        ///
   ////////////////////////////////////////////////////////// 
@@ -270,6 +268,32 @@ int main(int argc, char *argv[])
       delete[] fet_col_2;
       return 1;
     }
+
+  // check that the numbers are from 0 to fet_columns
+  for (int i = 0; i < feature_pair_lines; i++)
+    {
+      if (fet_col_1[i]<0|| fet_col_1[i]>fet_columns-1|| fet_col_2[i]<0||fet_col_2[i] > fet_columns-1)
+	{
+	  cerr <<prog_name <<": a feature (" << fet_col_1[i] << " or " << fet_col_2[i] << ")from the feature pair file is out of range\n";
+	  for (int i = 0; i < fet_columns; i++)
+	    { delete [] fet[i]; }
+	  delete[] res;
+	  delete[] clu;
+	  delete[] start_laser_interval;
+	  delete[] end_laser_interval;
+	  delete[] start_laser_interval_index;
+	  delete[] end_laser_interval_index;
+	  delete[] fet_col_1;
+	  delete[] fet_col_2;
+	}
+    }
+
+
+
+
+
+
+
 
   /////////////////////////////////////////////////
   //////////////// read the interval file//////////

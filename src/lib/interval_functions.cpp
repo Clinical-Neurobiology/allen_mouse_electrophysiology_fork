@@ -1652,7 +1652,7 @@ bool spike_phase(string prog_name,
   set_array_to_value(phase_spike,res_lines,-1);
   for (int k = 0; k < interval_lines; k++)
     {
-      for (int j = start_interval_index[k]; j < end_interval_index[k]; j++)
+      for (int j = start_interval_index[k]; j <= end_interval_index[k]; j++)
 	{
 	  if (res[j]!=-1) 
 	    {			 
