@@ -13,13 +13,18 @@
 
 needed_arg=2
 dflag=
-while getopts d name
+cflag=
+cval=
+while getopts dc: name
 do
     case $name in
 	d)
 	    dflag=1;;
+	c)
+	    cflag=1
+	    cval="$OPTARG";;
 	*)  echo $0 makes whl files with selected environment only, rest at -1 >&2
-	    echo Usage: $0 [-d] session_name env >&2
+	    echo Usage: $0 [-d] [-c <condition>] session_name env >&2
 	    echo "-d = make a whd file instead" >&2
             exit 2;;
     esac
@@ -31,6 +36,7 @@ if [ "$#" -lt "$needed_arg" ]
 then
     echo "$0 needs a filebase and environment_code as arg" >&2
     echo "-d will filter the whd file instead of whl" >&2
+    echo "-c <condition> to select also a condition from the second column of the desen file" >&2
     echo "environment code is the first column of the desen file" >&2
     echo "output via std::cout" >&2
     exit 1
@@ -66,44 +72,75 @@ fi
 ## get the list of sessions
 cat $1.par | grep ^[a-Z] > /tmp/ses.$$
 cat $1.desen | awk '{print $1}' > /tmp/env.$$
+cat $1.desen | awk '{print $2}' > /tmp/cond.$$
+
 
 ### check the length of the desen
 len_desen=`cat $1.desen | wc -l`
+len_cond=`cat /tmp/cond.$$ | wc -l`
 len_ses=`cat /tmp/ses.$$ | wc -l`
-if [ ! "$len_desen" = "$len_ses" ]
+if [ ! "$len_desen" = "$len_ses" ] 
 then
     echo "$0, lenth of $1.desen is not equals to number of recording trials">&2
     exit 1
 fi
-
+if [ "$cflag" != "" ]
+then
+    if [ ! "$len_cond" = "$len_ses" ]
+    then
+	echo "$0, lenth of second column of $1.desen is not equals to number of recording trials">&2
+	exit 1
+    fi
+fi
 
 ##################################################
 ## find the intervals for the environment       ##
 ##################################################
-i=0
-for ses in `cat /tmp/ses.$$`
-do
+if [ "$cflag" != "1" ]
+then
+    i=0
+    for ses in `cat /tmp/ses.$$`
+    do
     ## get the res ofset for each session
-    if [ "$i" != "0" ]
-    then
-	start=`cat $1.resofs | head -n $i | tail -n 1`
-    else
-	start=0
-    fi
-    end=`cat $1.resofs | head -n $((i+1)) | tail -n 1` 
+	if [ "$i" != "0" ]
+	then
+	    start=`cat $1.resofs | head -n $i | tail -n 1`
+	else
+	    start=0
+	fi
+	end=`cat $1.resofs | head -n $((i+1)) | tail -n 1` 
     ## get the environment for each session
-    i=$((i+1))
-    envi=`cat /tmp/env.$$ | head -n $i | tail -n 1`
-    echo $envi $start $end
-done | grep "^$sel_envi " | cut -d " " -f 2,3 > int
+	i=$((i+1))
+	envi=`cat /tmp/env.$$ | head -n $i | tail -n 1`
+	echo $envi $start $end
+    done | grep "^$sel_envi " | cut -d " " -f 2,3 > /tmp/int.$$
+else
+    i=0
+    for ses in `cat /tmp/ses.$$`
+    do
+    ## get the res ofset for each session
+	if [ "$i" != "0" ]
+	then
+	    start=`cat $1.resofs | head -n $i | tail -n 1`
+	else
+	    start=0
+	fi
+	end=`cat $1.resofs | head -n $((i+1)) | tail -n 1` 
+        ## get the environment for each session
+	i=$((i+1))
+	envi=`cat /tmp/env.$$ | head -n $i | tail -n 1`
+	cond=`cat /tmp/cond.$$ | head -n $i | tail -n 1`
+	echo $envi $cond $start $end
+    done  | grep "^$sel_envi $cval " | cut -d " " -f 3,4 > /tmp/int.$$
+fi
 
 if [ "$dflag" != "1" ]
 then
-    whl_remove_but_intervals $1.whl int 
+    whl_remove_but_intervals $1.whl /tmp/int.$$ 
 fi
 if [ "$dflag" = "1" ]
 then
-    whl_remove_but_intervals $1.whd int 
+    whl_remove_but_intervals $1.whd /tmp/int.$$ 
 fi
 
-rm /tmp/ses.$$ /tmp/env.$$
+rm /tmp/ses.$$ /tmp/env.$$ /tmp/int.$$ /tmp/cond.$$
