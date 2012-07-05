@@ -71,10 +71,6 @@ email=allen@uni-heidelberg.de
 echo processing directory: $processing_drive
 echo bindata directory: $bindata_drive
 
-
-
-
-
 ###
 ### check for space on the hard drives
 ###
@@ -233,5 +229,17 @@ $sampling_micro_sec 800.
 	do
 	    echo $mouse"-"$new_day"_0"$trial 
 	done >> /data/processing/$mouse/$session/$session.par
+    fi
+fi
+
+### if there was a channel list file in the last bindata directory, copy it to current bindata directory
+if [ "$num_sessions" -gt "1" ] 
+then
+    cd /data/bindata/$mouse/
+    old_session=`ls | grep -v $session | tail -n 1`
+    if [ -e /data/bindata/$mouse/$old_session/channel_list ]
+    then
+	echo "copying /data/bindata/$mouse/$old_session/channel_list to /data/bindata/$mouse/$session/channel_list" >&2
+	cp /data/bindata/$mouse/$old_session/channel_list /data/bindata/$mouse/$session/channel_list
     fi
 fi

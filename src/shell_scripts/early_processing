@@ -120,7 +120,7 @@ do
 		seq 0 $((num_channels-2)) > /tmp/chan.$$ # -2 because of trk channel and index starts at 0
 	    else
 		# use channel_list as a list of channels to get from the Bin file
-		mv channel_list /tmp/chan.$$
+		cp channel_list /tmp/chan.$$
 	    fi
 		echo "$0 running axona2dat $BIN_file $dat_file /tmp/chan.$$"
 		axona2dat $BIN_file $dat_file /tmp/chan.$$
@@ -135,7 +135,7 @@ do
 		seq 0 $((num_channels-2)) > /tmp/chan.$$ # -2 because of trk channel and index starts at 0
 	    else
 		# use channel_list as a list of channels to get from the Bin file
-		mv channel_list /tmp/chan.$$
+		cp channel_list /tmp/chan.$$
 	    fi
 	    echo "$0 running axona2dat $bin_file $dat_file /tmp/chan.$$"
 	    axona2dat $bin_file $dat_file /tmp/chan.$$
