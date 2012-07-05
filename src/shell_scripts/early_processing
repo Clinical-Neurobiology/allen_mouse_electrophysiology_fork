@@ -113,17 +113,30 @@ do
 	elif [ -e $BIN_file ] && [ -s $BIN_file ]
 	then
 	    ## convert to dat file from BIN
-	    ## list of channels
-	    num_channels=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
-	    seq 0 $((num_channels-2)) > /tmp/chan.$$ # -2 because of trk channel and index starts at 0
-	    echo "$0 running axona2dat $BIN_file $dat_file /tmp/chan.$$"
-	    axona2dat $BIN_file $dat_file /tmp/chan.$$
+	    if [ ! -e channel_list ]
+	    then
+                ## list of channels using the par file
+		num_channels=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
+		seq 0 $((num_channels-2)) > /tmp/chan.$$ # -2 because of trk channel and index starts at 0
+	    else
+		# use channel_list as a list of channels to get from the Bin file
+		mv channel_list /tmp/chan.$$
+	    fi
+		echo "$0 running axona2dat $BIN_file $dat_file /tmp/chan.$$"
+		axona2dat $BIN_file $dat_file /tmp/chan.$$
 	elif [ -e $bin_file ] && [ -s $bin_file ]
 	then
 	    ## convert to dat file from bin
 	    ## list of channels
-	    num_channels=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
-	    seq 0 $((num_channels-2)) > /tmp/chan.$$ # -2 because of trk channel and index starts at 0
+	    if [ ! -e channel_list ]
+	    then
+                ## list of channels using the par file
+		num_channels=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
+		seq 0 $((num_channels-2)) > /tmp/chan.$$ # -2 because of trk channel and index starts at 0
+	    else
+		# use channel_list as a list of channels to get from the Bin file
+		mv channel_list /tmp/chan.$$
+	    fi
 	    echo "$0 running axona2dat $bin_file $dat_file /tmp/chan.$$"
 	    axona2dat $bin_file $dat_file /tmp/chan.$$
 	else
