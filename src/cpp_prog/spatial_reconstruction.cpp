@@ -1,6 +1,6 @@
 /**************************************************************
 Copyright (C) 2010 Kevin Allen
-spatial_reconstruction_2
+spatial_reconstruction
 Purpose:make prediction of the animal location based
         on the behavior and brain activity of the animal
         
@@ -67,6 +67,11 @@ int main(int argc, char *argv[])
   bool with_f_opt=false;
   bool with_p_opt=false;
   bool with_z_opt=false;
+  bool with_s_opt=false; // simulation with circular shift of firing map 
+  bool with_P_opt=false; // proportion of maps that should be shifted
+  bool with_X_opt=false; // maximum possible shift in bin
+  bool with_Y_opt=false; // maximum possible shift in bin
+  
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
@@ -77,13 +82,16 @@ int main(int argc, char *argv[])
   string cycle_file_name; //for the p option,  to get the phase of each spike
   double pix_per_cm=1; // for the o option, 1 by default
   int num_bins_cycle=1; // for the b option
+  double proportion_shitted_maps_for_simulation = .20;
+  int maximum_possible_x_shift_bin=0;
+  int maximum_possible_y_shift_bin=0;
 
   int x_bins_opt;
   int y_bins_opt;
   int min_num_spikes_prediction=0; 
   int step_forward_opt;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:f:i:o:x:y:t:r:m:p:b:z")) != -1)
+  while ((opt=getopt(argc, argv, "c:f:i:o:x:y:t:r:m:p:b:zsP:X:Y:")) != -1)
     {
       switch (opt)
 	{
@@ -155,6 +163,32 @@ int main(int argc, char *argv[])
 	    with_z_opt=true;
 	    break;
 	  }
+	case  's':
+	  {
+	    with_s_opt=true;
+	    break;
+	  }
+	case  'P':
+	  {
+	    with_P_opt=true;
+	    proportion_shitted_maps_for_simulation = atof(optarg);
+	    break;
+	  }
+	case  'X':
+	  {
+	    with_X_opt=true;
+	    maximum_possible_x_shift_bin=atoi(optarg);
+	    break;
+	  }
+
+	case  'Y':
+	  {
+	    with_Y_opt=true;
+	    maximum_possible_y_shift_bin=atoi(optarg);
+	    break;
+	  }
+
+	  
 	default : 
 	  {
 	    return 1;
@@ -182,6 +216,11 @@ int main(int argc, char *argv[])
       cerr <<"Option -p, then give the name of a file with the beginning and end of each oscillation\n";
       cerr <<"Option -b, then give the number of bins per cylce for the oscillation\n";
       cerr <<"Option -z, print the sum of probability map for all prediction\n";
+      cerr <<"Option -s, do a simulation by shifting the firing maps of some cells\n";
+      cerr <<"Option -P, give the proportion of map to shift for simulation, needed if using -s\n";
+      cerr <<"Option -X, give the maximum possible x map shift for simulation (in bins), needed if using -s\n";
+      cerr <<"Option -Y, give the maximum possible y map shift for simulation (in bins), needed if using -s\n";
+
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval is a list of intervals, two intergers per line with a blank space in between\n"
 	   << "output: res_start res_end xr yr x y error_distance error_heading num_spikes reconstruction_interval_number\n\n";
@@ -326,6 +365,27 @@ int main(int argc, char *argv[])
      {step_forward=step_forward_opt;}
    else
      {step_forward=window_size_res;}
+
+
+  if (with_s_opt==true)
+    {
+      if (with_P_opt==false)
+	{
+	  cerr << prog_name << ": you need to use -P if you are using -s\n";
+	  return 1;
+	}
+      if (with_X_opt==false)
+	{
+	  cerr << prog_name << ": you need to use -X if you are using -s\n";
+	  return 1;
+	}
+      if (with_Y_opt==false)
+	{
+	  cerr << prog_name << ": you need to use -Y if you are using -s\n";
+	  return 1;
+	}
+    }
+
 
   /////////////////////////////////////////////
   //////////////// read the res file//////////
