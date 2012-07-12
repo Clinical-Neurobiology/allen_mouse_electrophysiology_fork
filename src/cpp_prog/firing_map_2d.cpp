@@ -208,7 +208,7 @@ int main(int argc, char *argv[])
       cerr <<"option -l, print the mean distance between peak firing rate location and the spikes\n";
       cerr <<"option -u, print the occupency map\n";
       cerr <<"option -j, print detected borders\n";
-      cerr <<"option -k, print border score, adapted from Solstad 2008 in Science\n";
+      cerr <<"option -k, print border score, modified from Solstad 2008 in Science\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupency outside the time intervals are removed.";
@@ -1065,7 +1065,7 @@ int main(int argc, char *argv[])
 		    }
 		}
 	      DM=DM/sum_firing_rate_above_threashold;
-	      cerr << target_cell << " " << CM << " " << DM << " " << (CM-DM)/(CM+DM) << '\n';
+	      cout << target_cell << " " << CM << " " << DM << " " << (CM-DM)/(CM+DM) << '\n';
 	    }
 	  delete[] bin_distance_to_nearest_border;
 	}
