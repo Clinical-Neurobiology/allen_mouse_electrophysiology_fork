@@ -95,6 +95,7 @@ void cell_list_from_pairs(int size,int* clu1, int*clu2,int*cells);
 // arrays manipulations
 void set_array_to_value (int* array, int array_size, int value);
 void set_array_to_value (double* array, int array_size, double value);
+int set_random_true (bool* array, int array_size,int number_to_be_set_true);
 void shuffle_vector(double* data,int size);
 void shuffle_vector(double* data,int size,double* shuffled_data);
 // statistical analysis circular data
@@ -378,7 +379,7 @@ int crosscorrelation_in_field(int* clu, int* res,  double* x_spike, int res_line
 int identify_border_pixels_in_occupancy_map(double* occ_map, int num_bins_x, int num_bins_y, int* border_map, int* border_x, int* border_y, int& num_bins_border);
 int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
 int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
-
+int shift_map_within_valid_range(int num_bins_x, int num_bins_y, double* occ_map,double* one_place_field, int num_x_bins_shift_per_cell, int num_y_bins_shift_per_cell);
 #endif
 /***************************************************************************
 functions defined in clustassist_functions.cpp

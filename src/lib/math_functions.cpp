@@ -1692,6 +1692,37 @@ void set_array_to_value (double* array, int array_size, double value)
       array[i]=value;
     }
 }
+int set_random_true (bool* array, int array_size,int number_to_be_set_true)
+{
+  bool not_added;
+  int index;
+  if (array_size<number_to_be_set_true)
+    {
+      cerr << "set_random_true(): number_to_be_set_true is larger than array size\n";
+      return 1;
+    }
+  // by default set all to false
+  for (int i = 0; i < array_size; i++)
+    {
+      array[i]=false;
+    }
+  for (int i = 0; i < number_to_be_set_true;i++)
+    {
+      not_added=true;
+      while(not_added)
+	{
+	  index=rand()%array_size;
+	  assert(index>=0&&index<array_size);
+	  if(array[index]==false)
+	    {
+	      array[index]=true;
+	      not_added=false;
+	    }
+	}
+    }
+  return 0;
+}
+
 void shuffle_vector(double* data,int size,double* shuffled_data)
 {
   /* shuffle the order of data randomly within a vector */
