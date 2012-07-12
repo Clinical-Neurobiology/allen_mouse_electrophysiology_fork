@@ -27,19 +27,6 @@ Purpose:make prediction of the animal location based
         The option -r allows you to give intervals of res time for 
         which the reconstruction is done
 
-Arguments: resfile clufile whlfile smoothing_factor xbinsize ybinsize window_size_res 
-          [-c <cellfilename>] 
-          [-i <intervalfilename>] 
-          [-x <num_of_x_bins_in_map] 
-          [-y <num_of_y_bins_in_map] 
-          [-t <min_spikes_for_prediction]
-          [-r <filename>] ... intervals to make the reconstruction
-          [-m <filename>] ... intervals to make the models for reconstruction
-          [-f <size_of_step_fowrward_for_window_in_res>]
-          [-o <pix_per_cm>] ... to get the output in cm instead of pixels
-          [-p <filename>] ... intervals for the phase
-          [-b <num_bins_for_phase>]
-
 
 Compile:g++ -Wall -g -o spatial_reconstruction spatial_reconstruction.cpp ../../lib/libelectro.a
 Author:Kevin Allen
@@ -52,6 +39,7 @@ Dated:22.12.2008
 #include <assert.h>
 #include <unistd.h> // gnu c library
 #include <math.h>
+#include <time.h>
 #include "libelectro.h"
 #include "../../config.h"
 using namespace std;
@@ -71,7 +59,7 @@ int main(int argc, char *argv[])
   bool with_P_opt=false; // proportion of maps that should be shifted
   bool with_X_opt=false; // maximum possible shift in bin
   bool with_Y_opt=false; // maximum possible shift in bin
-  
+  bool with_M_opt=false; // print the maps used in the model
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
@@ -91,7 +79,7 @@ int main(int argc, char *argv[])
   int min_num_spikes_prediction=0; 
   int step_forward_opt;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:f:i:o:x:y:t:r:m:p:b:zsP:X:Y:")) != -1)
+  while ((opt=getopt(argc, argv, "c:f:i:o:x:y:t:r:m:p:b:zsP:X:Y:M")) != -1)
     {
       switch (opt)
 	{
@@ -187,6 +175,11 @@ int main(int argc, char *argv[])
 	    maximum_possible_y_shift_bin=atoi(optarg);
 	    break;
 	  }
+	case  'M':
+	  {
+	    with_M_opt=true;
+	    break;
+	  }
 
 	  
 	default : 
@@ -204,7 +197,7 @@ int main(int argc, char *argv[])
       cerr << prog_name<< " resfile clufile whlfile smoothing_factor "
 	   << "pixels_per_bin_x pixels_per_bin_y window_size_res [-c <file_cell_list>] [-i <file_interval_list>] [-t <min_num_spikes>] [-r <interval_reconstruction_file_name>] [-m <interval_model_file_name]"
 	   << "\n \n";
-      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whl 3 8 8" << '\n';
+      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whl 3 8 8 400" << '\n';
       cerr << '\n';
       cerr <<"Option -c, then give the name of a file with list of cells\n";
       cerr <<"Option -i, then give the name of a file with a list of intervals, limit the program to these intervals\n";
@@ -220,7 +213,7 @@ int main(int argc, char *argv[])
       cerr <<"Option -P, give the proportion of map to shift for simulation, needed if using -s\n";
       cerr <<"Option -X, give the maximum possible x map shift for simulation (in bins), needed if using -s\n";
       cerr <<"Option -Y, give the maximum possible y map shift for simulation (in bins), needed if using -s\n";
-
+      cerr <<"Option -M, print the maps in the model\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval is a list of intervals, two intergers per line with a blank space in between\n"
 	   << "output: res_start res_end xr yr x y error_distance error_heading num_spikes reconstruction_interval_number\n\n";
@@ -235,14 +228,14 @@ int main(int argc, char *argv[])
   string res_file_name;
   string clu_file_name;
   string whl_file_name;
-  int smoothing_factor;
+  double smoothing_factor;
   int pixels_per_bin_x;
   int pixels_per_bin_y;
   int window_size_res;
   res_file_name = argv[optind];
   clu_file_name = argv[optind+1];
   whl_file_name = argv[optind+2];
-  sscanf(argv[optind+3], "%d", &smoothing_factor);
+  sscanf(argv[optind+3], "%lf", &smoothing_factor);
   sscanf(argv[optind+4], "%d", &pixels_per_bin_x);
   sscanf(argv[optind+5], "%d", &pixels_per_bin_y);
   sscanf(argv[optind+6], "%d", &window_size_res);
@@ -344,6 +337,15 @@ int main(int argc, char *argv[])
   double ms_per_res = 1000/(double)res_sampling_rate;
   // 512 samples per frame, 20 samples per ms
   double sec_per_window=window_size_res*ms_per_res/1000;
+
+
+
+  ///// for shift map simulation
+  int num_shifted_cells;
+  bool* is_shifted; // true or false depending on whether a cell should be shifted
+  int* num_x_bins_shift_per_cell; // should be positive or negative
+  int* num_y_bins_shift_per_cell; // should be positive or negative
+
 
   // check the validity of the arguments
   
@@ -761,6 +763,43 @@ int main(int argc, char *argv[])
   p_n_x=new double [total_bins]; // probability for each spatial location
   num_spikes_in_window = new int[num_predictors];
   empty_map= new bool [num_predictors];
+  
+  // if using shift field simulation
+  if(with_s_opt)
+    {
+      is_shifted = new bool [cell_lines]; // true or false depending on whether a cell should be shifted
+      num_x_bins_shift_per_cell = new int [cell_lines]; // should be positive or negative
+      num_y_bins_shift_per_cell = new int [cell_lines]; // should be positive or negative
+      int set_to_negative_shift;
+      num_shifted_cells = (int)(cell_lines*proportion_shitted_maps_for_simulation);      // how many maps need to be shifted
+      srand(time(NULL));
+      set_random_true (is_shifted, cell_lines,num_shifted_cells); // set a subset of maps to be shifted
+      for (int i = 0; i < cell_lines; i++) // set a map shift for each map
+	{
+	  if(is_shifted[i])
+	    {
+	      num_x_bins_shift_per_cell[i]=(rand()%maximum_possible_x_shift_bin)+1;
+	      set_to_negative_shift=rand()%2;
+	      if (set_to_negative_shift==0)
+		{
+		  num_x_bins_shift_per_cell[i]=0-num_x_bins_shift_per_cell[i];
+		}
+	      
+	      num_y_bins_shift_per_cell[i]=(rand()%maximum_possible_y_shift_bin)+1;
+	      set_to_negative_shift=rand()%2;
+	      if (set_to_negative_shift==0)
+		{
+		  num_y_bins_shift_per_cell[i]=0-num_y_bins_shift_per_cell[i];
+		}
+	    }
+	  else
+	    {
+	      num_x_bins_shift_per_cell[i]=0;
+	      num_y_bins_shift_per_cell[i]=0;
+	    }
+	}
+    }
+
   if (with_z_opt)
     {
       sum_reconstruction_probability_map = new double [total_bins];
@@ -887,6 +926,7 @@ int main(int argc, char *argv[])
   for(int i = 0; i < cell_lines; i++)
     {     
       target_cell = cells[i];
+      
       for (int j =0; j < num_bins_cycle; j++)
 	{
 	  min_phase=j*deg_per_bin;
@@ -908,6 +948,17 @@ int main(int argc, char *argv[])
 					min_phase,
 					max_phase,
 					phase_spike);
+	  
+	  if (with_s_opt)
+	    {
+	      if(is_shifted[i])
+		{
+		  // cerr << i << " " << j <<" map shift " <<  is_shifted[i] << " " <<  num_x_bins_shift_per_cell[i] << " " <<   num_y_bins_shift_per_cell[i] << '\n';
+		  shift_map_within_valid_range(num_bins_x, num_bins_y, occ_map, one_place_field,num_x_bins_shift_per_cell[i],num_y_bins_shift_per_cell[i]);
+		  return 0;
+		}
+	    }
+
 	  smooth_double_gaussian(prog_name,one_place_field, num_bins_x, num_bins_y, smoothing_factor, -1.0);
 	  empty_map[(i*num_bins_cycle)+j]=is_map_empty(total_bins,one_place_field);
 	}
@@ -930,28 +981,68 @@ int main(int argc, char *argv[])
       cerr << "Percent of empty maps: " << percent_empty_map << '\n';
       cerr << "The empty maps won't be used in the prediction\n";
     }
-  
-  /***********************
-   // print the map for the prediction
-  for(int i = 0; i < cell_lines; i++)
-    {     
-      target_cell = cells[i];
-      for (int j =0; j < num_bins_cycle; j++)
-	{
-	  map_index=(((i*num_bins_cycle)+j)*total_bins);
-	  one_place_field = all_place_fields + map_index;
-	  min_phase=j*deg_per_bin;
-	  for (int x = 0; x < num_bins_x; x++)
+
+  if (with_M_opt)
+    {
+      // print the map for the prediction
+      for(int i = 0; i < cell_lines; i++)
+	{     
+	  target_cell = cells[i];
+	  for (int j =0; j < num_bins_cycle; j++)
 	    {
-	      for (int y = 0; y < num_bins_y ; y++)
+	      map_index=(((i*num_bins_cycle)+j)*total_bins);
+	      one_place_field = all_place_fields + map_index;
+	      min_phase=j*deg_per_bin;
+	      for (int x = 0; x < num_bins_x; x++)
 		{
-		  cout << target_cell << min_phase << " " << x << " "  << y << " " << one_place_field[(x*num_bins_y)+y] << '\n';
+		  for (int y = 0; y < num_bins_y ; y++)
+		    {
+		      cout << target_cell << min_phase << " " << x << " "  << y << " " << one_place_field[(x*num_bins_y)+y] << '\n';
+		    }
 		}
 	    }
 	}
+      // end the program here
+      delete[] res;
+      delete[] clu;
+      delete[] cells;
+      delete[] x_whl;
+      delete[] y_whl;
+      delete[] x_spike;
+      delete[] y_spike;
+      delete[] phase_spike;
+      delete[] occ_map;
+      delete[] all_place_fields;
+      delete[] start_interval;
+      delete[] end_interval;
+      delete[] beg_cycle;
+      delete[] end_cycle;
+      delete[] model_start_interval;
+      delete[] model_end_interval;
+      delete[] reconstruction_start_interval;
+      delete[] reconstruction_end_interval;
+      delete[] interval_x_model_start_interval;
+      delete[] interval_x_model_end_interval;
+      delete[] num_spikes_in_window;
+      delete[] p_n_x_one_predictor;
+      delete[] sum_fr_at_position;
+      delete[] minus_t_x_sum_fr_at_position;
+      delete[] empty_map;
+      delete[] p_n_x;
+      if (with_z_opt)
+	{
+	  delete[] sum_reconstruction_probability_map;
+	}
+      if(with_s_opt)
+	{
+	  delete[] is_shifted;
+	  delete[] num_x_bins_shift_per_cell;
+	  delete[] num_y_bins_shift_per_cell;
+	}
+      return 0;
     }
-  ************************/
 
+  
   /*********************************************************
   /////////////////////////////////////////////////////////
   ///  make the prediction for the period of interest  ////
@@ -996,7 +1087,12 @@ int main(int argc, char *argv[])
 	{
 	  delete[] sum_reconstruction_probability_map;
 	}
-      
+      if(with_s_opt)
+	{
+	  delete[] is_shifted;
+	  delete[] num_x_bins_shift_per_cell;
+	  delete[] num_y_bins_shift_per_cell;
+	}
       return 1;
     }
   interval_x_reconstruction_start_interval = new int [interval_x_reconstruction_lines];
@@ -1197,11 +1293,11 @@ int main(int argc, char *argv[])
 	{
 	  for (int y = 0; y < num_bins_y ; y++)
 	    {
-	      cout << "0 " << x << " " <<  y  << " " 
-		   << sum_reconstruction_probability_map[(x*num_bins_y)+y] << '\n';
+	      cout << "0 " << x << " " <<  y  << " " << sum_reconstruction_probability_map[(x*num_bins_y)+y] << '\n';
 	    }
 	}
     }
+
   percent_max_prob_zero=(100*(double)num_max_prob_zero/((double)num_max_prob_not_zero+num_max_prob_zero));
   if (percent_max_prob_zero>0)
     {		 
@@ -1240,6 +1336,12 @@ int main(int argc, char *argv[])
   if (with_z_opt)
     {
       delete[] sum_reconstruction_probability_map;
+    }
+  if(with_s_opt)
+    {
+      delete[] is_shifted;
+      delete[] num_x_bins_shift_per_cell;
+      delete[] num_y_bins_shift_per_cell;
     }
   return 0;
 }
