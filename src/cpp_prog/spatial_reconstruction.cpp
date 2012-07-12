@@ -953,7 +953,7 @@ int main(int argc, char *argv[])
 	    {
 	      if(is_shifted[i])
 		{
-		  // cerr << i << " " << j <<" map shift " <<  is_shifted[i] << " " <<  num_x_bins_shift_per_cell[i] << " " <<   num_y_bins_shift_per_cell[i] << '\n';
+		  cerr << i << " " << j <<" map shift " <<  is_shifted[i] << " " <<  num_x_bins_shift_per_cell[i] << " " <<   num_y_bins_shift_per_cell[i] << '\n';
 		  shift_map_within_valid_range(num_bins_x, num_bins_y, occ_map, one_place_field,num_x_bins_shift_per_cell[i],num_y_bins_shift_per_cell[i]);
 		  return 0;
 		}
