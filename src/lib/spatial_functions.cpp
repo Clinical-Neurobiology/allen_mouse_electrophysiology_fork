@@ -4118,15 +4118,15 @@ int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_
   return 0;
 }
 
-int shift_map_within_valid_range(int num_bins_x, int num_bins_y, double* occ_map,double* one_place_field, int num_x_bins_shift, int num_y_bins_shift)
+int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_map,double* one_place_field, int num_x_bins_shift)
 {
   /* 
      function to shift the valid firing rate bins to a different location within valid position in the occupency map.
-     will use circular borders (end is beginning) in the x and y direction
 
-     work ok only if the occupency map is a rectangle
+     will use circular borders (end is beginning) in the x direction
+
+     it does not keep the integrety of the map if the area is not a rectangle, align with the bins     
   */
-  cerr << "entering shift_map_within_valid_range\n";
   int total_bins=num_bins_x*num_bins_y;
   if (total_bins <= 0)
     {
@@ -4141,23 +4141,26 @@ int shift_map_within_valid_range(int num_bins_x, int num_bins_y, double* occ_map
 
   double* shifted_map;
   int* range_x_for_rows;
-  int* range_y_for_columns;
   int* start_x_for_rows;
-  int* start_y_for_columns;
   int* end_x_for_rows;
-  int* end_y_for_columns;
   int found;
   
   shifted_map=new double [total_bins];
   range_x_for_rows = new int [num_bins_y]; // get the range of valid bins for each row in the occupency map 
-  range_y_for_columns = new int [num_bins_x]; // get the range of valid bins for each column in the occupency map
   start_x_for_rows = new int [num_bins_y];
-  start_y_for_columns = new int [num_bins_x];
   end_x_for_rows = new int [num_bins_y] ;
-  end_y_for_columns = new int [num_bins_x];
   
   // set all bins to -1 in the shifted map
   set_array_to_value (shifted_map, total_bins, -1);
+  // set all bins that are not -1 in occupency map to 0
+  for(int i = 0; i < total_bins; i++)
+    {
+      if(occ_map[i]!=-1)
+	{
+	  shifted_map[i]=0;
+	}
+    }
+
 
   for(int y = 0; y < num_bins_y; y++) // loop for each row
     {
@@ -4181,63 +4184,39 @@ int shift_map_within_valid_range(int num_bins_x, int num_bins_y, double* occ_map
       range_x_for_rows[y]=end_x_for_rows[y]-start_x_for_rows[y];
     }
 
-    for(int x = 0; x < num_bins_x; x++) // loop for each columns
-    {
-      start_y_for_columns[x]=0;
-      end_y_for_columns[x]=0;
-      range_y_for_columns[x]=0;
-      found=0;
-      // find first valid occupency value, last valid occupency value and range
-      for(int y = 0; y < num_bins_y;y++) 
-	{
-	  if(occ_map[get_index_from_x_and_y_bin(num_bins_x, num_bins_y, x,y)]!=-1)
-	    {
-	      if(found==0)
-		{
-		  start_y_for_columns[x]=y;
-		  found++;
-		}
-	      end_y_for_columns[x]=y;
-	    }
-	}
-      range_y_for_columns[x]=end_y_for_columns[x]-start_y_for_columns[x];
-    }
-
-    cerr << "ranges calculated\n";
-
-    // now do the translation of the pixels
-    int new_x, new_y;
-    for(int x = 0; x < num_bins_x; x++) 
+  // now do the translation of the pixels
+  int new_x;
+  for(int x = 0; x < num_bins_x; x++) 
       {
 	for(int y = 0; y < num_bins_y;y++) 
 	  {
-	    
 	    if (occ_map[get_index_from_x_and_y_bin(num_bins_x, num_bins_y, x,y)]!=-1)
 	      {
-		new_x= x+(num_x_bins_shift%range_x_for_rows[y]);
-		if(new_x>end_x_for_rows[y])
-		  {
-		    new_x=(new_x-end_x_for_rows[y])+x;
-		  }
-		if(new_x<start_x_for_rows[y])
-		  {
-		    new_x=end_x_for_rows[y]-(start_x_for_rows[y]-new_x);
-		  }
+		//		cout << "at x = " << x << " and y = " << y << " range = " << range_x_for_rows[y] << '\n';
+		// move the pixel within that row
 
-		new_y= (((y-start_y_for_columns[x])+num_y_bins_shift)%range_y_for_columns[x])+start_y_for_columns[x];
-		if(new_y<start_y_for_columns[x])
+		if (range_x_for_rows[y]!=0)
 		  {
-		    new_y=end_y_for_columns[x]-(start_y_for_columns[x]-new_y);
+		    new_x= x+(num_x_bins_shift%range_x_for_rows[y]);
+		    if(new_x>end_x_for_rows[y])
+		      {                
+			new_x=(new_x-end_x_for_rows[y])+start_x_for_rows[y];
+		      }
+		    if(new_x<start_x_for_rows[y])
+		      {
+			new_x=end_x_for_rows[y]-(start_x_for_rows[y]-new_x);
+		      }
 		  }
-
-
-		cout << "x: " << x << " " << y << "\n";
-		cout << "possible range for x:" << x << " start: " << start_y_for_columns[x] << " end: " << end_y_for_columns[x] << " range: " << range_y_for_columns[x] << '\n';
-		cout << "possible range for y: " << y << " start: " << start_x_for_rows[y] << " end: " << end_x_for_rows[y] << " range: " << range_x_for_rows[y] << '\n';
+		else
+		  {
+		    new_x=x;
+		  }
+		/*
+		cout << "x: " << x << " y: " << y << "\n";
+		cout << "possible x range at y:" << y << " start: " << start_x_for_rows[y] << " end: " << end_x_for_rows[y] << " range: " << range_x_for_rows[y] << '\n';
 		cout << "num_x_bins_shift: " << num_x_bins_shift << '\n';
-		cout << "num_y_bins_shift: " << num_y_bins_shift << '\n';
-		cout << "new_x: " << new_x << " new_y: " << new_y << '\n'; 
-		
+		cout << "new_x: " << new_x << '\n'; 
+		*/
 		if(new_x<start_x_for_rows[y])
 		  {
 		    cerr << "shift_map_within_valid_range: new_x<start_x_for_rows[y]\n";
@@ -4250,17 +4229,9 @@ int shift_map_within_valid_range(int num_bins_x, int num_bins_y, double* occ_map
 		    cerr << new_x << " " << end_x_for_rows[y] << '\n';
 		    return 1;
 		  }
-		if(new_y<start_y_for_columns[x])
+		if(occ_map[get_index_from_x_and_y_bin(num_bins_x, num_bins_y, new_x,y)]!=-1)
 		  {
-		    cerr << "shift_map_within_valid_range: new_y<start_y_for_columns[x]\n";
-		    cerr << new_y << " " << start_y_for_columns[x] << '\n';
-		    return 1;
-		  }
-		if(new_y>end_y_for_columns[x])
-		  {
-		    cerr << "shift_map_within_valid_range: new_y>end_y_for_columns[y]\n";
-		    cerr << new_y << " " << end_y_for_columns[x] << '\n';
-		    return 1;
+		    shifted_map[get_index_from_x_and_y_bin(num_bins_x, num_bins_y, new_x,y)]=one_place_field[get_index_from_x_and_y_bin(num_bins_x, num_bins_y, x,y)];
 		  }
 	      }
 	  }
@@ -4268,17 +4239,12 @@ int shift_map_within_valid_range(int num_bins_x, int num_bins_y, double* occ_map
     // copy back shifted map to one_place_field map
     for(int i = 0; i < total_bins; i++)
       {
-	//    one_place_field[i]=shifted_map[i];
+	one_place_field[i]=shifted_map[i];
       }
-    cerr << "about to delete shift_map_within_valid_range\n";
     delete[] shifted_map;
     delete[] range_x_for_rows;
-    delete[] range_y_for_columns;
     delete[] start_x_for_rows;
     delete[] end_x_for_rows;
-    delete[] start_y_for_columns;
-    delete[] end_y_for_columns;
-    cerr << "return shift_map_within_valid_range\n";
     return 0;
 }
 

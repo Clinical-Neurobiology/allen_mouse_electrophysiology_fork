@@ -387,7 +387,30 @@ int main(int argc, char *argv[])
 	  return 1;
 	}
     }
-
+  if (with_P_opt==true)
+    {
+      if (proportion_shitted_maps_for_simulation <0 ||   proportion_shitted_maps_for_simulation > 1 )
+	{
+	  cerr << prog_name << ": proportion_shitted_maps_for_simulation should be from 0 to 1 but is " << proportion_shitted_maps_for_simulation << "\n";
+	  return 1;
+	}
+    }
+  if (with_X_opt==true)
+    {
+      if(maximum_possible_x_shift_bin<0)
+	{
+	  cerr << prog_name << ": maximum_possible_x_shift_bin should not be negative but it is " << maximum_possible_x_shift_bin << '\n';
+	  return 1; 
+	}
+    }
+  if (with_Y_opt==true)
+    {
+      if(maximum_possible_y_shift_bin<0)
+	{
+	  cerr << prog_name << ": maximum_possible_y_shift_bin should not be negative but it is " << maximum_possible_y_shift_bin << '\n';
+	  return 1; 
+	}
+    }
 
   /////////////////////////////////////////////
   //////////////// read the res file//////////
@@ -778,18 +801,32 @@ int main(int argc, char *argv[])
 	{
 	  if(is_shifted[i])
 	    {
-	      num_x_bins_shift_per_cell[i]=(rand()%maximum_possible_x_shift_bin)+1;
-	      set_to_negative_shift=rand()%2;
-	      if (set_to_negative_shift==0)
+	      if(maximum_possible_x_shift_bin>0)
 		{
-		  num_x_bins_shift_per_cell[i]=0-num_x_bins_shift_per_cell[i];
+		  num_x_bins_shift_per_cell[i]=(rand()%maximum_possible_x_shift_bin)+1;
+		  set_to_negative_shift=rand()%2;
+		  if (set_to_negative_shift==0)
+		    {
+		      num_x_bins_shift_per_cell[i]=0-num_x_bins_shift_per_cell[i];
+		    }
 		}
-	      
-	      num_y_bins_shift_per_cell[i]=(rand()%maximum_possible_y_shift_bin)+1;
-	      set_to_negative_shift=rand()%2;
-	      if (set_to_negative_shift==0)
+	      else
 		{
-		  num_y_bins_shift_per_cell[i]=0-num_y_bins_shift_per_cell[i];
+		  num_x_bins_shift_per_cell[i]=0;
+		}
+
+	      if(maximum_possible_y_shift_bin>0)
+		{
+		  num_y_bins_shift_per_cell[i]=(rand()%maximum_possible_y_shift_bin)+1;
+		  set_to_negative_shift=rand()%2;
+		  if (set_to_negative_shift==0)
+		    {
+		      num_y_bins_shift_per_cell[i]=0-num_y_bins_shift_per_cell[i];
+		    }
+		}
+	      else
+		{
+		  num_y_bins_shift_per_cell[i]=0;
 		}
 	    }
 	  else
@@ -949,13 +986,13 @@ int main(int argc, char *argv[])
 					max_phase,
 					phase_spike);
 	  
+	  // check if we need to shift the map.
 	  if (with_s_opt)
 	    {
 	      if(is_shifted[i])
 		{
-		  cerr << i << " " << j <<" map shift " <<  is_shifted[i] << " " <<  num_x_bins_shift_per_cell[i] << " " <<   num_y_bins_shift_per_cell[i] << '\n';
-		  shift_map_within_valid_range(num_bins_x, num_bins_y, occ_map, one_place_field,num_x_bins_shift_per_cell[i],num_y_bins_shift_per_cell[i]);
-		  return 0;
+		  cerr << i << " " << j <<" map shift " <<  is_shifted[i] << " x_shift: " <<  num_x_bins_shift_per_cell[i] << " y_shift: " <<   num_y_bins_shift_per_cell[i] << '\n';
+		  shift_map_within_valid_range_x(num_bins_x, num_bins_y, occ_map, one_place_field,num_x_bins_shift_per_cell[i]);
 		}
 	    }
 
