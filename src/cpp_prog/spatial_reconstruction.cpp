@@ -57,8 +57,7 @@ int main(int argc, char *argv[])
   bool with_z_opt=false;
   bool with_s_opt=false; // simulation with circular shift of firing map 
   bool with_P_opt=false; // proportion of maps that should be shifted
-  bool with_X_opt=false; // maximum possible shift in bin
-  bool with_Y_opt=false; // maximum possible shift in bin
+  bool with_X_opt=false; // maximum possible shift in bin in x axis
   bool with_M_opt=false; // print the maps used in the model
   string prog_name=argv[0];
   int num_arg_needed=8;
@@ -72,7 +71,6 @@ int main(int argc, char *argv[])
   int num_bins_cycle=1; // for the b option
   double proportion_shitted_maps_for_simulation = .20;
   int maximum_possible_x_shift_bin=0;
-  int maximum_possible_y_shift_bin=0;
 
   int x_bins_opt;
   int y_bins_opt;
@@ -169,12 +167,6 @@ int main(int argc, char *argv[])
 	    break;
 	  }
 
-	case  'Y':
-	  {
-	    with_Y_opt=true;
-	    maximum_possible_y_shift_bin=atoi(optarg);
-	    break;
-	  }
 	case  'M':
 	  {
 	    with_M_opt=true;
@@ -212,7 +204,6 @@ int main(int argc, char *argv[])
       cerr <<"Option -s, do a simulation by shifting the firing maps of some cells\n";
       cerr <<"Option -P, give the proportion of map to shift for simulation, needed if using -s\n";
       cerr <<"Option -X, give the maximum possible x map shift for simulation (in bins), needed if using -s\n";
-      cerr <<"Option -Y, give the maximum possible y map shift for simulation (in bins), needed if using -s\n";
       cerr <<"Option -M, print the maps in the model\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval is a list of intervals, two intergers per line with a blank space in between\n"
@@ -334,13 +325,7 @@ int main(int argc, char *argv[])
   int num_bins_x; // number of bins in x dimension in each map
   int num_bins_y; // 
   int total_bins; // nummber of bins in one map
-  int res_samples_per_whl_sample=512; // relative to res sampling
-  int res_sampling_rate=20000; // in hz
-  double ms_per_sample = (double)res_samples_per_whl_sample/((double)res_sampling_rate/1000); 
-  double ms_per_res = 1000/(double)res_sampling_rate;
-  // 512 samples per frame, 20 samples per ms
-  double sec_per_window=window_size_res*ms_per_res/1000;
-
+  double sec_per_window;
 
 
   ///// for shift map simulation
@@ -387,11 +372,7 @@ int main(int argc, char *argv[])
 	  cerr << prog_name << ": you need to use -X if you are using -s\n";
 	  return 1;
 	}
-      if (with_Y_opt==false)
-	{
-	  cerr << prog_name << ": you need to use -Y if you are using -s\n";
-	  return 1;
-	}
+
     }
   if (with_P_opt==true)
     {
@@ -409,14 +390,12 @@ int main(int argc, char *argv[])
 	  return 1; 
 	}
     }
-  if (with_Y_opt==true)
-    {
-      if(maximum_possible_y_shift_bin<0)
-	{
-	  cerr << prog_name << ": maximum_possible_y_shift_bin should not be negative but it is " << maximum_possible_y_shift_bin << '\n';
-	  return 1; 
-	}
-    }
+
+  int res_samples_per_whl_sample=512; // relative to res sampling
+  double ms_per_sample = (double)res_samples_per_whl_sample/((double)sampling_rate/1000); 
+  double ms_per_res = 1000/(double)sampling_rate;
+  
+
 
   /////////////////////////////////////////////
   //////////////// read the res file//////////
@@ -778,6 +757,8 @@ int main(int argc, char *argv[])
   ****************************************************************/
 
   window_size_res=window_size_ms*(sampling_rate/1000);
+  sec_per_window=window_size_res*ms_per_res/1000; // tau in formula
+
   if (with_f_opt==true)
     {step_forward=step_forward_ms_opt*(sampling_rate/1000);}
    else
@@ -805,7 +786,6 @@ int main(int argc, char *argv[])
     {
       is_shifted = new bool [cell_lines]; // true or false depending on whether a cell should be shifted
       num_x_bins_shift_per_cell = new int [cell_lines]; // should be positive or negative
-      num_y_bins_shift_per_cell = new int [cell_lines]; // should be positive or negative
       int set_to_negative_shift;
       num_shifted_cells = (int)(cell_lines*proportion_shitted_maps_for_simulation);      // how many maps need to be shifted
       srand(time(NULL));
@@ -828,24 +808,10 @@ int main(int argc, char *argv[])
 		  num_x_bins_shift_per_cell[i]=0;
 		}
 
-	      if(maximum_possible_y_shift_bin>0)
-		{
-		  num_y_bins_shift_per_cell[i]=(rand()%maximum_possible_y_shift_bin)+1;
-		  set_to_negative_shift=rand()%2;
-		  if (set_to_negative_shift==0)
-		    {
-		      num_y_bins_shift_per_cell[i]=0-num_y_bins_shift_per_cell[i];
-		    }
-		}
-	      else
-		{
-		  num_y_bins_shift_per_cell[i]=0;
-		}
 	    }
 	  else
 	    {
 	      num_x_bins_shift_per_cell[i]=0;
-	      num_y_bins_shift_per_cell[i]=0;
 	    }
 	}
     }
@@ -1004,7 +970,7 @@ int main(int argc, char *argv[])
 	    {
 	      if(is_shifted[i])
 		{
-		  cerr << i << " " << j <<" map shift " <<  is_shifted[i] << " x_shift: " <<  num_x_bins_shift_per_cell[i] << " y_shift: " <<   num_y_bins_shift_per_cell[i] << '\n';
+		  //cerr << i << " " << j <<" map shift " <<  is_shifted[i] << " x_shift: " <<  num_x_bins_shift_per_cell[i] << '\n';
 		  shift_map_within_valid_range_x(num_bins_x, num_bins_y, occ_map, one_place_field,num_x_bins_shift_per_cell[i]);
 		}
 	    }
@@ -1013,7 +979,7 @@ int main(int argc, char *argv[])
 	  empty_map[(i*num_bins_cycle)+j]=is_map_empty(total_bins,one_place_field);
 	}
     }
-
+  
   percent_empty_map=0;
   for(int i = 0; i < num_predictors; i++)
     {
@@ -1087,7 +1053,6 @@ int main(int argc, char *argv[])
 	{
 	  delete[] is_shifted;
 	  delete[] num_x_bins_shift_per_cell;
-	  delete[] num_y_bins_shift_per_cell;
 	}
       return 0;
     }
@@ -1141,7 +1106,6 @@ int main(int argc, char *argv[])
 	{
 	  delete[] is_shifted;
 	  delete[] num_x_bins_shift_per_cell;
-	  delete[] num_y_bins_shift_per_cell;
 	}
       return 1;
     }
@@ -1232,7 +1196,6 @@ int main(int argc, char *argv[])
 			{
 			  // if pow(one_place_field[j],num_spikes_in_window[map_index]) == 0 for one predictor, then all will be 0
 			  // that will happed if one_place_field[j] == 0 and num_spikes_in_window[map_index]>0
-			  // this condition would need to happen in all valid bins???? makes no sense
 			  p_n_x[j]=0;
 			  flag=false;
 			  for(int k = 0; k < cell_lines; k++)
@@ -1243,7 +1206,7 @@ int main(int argc, char *argv[])
 				    {
 				      map_index=(k*num_bins_cycle)+l;
 				      one_place_field = all_place_fields + (map_index*total_bins);
-				      p_n_x_one_predictor[j]=(pow(sec_per_window *one_place_field[j],num_spikes_in_window[map_index])  /  factorial(num_spikes_in_window[map_index]))* exp( (0-sec_per_window)*one_place_field[j]);
+				      p_n_x_one_predictor[j]=(pow(sec_per_window*one_place_field[j],num_spikes_in_window[map_index])  /  factorial(num_spikes_in_window[map_index]))* exp( (0-sec_per_window)*one_place_field[j]);
 				      if (flag==false)
 					{
 					  p_n_x[j]=p_n_x_one_predictor[j];
@@ -1391,7 +1354,6 @@ int main(int argc, char *argv[])
     {
       delete[] is_shifted;
       delete[] num_x_bins_shift_per_cell;
-      delete[] num_y_bins_shift_per_cell;
     }
   return 0;
 }
