@@ -61,7 +61,7 @@ int main(int argc, char *argv[])
   bool with_Y_opt=false; // maximum possible shift in bin
   bool with_M_opt=false; // print the maps used in the model
   string prog_name=argv[0];
-  int num_arg_needed=7;
+  int num_arg_needed=8;
   int non_opt_arguments; // given by the user
   string cell_file_name; // list of cells
   string interval_file_name; // list of intervals
@@ -77,7 +77,7 @@ int main(int argc, char *argv[])
   int x_bins_opt;
   int y_bins_opt;
   int min_num_spikes_prediction=0; 
-  int step_forward_opt;
+  int step_forward_ms_opt;
   int opt; // to get the option
   while ((opt=getopt(argc, argv, "c:f:i:o:x:y:t:r:m:p:b:zsP:X:Y:M")) != -1)
     {
@@ -131,7 +131,7 @@ int main(int argc, char *argv[])
 	case 'f':
 	  {
 	    with_f_opt=true;
-	    step_forward_opt=atoi(optarg);
+	    step_forward_ms_opt=atoi(optarg);
 	    break;
 	  }
 	case  'r':
@@ -195,16 +195,16 @@ int main(int argc, char *argv[])
       cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
       cerr << "Usage for " << prog_name << " is \n";
       cerr << prog_name<< " resfile clufile whlfile smoothing_factor "
-	   << "pixels_per_bin_x pixels_per_bin_y window_size_res [-c <file_cell_list>] [-i <file_interval_list>] [-t <min_num_spikes>] [-r <interval_reconstruction_file_name>] [-m <interval_model_file_name]"
+	   << "pixels_per_bin_x pixels_per_bin_y sampling_rate window_size_ms [-c <file_cell_list>] [-i <file_interval_list>] [-t <min_num_spikes>] [-r <interval_reconstruction_file_name>] [-m <interval_model_file_name]"
 	   << "\n \n";
-      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whl 3 8 8 400" << '\n';
+      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whl 1.5 12 12 20000 200" << '\n';
       cerr << '\n';
       cerr <<"Option -c, then give the name of a file with list of cells\n";
       cerr <<"Option -i, then give the name of a file with a list of intervals, limit the program to these intervals\n";
       cerr <<"Option -t, then give a minimum number of spikes in windows to make reconstruction\n";
       cerr <<"Option -r, then give the name of a file with a list of intervals in which the spatial reconstruction is performed\n";
       cerr <<"Option -m, then give the name of a file with a list of intervals in which the model for reconstruction is done\n";
-      cerr <<"Option -f, step forward between windows in res value\n";
+      cerr <<"Option -f, step forward in ms between windows\n";
       cerr <<"Option -o, then give the number of pixels per cm to get output in cm\n";
       cerr <<"Option -p, then give the name of a file with the beginning and end of each oscillation\n";
       cerr <<"Option -b, then give the number of bins per cylce for the oscillation\n";
@@ -231,6 +231,8 @@ int main(int argc, char *argv[])
   double smoothing_factor;
   int pixels_per_bin_x;
   int pixels_per_bin_y;
+  int sampling_rate;
+  int window_size_ms;
   int window_size_res;
   res_file_name = argv[optind];
   clu_file_name = argv[optind+1];
@@ -238,7 +240,8 @@ int main(int argc, char *argv[])
   sscanf(argv[optind+3], "%lf", &smoothing_factor);
   sscanf(argv[optind+4], "%d", &pixels_per_bin_x);
   sscanf(argv[optind+5], "%d", &pixels_per_bin_y);
-  sscanf(argv[optind+6], "%d", &window_size_res);
+  sscanf(argv[optind+6], "%d", &sampling_rate);
+  sscanf(argv[optind+7], "%d", &window_size_ms);
 
   // pointers to array for the data of the files
   int* res;
@@ -348,7 +351,15 @@ int main(int argc, char *argv[])
 
 
   // check the validity of the arguments
-  
+  if(sampling_rate<=0)
+    {
+      cerr << prog_name << ": sampling_rate should be larger than 0 but is " << sampling_rate << '\n';
+      return 1;
+    }
+  if(window_size_ms<=0)
+    {
+      cerr << prog_name << ": window_size_ms should be larger than 0 but is " << window_size_ms << '\n';
+    }
 
   if (pix_per_cm<0)
     {
@@ -362,11 +373,6 @@ int main(int argc, char *argv[])
       return 1; 
     }
 
-// set variables according to the options given by user
-  if (with_f_opt==true)
-     {step_forward=step_forward_opt;}
-   else
-     {step_forward=window_size_res;}
 
 
   if (with_s_opt==true)
@@ -770,6 +776,13 @@ int main(int argc, char *argv[])
   all the data are now in memory and intervals have been checked  
   *****************************************************************
   ****************************************************************/
+
+  window_size_res=window_size_ms*(sampling_rate/1000);
+  if (with_f_opt==true)
+    {step_forward=step_forward_ms_opt*(sampling_rate/1000);}
+   else
+     {step_forward=window_size_res;}
+
   
   // allocate memory for model and prediction
   num_predictors=cell_lines*num_bins_cycle;
