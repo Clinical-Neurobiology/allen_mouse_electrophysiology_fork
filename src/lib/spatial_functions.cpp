@@ -257,14 +257,14 @@ void get_x_and_y_position_from_res(string prog_name,
     }
 }
 
-void occupency_map(int x_bins, // num of bins x
+void occupancy_map(int x_bins, // num of bins x
 		   int y_bins, // num of bins y
 		   int pixels_per_bin_x,
 		   int pixels_per_bin_y,
 		   double *x_whl, 
 		   double *y_whl,
 		   int whl_lines, // num lines in whl data
-		   double *map, // occupency map
+		   double *map, // occupancy map
 		   double ms_per_sample, // ms per sample for whl data
 		   int *start_interval, // starts of the intervals in res value
 		   int *end_interval, // ends of intervals in res value
@@ -272,10 +272,10 @@ void occupency_map(int x_bins, // num of bins x
 		   int res_samples_per_whl_sample)
 {
   /**********************************************************************
-     Create the occupency map for 2d firing map
+     Create the occupancy map for 2d firing map
      This add  ms_per_sample for every valid whl value that is in 
      the intervals given valid whl values outside the intervals 
-     will not be added to occupency map.
+     will not be added to occupancy map.
      If a valid whl value is for a period outside intervals,
      the right proportion of time will be removed
     
@@ -412,21 +412,21 @@ void occupency_map(int x_bins, // num of bins x
 }
 
 
-void update_occupency_map(int x_bins, // num of bins x
+void update_occupancy_map(int x_bins, // num of bins x
 			  int y_bins, // num of bins y
 			  int pixels_per_bin_x,
 			  int pixels_per_bin_y,
 			  double *x_whl, 
 			  double *y_whl,
 			  int whl_lines, // num lines in whl data
-			  double *map, // occupency map
+			  double *map, // occupancy map
 			  double ms_per_sample, // ms per sample for whl data
 			  int start_interval, // starts of the intervals in res value
 			  int end_interval, // ends of intervals in res value
 			  int res_samples_per_whl_sample)
 {
   /**********************************************************************
-     Update an occupency map using only the data from an interval
+     Update an occupancy map using only the data from an interval
      
      This adds  ms_per_sample for every valid whl value that is in 
      the intervals.
@@ -500,26 +500,26 @@ void update_occupency_map(int x_bins, // num of bins x
  }
 
 
-void occupency_histogram(int x_bins, // num of bins x
+void occupancy_histogram(int x_bins, // num of bins x
 			 int pixels_per_bin_x,
 			 double *x_whl, 
 			 int whl_lines, // num lines in whl data
-			 double *map, // occupency map
+			 double *map, // occupancy map
 			 double ms_per_sample, // ms per sample for whl data
 			 int *start_interval, // starts of the intervals in res value
 			 int *end_interval, // ends of intervals in res value
 			 int interval_lines, // number of intervals
 			 int res_samples_per_whl_sample,
-			 int num_repetitions // if the occupency size is double, then add the value
+			 int num_repetitions // if the occupancy size is double, then add the value
 			                     // twice at value/pixels_per_bin_x and value*2/pixels_per_bin_x
 			 )
 {
   /**********************************************************************
-     Create the occupency histogram
-     Work like occupency_map() but for 1d data
+     Create the occupancy histogram
+     Work like occupancy_map() but for 1d data
      This add  ms_per_sample for every valid whl value that is in 
      the intervals given valid whl values outside the intervals 
-     will not be added to occupency map.
+     will not be added to occupancy map.
      If a valid whl value is for a period outside intervals,
      the right proportion of time will be removed
     
@@ -1153,7 +1153,7 @@ void create_place_field( int x_bins,
 {
   /*******************************************************
     function to calculate the firing rate map of one cell
-    needs an occupency map and the x and y position
+    needs an occupancy map and the x and y position
     of all the spikes
   *********************************************************/
   int total_bins = x_bins * y_bins;
@@ -1220,7 +1220,7 @@ void create_place_field_phase_band( int x_bins,
   /*******************************************************
     function to calculate the firing rate map of one cell
     using only the spikes with a given phase
-    needs an occupency map and the x and y position,
+    needs an occupancy map and the x and y position,
     and the phase of all the spikes
   *********************************************************/
   int total_bins = x_bins * y_bins;
@@ -1336,7 +1336,7 @@ void create_spatio_temporal_map( int x_bins, // the number of bins for the posit
 {
   /*******************************************************
     function to calculate the spatio-temporal map for one cell
-    needs an occupency map and the x position and the phase
+    needs an occupancy map and the x position and the phase
     of all the spikes
   *********************************************************/
   int total_bins = x_bins * y_bins;
@@ -3411,33 +3411,33 @@ double information_score(string prog_name,
   /////////calculation for information score ////////////////
   /// see Skaggs et al. 1996, hippocampus
   double information_score=0;
-  double total_occupency=0;
-  double* occupency_probability;
+  double total_occupancy=0;
+  double* occupancy_probability;
   int num_valid_spikes =0;
   double info_j;
   double info_h;
   double global_fr;
 
-  occupency_probability = new double[map_size];
+  occupancy_probability = new double[map_size];
 
   // get a map with occupancy probability
   for (int i = 0; i < map_size; i++)
     {
       if (occ_map[i]==-1.0)
 	{
-	  occupency_probability[i]=-1.0;
+	  occupancy_probability[i]=-1.0;
 	}
       else
 	{
-	  occupency_probability[i]=occ_map[i];
-	  total_occupency = total_occupency + occ_map[i];
+	  occupancy_probability[i]=occ_map[i];
+	  total_occupancy = total_occupancy + occ_map[i];
 	} 
     }
   for (int i = 0; i < map_size; i++)
     {
       if (occ_map[i] != -1.0)
 	{
-	  occupency_probability[i] = occupency_probability[i]/ total_occupency;
+	  occupancy_probability[i] = occupancy_probability[i]/ total_occupancy;
   	} 
     }
   for (int i = 0; i < res_lines; i++)
@@ -3447,10 +3447,10 @@ double information_score(string prog_name,
 	  num_valid_spikes++;
 	}
     }
-  global_fr = num_valid_spikes/total_occupency*1000;
+  global_fr = num_valid_spikes/total_occupancy*1000;
   for (int i = 0; i < map_size; i++)
     {
-      if(occupency_probability[i] != -1.0 && fr_map[i] !=-1.0)
+      if(occupancy_probability[i] != -1.0 && fr_map[i] !=-1.0)
 	{
 	  if (fr_map[i] == 0)
 	    {
@@ -3459,13 +3459,13 @@ double information_score(string prog_name,
 	    }
 	  else
 	    { 
-	      info_j = occupency_probability[i]*fr_map[i]/global_fr;
+	      info_j = occupancy_probability[i]*fr_map[i]/global_fr;
 	      info_h = log2(fr_map[i]/global_fr);
 	    }
 	  information_score = information_score + (info_j*info_h);
 	}
     }
-  delete[] occupency_probability;
+  delete[] occupancy_probability;
   return information_score;
 }
 double sparsity_score(string prog_name,
@@ -3481,32 +3481,32 @@ double sparsity_score(string prog_name,
   /////////calculation for sparsity score ////////////////
   /// see Skaggs et al. 1996, hippocampus
   double sparsity_score=0;
-  double total_occupency=0;
-  double* occupency_probability;
+  double total_occupancy=0;
+  double* occupancy_probability;
   int num_valid_spikes=0;
   double sparsity_den=0;
   double sparsity_num=0;
   double sparsity_den_sum=0;
   double sparsity_num_sum=0;
-  occupency_probability = new  double[map_size];
+  occupancy_probability = new  double[map_size];
   // get a map with occupancy probability
   for (int i = 0; i < map_size; i++)
     {
       if (occ_map[i] == -1.0)
 	{
-	  occupency_probability[i] = -1.0;
+	  occupancy_probability[i] = -1.0;
 	}
       else
 	{
-	  occupency_probability[i] = occ_map[i];
-	  total_occupency = total_occupency + occ_map[i];
+	  occupancy_probability[i] = occ_map[i];
+	  total_occupancy = total_occupancy + occ_map[i];
 	} 
     }
   for (int i = 0; i < map_size; i++)
     {
       if (occ_map[i] != -1.0)
 	{
-	  occupency_probability[i] = occupency_probability[i]/ total_occupency;
+	  occupancy_probability[i] = occupancy_probability[i]/ total_occupancy;
   	} 
     }
   for (int i = 0; i < res_lines; i++)
@@ -3519,7 +3519,7 @@ double sparsity_score(string prog_name,
 
   for (int i = 0; i < map_size; i++)
     {
-      if(occupency_probability[i] != -1.0 && fr_map[i] !=-1.0)
+      if(occupancy_probability[i] != -1.0 && fr_map[i] !=-1.0)
 	{
 	  if (fr_map[i] == 0)
 	    {
@@ -3528,15 +3528,15 @@ double sparsity_score(string prog_name,
 	    }
 	  else
 	    { 
-	      sparsity_num=occupency_probability[i]*fr_map[i];
-	      sparsity_den=occupency_probability[i]*(fr_map[i]*fr_map[i]);
+	      sparsity_num=occupancy_probability[i]*fr_map[i];
+	      sparsity_den=occupancy_probability[i]*(fr_map[i]*fr_map[i]);
 	    }
 	  sparsity_num_sum=sparsity_num_sum+sparsity_num;
 	  sparsity_den_sum=sparsity_den_sum+sparsity_den;
 	}
       sparsity_score=(sparsity_num_sum*sparsity_num_sum)/sparsity_den_sum;
     }
-  delete[] occupency_probability;
+  delete[] occupancy_probability;
   return sparsity_score;
 }
 
@@ -3741,9 +3741,9 @@ void create_place_firing_maps(string prog_name,
 		 end_interval,
 		 interval_lines);
   ///////////////////////////////////////////////////////////////////////////
-  ///        get the occupency map                                       ////
+  ///        get the occupancy map                                       ////
   ///////////////////////////////////////////////////////////////////////////
-  occupency_map(num_bins_x,
+  occupancy_map(num_bins_x,
 		num_bins_y, 
 		pixels_per_bin_x,
 		pixels_per_bin_y,
@@ -3756,7 +3756,7 @@ void create_place_firing_maps(string prog_name,
 		end_interval,
 		interval_lines,
 		res_samples_per_whl_sample );
-  // smooth the occupency map
+  // smooth the occupancy map
   smooth_double_gaussian(prog_name,occ_map,num_bins_x, num_bins_y, smoothing_factor,-1.0);
 
   ///////////////////////////////////////////////////////////////////////////
@@ -4121,7 +4121,7 @@ int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_
 int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_map,double* one_place_field, int num_x_bins_shift)
 {
   /* 
-     function to shift the valid firing rate bins to a different location within valid position in the occupency map.
+     function to shift the valid firing rate bins to a different location within valid position in the occupancy map.
 
      will use circular borders (end is beginning) in the x direction
 
@@ -4146,13 +4146,13 @@ int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_m
   int found;
   
   shifted_map=new double [total_bins];
-  range_x_for_rows = new int [num_bins_y]; // get the range of valid bins for each row in the occupency map 
+  range_x_for_rows = new int [num_bins_y]; // get the range of valid bins for each row in the occupancy map 
   start_x_for_rows = new int [num_bins_y];
   end_x_for_rows = new int [num_bins_y] ;
   
   // set all bins to -1 in the shifted map
   set_array_to_value (shifted_map, total_bins, -1);
-  // set all bins that are not -1 in occupency map to 0
+  // set all bins that are not -1 in occupancy map to 0
   for(int i = 0; i < total_bins; i++)
     {
       if(occ_map[i]!=-1)
@@ -4168,7 +4168,7 @@ int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_m
       end_x_for_rows[y]=0;
       range_x_for_rows[y]=0;
       found=0;
-      // find first valid occupency value, last valid occupency value and range
+      // find first valid occupancy value, last valid occupancy value and range
       for(int x = 0; x < num_bins_x;x++) 
 	{
 	  if(occ_map[get_index_from_x_and_y_bin(num_bins_x, num_bins_y, x,y)]!=-1)

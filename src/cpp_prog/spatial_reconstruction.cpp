@@ -16,7 +16,7 @@ Purpose:make prediction of the animal location based
 
         The prediction is based on a model 
         This model is composed of the firing maps of all the cells 
-        and the occupency map. If the phase of the spike is also used,
+        and the occupancy map. If the phase of the spike is also used,
         the firing map of each cell is divided according to the phase.
 
         By default, all the session is used to create the model.
@@ -301,8 +301,8 @@ int main(int argc, char *argv[])
   int cycle_lines;
 
   // pointers to arrays to store the different maps
-  double* occ_map; // occupency map
-  double* occ_probability_map; // occupency map in probability
+  double* occ_map; // occupancy map
+  double* occ_probability_map; // occupancy map in probability
   double* p_n_x;
   double* reconstruction_probability_map; // probability for each spatial location
   double* sum_reconstruction_probability_map;
@@ -775,7 +775,7 @@ int main(int argc, char *argv[])
   x_spike = new double[res_lines];
   y_spike = new double[res_lines];
   phase_spike = new double [res_lines];
-  occ_probability_map = new double [total_bins]; // occupency map in probability
+  occ_probability_map = new double [total_bins]; // occupancy map in probability
   reconstruction_probability_map = new double [total_bins]; // probability for each spatial location
   p_n_x=new double [total_bins]; // probability for each spatial location
   num_spikes_in_window = new int[num_predictors];
@@ -910,7 +910,7 @@ int main(int argc, char *argv[])
               res,
               res_lines,
               phase_spike);
-  occupency_map(num_bins_x,
+  occupancy_map(num_bins_x,
 		num_bins_y, 
 		pixels_per_bin_x,
 		pixels_per_bin_y,
@@ -923,7 +923,7 @@ int main(int argc, char *argv[])
 		interval_x_model_end_interval,
 		interval_x_model_lines,
 		res_samples_per_whl_sample );
-  // smooth the occupency map
+  // smooth the occupancy map
   smooth_double_gaussian(prog_name,occ_map, num_bins_x, num_bins_y, smoothing_factor, -1.0);
   if (with_z_opt)
     {
@@ -933,7 +933,7 @@ int main(int argc, char *argv[])
 	    sum_reconstruction_probability_map[i]=-1;
 	}
     }
-  // transform occupency map in probability map
+  // transform occupancy map in probability map
   score_to_probability(prog_name,
 		       occ_map,
 		       occ_probability_map,

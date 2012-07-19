@@ -717,11 +717,11 @@ int main(int argc, char *argv[])
 	 // set the map pointers
 	 one_occ_histo = occ_histo;
 	 // occ map
-	 occupency_histogram(num_bins_x, // num of bins x
+	 occupancy_histogram(num_bins_x, // num of bins x
 			     pixels_per_bin,
 			     x_whl_cell, 
 			     whl_lines, // num lines in whl data
-			     one_occ_histo, // occupency map
+			     one_occ_histo, // occupancy map
 			     ms_per_sample, // ms per sample for whl data
 			     start_interval, // starts of the intervals in res value
 			     end_interval, // ends of intervals in res value
@@ -827,11 +827,11 @@ int main(int argc, char *argv[])
 	 one_occ_map = occ_map + (total_bins*i);
 	 one_place_field = all_place_fields + (i*total_bins);
 	 // occ map
-	 occupency_histogram(num_bins_x, // num of bins x
+	 occupancy_histogram(num_bins_x, // num of bins x
 			     pixels_per_bin,
 			     x_whl_cell, 
 			     whl_lines, // num lines in whl data
-			     one_occ_histo, // occupency map
+			     one_occ_histo, // occupancy map
 			     ms_per_sample, // ms per sample for whl data
 			     start_interval, // starts of the intervals in res value
 			     end_interval, // ends of intervals in res value
@@ -1155,18 +1155,18 @@ int main(int argc, char *argv[])
 	 one_place_field = all_place_fields + (i*total_bins);
 	 
 	 // occ map
-	 occupency_histogram(num_bins_x, // num of bins x
+	 occupancy_histogram(num_bins_x, // num of bins x
 			     pixels_per_bin,
 			     x_whl_cell, 
 			     whl_lines, // num lines in whl data
-			     one_occ_histo, // occupency map
+			     one_occ_histo, // occupancy map
 			     ms_per_sample, // ms per sample for whl data
 			     start_interval, // starts of the intervals in res value
 			     end_interval, // ends of intervals in res value
 			     interval_lines, // number of intervals
 			     res_samples_per_whl_sample,
 			     1); // because no repetition on the position axis
-	 // smooth occupensy map
+	 // smooth occupansy map
 	 smooth_double_gaussian(prog_name,
 				one_occ_histo,
 				num_bins_x,

@@ -203,7 +203,7 @@ int main(int argc, char *argv[])
       cerr <<"option -i, then give the name of a file with a list of intervals\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
-	   <<"the spikes and occupency outside the time intervals are removed.\n";
+	   <<"the spikes and occupancy outside the time intervals are removed.\n";
       cerr <<"option -a, print the spatial autocorrelation\n";
       cerr <<"option -d, print the spatial autocorrelation without detected fields\n";
       cerr <<"option -p, print the location of 6 detected peaks closer to the center of autocorrelation map\n"

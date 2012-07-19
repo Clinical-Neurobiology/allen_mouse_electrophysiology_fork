@@ -206,12 +206,12 @@ int main(int argc, char *argv[])
       cerr <<"option -z, print the time in the overlapping field between all possible pairs of maps\n";
       cerr <<"option -e, print a map with the peak firing rate pixel in the middle of the map, twice the size of normal map\n";
       cerr <<"option -l, print the mean distance between peak firing rate location and the spikes\n";
-      cerr <<"option -u, print the occupency map\n";
+      cerr <<"option -u, print the occupancy map\n";
       cerr <<"option -j, print detected borders\n";
       cerr <<"option -k, print border score, modified from Solstad 2008 in Science\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
-	   <<"the spikes and occupency outside the time intervals are removed.";
+	   <<"the spikes and occupancy outside the time intervals are removed.";
       cerr << "output: cellno x y firingrate\n\n";
       cerr << "output with -f, a line for each field:cellno mean_x mean_y radius_in_px max_fr num_bins proportion_of_env\n";
       cerr << "you gave:\n";
@@ -562,7 +562,7 @@ int main(int argc, char *argv[])
 	}
     }
 
-  if (with_u_opt==true) // print the occupency map
+  if (with_u_opt==true) // print the occupancy map
     {
       for(int x = 0; x < num_bins_x; x++)
 	{
@@ -577,13 +577,13 @@ int main(int argc, char *argv[])
 
   if (with_m_opt==true) // print clu info_score sparsity fr_at_peak for each map
     {
-      // get the total occupency time
-      double occupency_total_time=0;
+      // get the total occupancy time
+      double occupancy_total_time=0;
       for (int i = 0; i < total_bins; i++)
 	{
 	  if (occ_map[i]!=-1.0)
 	    {
-	      occupency_total_time=occupency_total_time+occ_map[i];
+	      occupancy_total_time=occupancy_total_time+occ_map[i];
 	    } 
 	}
       
@@ -623,7 +623,7 @@ int main(int argc, char *argv[])
   if (with_f_opt==true) // do the field detection for the map and then output the data relative to fields
     {
       int valid_bins = 0;
-      // get number of bins not at -1 in occupency map
+      // get number of bins not at -1 in occupancy map
       for (int i = 0; i < total_bins; i++)
 	{
 	  if (occ_map[i]!=-1.0)
@@ -952,7 +952,7 @@ int main(int argc, char *argv[])
   
   if(with_j_opt==true||with_k_opt==true)// border code
     {
-      // 1 identify the borders in the occupency map
+      // 1 identify the borders in the occupancy map
       border_map = new int[total_bins]; // map
       border_x = new int [total_bins]; // list of x index for border bins
       border_y = new int [total_bins]; // list of y index for border bins

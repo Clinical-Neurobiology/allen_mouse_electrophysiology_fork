@@ -168,7 +168,7 @@ int main(int argc, char *argv[])
       cerr <<"option -w, then give the number of res samples per whl sample\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
-	   <<"the spikes and occupency outside the time intervals are removed.";
+	   <<"the spikes and occupancy outside the time intervals are removed.";
       cerr << "output: cellno x y firingrate\n\n";
       cerr << "output with -f, a line for each field:cellno mean_x mean_y radius_in_px max_fr num_bins proportion_of_env\n";
       cerr << "you gave:\n";

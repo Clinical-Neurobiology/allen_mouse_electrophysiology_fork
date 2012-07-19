@@ -154,7 +154,7 @@ int main(int argc, char *argv[])
       cerr <<"option -n, normalize the peak firing rate of each map to 1\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
-	   <<"the spikes and occupency outside the time intervals are removed.";
+	   <<"the spikes and occupancy outside the time intervals are removed.";
       cerr << "output: cellno x y firingrate\n\n";
       cerr << "you gave:\n";
       for (int i = 0; i < argc; i++)
@@ -418,10 +418,10 @@ int main(int argc, char *argv[])
 		 interval_lines);
 
   ///////////////////////////////////////////////////////////////////////////
-  ///        get the occupency map                                       ////
+  ///        get the occupancy map                                       ////
   ///////////////////////////////////////////////////////////////////////////
   occ_map = new double[total_bins];
-  occupency_histogram(num_bins_x,
+  occupancy_histogram(num_bins_x,
 		      pixels_per_bin_x,
 		      x_whl,
 		      whl_lines,
@@ -432,7 +432,7 @@ int main(int argc, char *argv[])
 		      interval_lines,
 		      res_samples_per_whl_sample,
 		      1);
-  // smooth occupensy map
+  // smooth occupansy map
   smooth_double_gaussian(prog_name,occ_map, num_bins_x,smoothing_factor,-1.0);
 
 
@@ -657,12 +657,12 @@ int main(int argc, char *argv[])
 			     res_lines,
 			     x_spike,
 			     res_samples_per_whl_sample);
-	      // make an occupency map in the field
-	      occupency_histogram(num_bins_field, // num of bins x
+	      // make an occupancy map in the field
+	      occupancy_histogram(num_bins_field, // num of bins x
 				  pixels_per_bin_field,
 				  x_whl_cell, 
 				  whl_lines, // num lines in whl data
-				  occ_map_field, // occupency map
+				  occ_map_field, // occupancy map
 				  ms_per_sample, // ms per sample for whl data
 				  start_interval, // starts of the intervals in res value
 				  end_interval, // ends of intervals in res value
@@ -670,7 +670,7 @@ int main(int argc, char *argv[])
 				  res_samples_per_whl_sample,
 				  1); // because no repetition on the position axis
 	      
-	      // smooth occupensy map
+	      // smooth occupansy map
 	      smooth_double_gaussian(prog_name,occ_map_field, num_bins_field,3,-1.0);
 	      
 	      create_place_field_linear(num_bins_field,
