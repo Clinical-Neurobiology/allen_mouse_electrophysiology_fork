@@ -16,7 +16,7 @@
 #			g <genotype> = all sessions from the animals with a given genotype
 #	                f <file_extention> = sessions for which a file is missing
 #                      t <usec per sample> = sessions with that sampling rate
-#                     l <oscillation_phase> = separated with underscore
+#                     l <laser_code> = search for session with a given code in the $1.stimulation
 #
 # Author: Kevin Allen
 # Date: 22.10.2009
@@ -79,7 +79,7 @@ do
 	    lval="$OPTARG";;
 	*)  echo $0 list the sessions with some characteristics >&2
 	    echo Usage: $0 [-a] [-c] [-k] [-n] [-s] [-r value] [-i] [-e value] [-g value] [-f value][-l value]>&2
-	    echo "-a = all; -c = clustered; -n = not clustered; -s = to smprocnew (no resofs file); -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -g with a genotype; -f sessions without a file (extention); -i change the -r option to include all region that contains the letters given; -t <usec per sample> to list sessions with that sampling rate, -l <osc-phase> to list sessions with stimulation with oscillations at a given phase (for example theta_90, separate both with underscore), -h only sessions for which the bindata is a local disk" >&2
+	    echo "-a = all; -c = clustered; -n = not clustered; -s = to smprocnew (no resofs file); -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -g with a genotype; -f sessions without a file (extention); -i change the -r option to include all region that contains the letters given; -t <usec per sample> to list sessions with that sampling rate, -l <osc-phase> to list sessions with a given stimulation; -h only sessions for which the bindata is a local disk" >&2
             exit 2;;
     esac
 done
@@ -89,7 +89,7 @@ then
     echo $0 list the sessions with some characteristics >&2
     echo "$0 needs at least 1 option" >&2
     echo "Usage: $0 [-a] [-c] [-n] [-k] [-s] [-t] [-r value] [-e value] [-g value] args" >&2
-    echo "-a = all; -c = clustered; -n = not clustered;  -s = to smprocnew;  -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -g with a genotype; -f sessions without a file (extention); -t <usec per sample> to list sessions with that sampling rate; -l <type-phase> to list session with a given stimulation type, -h only sessions for which the bindata is a local disk" >&2
+    echo "-a = all; -c = clustered; -n = not clustered;  -s = to smprocnew;  -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -g with a genotype; -f sessions without a file (extention); -t <usec per sample> to list sessions with that sampling rate; -l <stimulation_type> to list session with a given stimulation type, -h only sessions for which the bindata is a local disk" >&2
     exit 1
 fi
 
@@ -402,8 +402,6 @@ fi
 ## laser stimulation info is in the $ses.stimulation file
 if [ ! -z "$lflag" ]
 then
-    oscillation=`echo $lval | cut -d "_" -f 1`
-    phase=`echo $lval | cut -d "_" -f 2`
     ## list all directories that ends with digit
     cat /tmp/$$.dir |
     while read sub
@@ -417,7 +415,7 @@ then
 		cd $ses
 		if [ -e $ses.stimulation ] # if stimulation file exists
 		then
-		    if grep "^$oscillation $phase" $ses.stimulation > /dev/null # if osci and phase are in stimulation file
+		    if grep "$lval" $ses.stimulation > /dev/null 
 		    then
 			echo $ses
 		    fi
@@ -432,9 +430,6 @@ then
 	fi
     done > /tmp/l.$$
 fi
-
-
-
 
 ## if option l for laser stimulation
 ## laser stimulation info is in the $ses.stimulation file

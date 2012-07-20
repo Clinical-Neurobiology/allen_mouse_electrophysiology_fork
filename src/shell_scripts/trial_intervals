@@ -1,6 +1,5 @@
 #! /bin/sh
-
-# GOAL: print the beginning and end of each session of a recording day
+# GOAL: print the beginning and end of each trial of a recording session
 # arg : filebase
 #
 #  
@@ -24,7 +23,7 @@ do
 	s) sflag=1
 	    stimulation="$OPTARG";;
 	
-	[?])  echo "$0 takes -e or -tas option" >&2
+	[?])  echo "$0 takes a few options" >&2
 	    echo "-e = give the environement" >&2
 	    echo "-t = give the trial number" >&2
 	    echo "-s = give the stimulation type" >&2
@@ -37,9 +36,9 @@ shift $((OPTIND-1))
 if [ "$#" != "1" ]
 then
     echo "$0 need arg filebase"  >&2
-    echo "-e = give the environement" >&2
-    echo "-t = give the trial number" >&2
-    echo "-s = give the stimulation type" >&2
+    echo "-e env_code = print intervals for a given environment (using .desen)" >&2
+    echo "-t no = print intervals for a given trial" >&2
+    echo "-s stimulation_code = print intervals for a given type of stimulation (using .stimulation)" >&2
     exit 1
 fi
 
@@ -77,8 +76,6 @@ then
     echo "$0, can't work with -s and -t at the same time" >&2
     exit 1
 fi
-
-
 
 ## get all trial intervals
 cat $1.resofs | awk 'BEGIN{pre=0}{print pre,$1}{pre=$1}' > /tmp/inter.$$
