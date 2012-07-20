@@ -1,0 +1,133 @@
+#! /bin/sh
+
+# GOAL: print the beginning and end of each session of a recording day
+# arg : filebase
+#
+#  
+############################################################################
+# check for needed files, exit if files are missing                       #
+############################################################################
+eflag=""
+tflag=""
+sflag=""
+env="xy"
+trial="0"
+stimulation=""
+
+while getopts s:t:e: name
+do
+    case $name in
+	e) eflag=1
+	    env="$OPTARG";;
+	t)  tflag=1
+	    trial="$OPTARG";;
+	s) sflag=1
+	    stimulation="$OPTARG";;
+	
+	[?])  echo "$0 takes -e or -tas option" >&2
+	    echo "-e = give the environement" >&2
+	    echo "-t = give the trial number" >&2
+	    echo "-s = give the stimulation type" >&2
+            exit 1;;
+    esac
+done
+shift $((OPTIND-1))
+
+
+if [ "$#" != "1" ]
+then
+    echo "$0 need arg filebase"  >&2
+    echo "-e = give the environement" >&2
+    echo "-t = give the trial number" >&2
+    echo "-s = give the stimulation type" >&2
+    exit 1
+fi
+
+if [ ! -e $1.resofs ]
+then
+    echo "$0 file is missing" >&2
+    exit 1
+fi
+
+if [ ! -z "$eflag" ]
+then
+    if [ ! -e $1.desen ]
+    then
+	echo "$0 file is missing" >&2
+	exit 1
+    fi
+fi 
+
+if [ ! -z "$sflag" ] 
+then
+    if [ ! -e $1.stimulation ]
+    then
+	echo "$0 needs file $1.stimulation" >&2
+	exit 1
+    fi
+fi
+
+if [ "$eflag" = 1 ] &&  [ "$tflag" = 1 ] 
+then 
+    echo "$0, can't work with -e and -t at the same time" >&2
+    exit 1
+fi
+if [ "$sflag" = 1 ] &&   [ "$tflag" = 1 ] 
+then 
+    echo "$0, can't work with -s and -t at the same time" >&2
+    exit 1
+fi
+
+
+
+## get all trial intervals
+cat $1.resofs | awk 'BEGIN{pre=0}{print pre,$1}{pre=$1}' > /tmp/inter.$$
+
+if [ ! -z "$eflag" ]  ## only keep the intervals in a given environment
+then
+    cat $1.desen | cut -d " " -f 1 > /tmp/env.$$
+    num_trials=`cat /tmp/env.$$ |  grep "^$env"  | wc -l`
+    if [ "$num_trials" = "0" ] 
+    then
+	echo "$0, there is no trial in that environment">&2
+	exit 1
+    fi
+    paste -d " " /tmp/env.$$ /tmp/inter.$$ | grep "^$env " | cut -d " " -f 2,3 > /tmp/ti.$$
+    mv /tmp/ti.$$ /tmp/inter.$$
+fi
+
+if [ ! -z "$tflag" ] ## print the xth interval
+then
+    num_trials=`cat /tmp/inter.$$ | wc -l`
+    if [ "$trial" -gt "$num_trials" ] 
+    then
+	echo "$0, $trial is greater than the number of trials, $num_trials">&2
+	exit 1
+    fi
+    cat /tmp/inter.$$ | head -n $trial  | tail -n 1 > /tmp/ti.$$
+    mv /tmp/ti.$$ /tmp/inter.$$
+fi
+
+if [ ! -z "$sflag" ]  ## print the interval with given stimulation type
+then
+    cat $1.stimulation | cut -d " " -f 1 > /tmp/stimulation.$$
+    num_trials=`cat /tmp/stimulation.$$ |  grep "^$stimulation"  | wc -l`
+    if [ "$num_trials" = "0" ] 
+    then
+	echo "$0, there is no trial with that stimulation">&2
+	exit 1
+    fi
+    paste -d " " /tmp/stimulation.$$ /tmp/inter.$$ | grep "^$stimulation " | cut -d " " -f 2,3 > /tmp/ti.$$
+    mv /tmp/ti.$$ /tmp/inter.$$
+fi
+
+
+if [ ! -s /tmp/inter.$$ ] 
+then
+    echo "$0 has not found any interval" >&2
+    exit 1
+fi
+
+cat /tmp/inter.$$
+
+rm /tmp/*.$$
