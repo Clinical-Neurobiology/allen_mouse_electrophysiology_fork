@@ -28,7 +28,7 @@ done
 
 
 ## get the list of sessions
-cat $1.par | grep ^[jk] > ses
+cat $1.par | grep ^[[:alpha:]] > ses
 
 
 ##################################################
