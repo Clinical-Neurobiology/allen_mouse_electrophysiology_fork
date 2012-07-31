@@ -30,6 +30,7 @@ shift $((OPTIND-1))
 if [ $# != "1" ]
 then
     echo "$0 needs 1 arg which are filebase of recording day" >&2
+    echo "-t = give the threshold power in std (7 by default)" >&2
     exit 1
 fi
 
