@@ -74,7 +74,7 @@ ref_channel=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 2`
 to_skip=3
 ## get the list of tetrodes in ca1
 cat $1.par | head -n $((to_skip+$num_tetrodes)) | tail -n $num_tetrodes | cut -d " " -f 2 | awk 'BEGIN{no=1}{print no,$1} {no=no+1}' > /tmp/channel_list.$$
-paste -d " " $1.desel /tmp/channel_list.$$ | grep "^$brain_region$" | cut -d " " -f 2,3 > /tmp/a; mv /tmp/a /tmp/channel_list.$$
+paste -d " " $1.desel /tmp/channel_list.$$ | grep "^$brain_region " | cut -d " " -f 2,3 > /tmp/a; mv /tmp/a /tmp/channel_list.$$
 
 if [ ! -s /tmp/channel_list.$$ ]
 then
