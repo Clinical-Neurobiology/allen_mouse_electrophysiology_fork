@@ -29,11 +29,12 @@ int main(int argc, char *argv[])
 {
   bool with_c_opt=false;
   bool with_e_opt=false;
+  bool with_f_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=2;
   int non_opt_arguments; // given by the user
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "ce")) != -1)
+  while ((opt=getopt(argc, argv, "cef")) != -1)
     {
       switch (opt)
 	{
@@ -47,7 +48,11 @@ int main(int argc, char *argv[])
 	    with_e_opt=true;
 	    break;
 	  }
-
+	case  'f':
+	  {
+	    with_f_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -65,6 +70,7 @@ int main(int argc, char *argv[])
       cerr << argv[0] << " file1 file2" << '\n';
       cerr << "opt c: for each time stamp of file1, print the closest time stamp of file2, both files have only one column\n" ;
       cerr << "opt e: print the intervals for which an event is within the interval, file_1 has one column, file_2 has two columns\n";
+      cerr << "opt f: print the event for which an event is within the interval, file_1 has one column, file_2 has two columns\n";
       cerr << "you gave " << non_opt_arguments << " arguments\n";
       return (1);
     }
@@ -81,6 +87,14 @@ int main(int argc, char *argv[])
   if (with_c_opt==true&& with_e_opt==true)
     {
       cerr << prog_name << ": you can't use both -e and -c at the same time\n";
+    }
+  if (with_f_opt==true&& with_e_opt==true)
+    {
+      cerr << prog_name << ": you can't use both -e and -f at the same time\n";
+    }
+  if (with_c_opt==true&& with_f_opt==true)
+    {
+      cerr << prog_name << ": you can't use both -f and -c at the same time\n";
     }
 
  // read one file 
@@ -100,7 +114,7 @@ int main(int argc, char *argv[])
     {
       return 1;
     }
-  if (with_e_opt==false)
+  if (with_e_opt==false && with_f_opt==false)
     {
       event_2 = new int[file_2_lines];
       if(! read_one_column_file(prog_name, file_2_name, event_2,file_2_lines))
@@ -175,10 +189,25 @@ int main(int argc, char *argv[])
 	}
     }
 
+  if(with_f_opt)
+    {
+      // for each interval, print if there is an event within
+      for (int i=0; i < file_2_lines; i++)
+	{
+	  for (int j=0; j < file_1_lines;j++)
+	    {
+	      if(event_1[j]>start[i]&&event_1[j]<end[i])
+		{
+		  cout << event_1[j] << '\n';
+		}
+	    }
+	}
+    }
+
 
 
   delete[] event_1;
-  if (with_e_opt==false)
+  if (with_e_opt==false&&with_f_opt==false)
     {
       delete[] event_2;
     }
