@@ -199,7 +199,7 @@ bool check_data_chronology(string prog_name, int* data, int num_lines)
 	  if (previous_data>data[i])
 	    {
 	      // print a warning and return false
-	      cerr << prog_name << " data not chronologically sorted\n";
+	      cerr << prog_name << " data not chronologically sorted at index " << i << "\n";
 	      return false;
 	    }
 	  previous_data=data[i];

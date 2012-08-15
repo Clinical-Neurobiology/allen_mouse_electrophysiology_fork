@@ -190,6 +190,14 @@ int main(int argc, char *argv[])
       delete[] res;
       return 1;
     }
+  // check chronology in res data //
+  if(! check_data_chronology(prog_name, res, res_lines))
+    {
+      delete[] res;
+      return 1;
+    }
+
+
   ////////////////////////////////////////////
   //////////////// read the clu file//////////
   ////////////////////////////////////////////
@@ -278,7 +286,8 @@ int main(int argc, char *argv[])
       start_interval = new  int[interval_lines];
       end_interval = new int [interval_lines];
       start_interval[0]= 0;
-      end_interval[0] = res[res_lines-1] + 1; // get the largest res value and add 1 to analys all spikes
+      end_interval[0] = res[res_lines-1] + 1; // get the largest value in the res file
+      
     }
   if(! check_interval_chronology(prog_name,interval_lines,start_interval,end_interval))
     {
@@ -303,7 +312,6 @@ int main(int argc, char *argv[])
 			  res,
 			  start_interval_index,
 			  end_interval_index);
-
   ////////////////////////////////////////////////////////////////
   ////////////////////////////////////////////////////////////////
   //// for each pair of cells, create an histogram for cofiring //
@@ -329,6 +337,7 @@ int main(int argc, char *argv[])
 
 	  /// for every pair find the cofiring events
 	  one_histo=histo + (data_point*i);
+	  cerr << "calculate histogram " << interval_lines << " " << start_interval_index[0] << " " << end_interval_index[0] << "\n";
 	  crosscorrelation(pair1[i], // cell of interest1
 			   pair2[i], // cell of interest2
 			   clu,  

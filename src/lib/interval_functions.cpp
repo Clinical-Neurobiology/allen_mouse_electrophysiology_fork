@@ -1226,7 +1226,7 @@ bool res_index_for_intervals(string prog_name,
 	    }
 	}
       interval_lines=interval_lines-invalid_int;
-      if (invalid_int>20)
+      if (invalid_int>0)
 	{
 	  // this assumes that the intervals are chronologically ordered
 	  cerr << prog_name << ", start or end of interval after the largest res value\n"

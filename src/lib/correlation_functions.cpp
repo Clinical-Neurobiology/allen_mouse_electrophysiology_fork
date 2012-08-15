@@ -1254,7 +1254,6 @@ void crosscorrelation(int clu_no1, // cell of interest1
 		    {
 		      time_diff = res[k] - res[j];
 		      index = (int)(time_diff/interval + histo_size/2);
-		      
 		      assert (index >= 0 && index < histo_size);
 		      histo[index]++;
 		    }
