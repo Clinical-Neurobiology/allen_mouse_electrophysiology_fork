@@ -523,7 +523,7 @@ int main(int argc, char *argv[])
 	  double second_half_duration;
 	  // calculate baseline
 	  baseline=0;
-	  baseline=mean(baseline_size,wave);
+	  baseline=mean(baseline_size,wave); // mean of the first 15% of the wave
 	  
 	  // get the lowest value in the wave form (trough)
 	  trough=baseline;
@@ -535,7 +535,7 @@ int main(int argc, char *argv[])
 		  trough=wave[i];
 		}
 	    }
-	  amplitude=0-trough+baseline;
+	  amplitude=baseline-trough;
 	  // to calculate the width of spike, need the to know the voltage at which we want to calculate width
 	  threshold_amplitude=baseline-(amplitude*threshold_amplitude_proportion);
 	  
