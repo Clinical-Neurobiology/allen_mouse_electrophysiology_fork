@@ -23,9 +23,9 @@ do
     fi
 done
 
-window_size_ms=3
+window_size_ms=2
 number_spikes=250
-low_filter=500
+low_filter=250
 high_filter=5000
 sampling_rate_res=`get_sampling_rate_dat $1`
 divisor_to_microvolt=`get_divisor_to_microvolt $1`
@@ -71,10 +71,11 @@ do
 	echo 
 	## use bandpass filter to calculate the amplitude and duration of spike waveform
 	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -v | awk '{print '$wire',$0}'
-##	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -t > /tmp/wave.$wire.$$
-	##wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -v | awk '{print '$wire',$0}'
+	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -t > /tmp/wave.$wire.$$
+
 	## don't use bandpass filter to show the spike waveform, but normalize so that mean is 0
-	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -n -t > /tmp/wave.$wire.$$
+##	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -v | awk '{print '$wire',$0}'
+##	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -n -t > /tmp/wave.$wire.$$
     done  > /tmp/wire.data.$$
     ## find the wire with highest amplitude
     max_amplitude=`cat /tmp/wire.data.$$ | cut -d " " -f 2 | stats max`

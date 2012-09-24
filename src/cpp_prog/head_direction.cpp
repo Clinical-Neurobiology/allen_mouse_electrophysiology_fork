@@ -106,7 +106,7 @@ int main(int argc, char *argv[])
       cerr <<"head_dir_whl file should contain the head direction of the animal, one or three columns (last column will be used";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
-	   <<"the spikes and occupancy outside the time intervals are removed.";
+	   <<"the spikes and occupancy outside the time intervals are removed.\n";
       cerr << "output: cellno deg firingrate\n\n";
       cerr << "you gave:\n";
       for (int i = 0; i < argc; i++)

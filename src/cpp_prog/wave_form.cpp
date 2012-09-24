@@ -238,21 +238,24 @@ int main(int argc, char *argv[])
     }
   if (with_v_opt)
     { // option for spike amplitude and duration
-      if(window_size_ms<3)
+      
+      if(window_size_ms<2)
 	{
-	  cerr << prog_name << ": window_size_ms should be larger than 3 when using -v option, now is " << window_size_ms << "\n";
+	  // you need at least 2 ms to get some time outside the spike to establish the baseline.
+	  cerr << prog_name << ": window_size_ms should not be smaller than 3 when using -v option, now is " << window_size_ms << "\n";
 	  return 1;
 	}
       if(with_l_opt==false)
-	{
-	  cerr << prog_name << ": you should use a high pass filter to calculate the spike amplitude and duration\n";
-	  return 1;
-	}
+      	{
+      	  // Why is that? Most likely because if there is phase locking to some oscillation the asymetry of the spike will be misleading
+      	  cerr << prog_name << ": you should use a high pass filter to calculate the spike amplitude and duration\n";
+      	  return 1;
+      	}
       if(low_band_pass<80)
-	{
-	  cerr << prog_name << ": low_band_pass should be at least 80 Hz to calculate the spike amplitude and duration\n";
-	  return 1;
-	}
+      	{
+      	  cerr << prog_name << ": low_band_pass should be at least 80 Hz to calculate the spike amplitude and duration\n";
+      	  return 1;
+      	}
       if(with_s_opt==true)
 	{
 	  cerr << prog_name << ": you should probably not use -s with -v\n";
@@ -500,7 +503,7 @@ int main(int argc, char *argv[])
 		}
 	    }
 	}
-      if(with_v_opt==true) // print spike amplitude and spike duration 
+      if(with_v_opt==true) // print spike amplitude, spike duration and asymetry
 	{
 	  double baseline_proportion=.15; // proportion of window
 	  double baseline; // mean of beginning of window
@@ -535,25 +538,36 @@ int main(int argc, char *argv[])
 		  trough=wave[i];
 		}
 	    }
-	  amplitude=baseline-trough;
+	  amplitude=baseline-trough; // example: 50-(-50)=100 
 	  // to calculate the width of spike, need the to know the voltage at which we want to calculate width
 	  threshold_amplitude=baseline-(amplitude*threshold_amplitude_proportion);
 	  
 	  // find the index of threshold before trough
 	  int index = trough_index;
+	  double interpolation_start = 0; // proportion of a bin to add if we interpolate to the threshold
+	  double interpolation_end = 0;
 	  while(index>0 && wave[index]<threshold_amplitude)
 	    index--;
 	  start_spike_index=index;
-	  
+	  if(index>0)
+	    {
+	      interpolation_start= (wave[index]-threshold_amplitude)/(wave[index]-wave[index+1]); // proportion of a bin to add
+	      interpolation_start=start_spike_index-interpolation_start;
+	    }
 	  // find the index of threshold after trough
 	  index = trough_index;
 	  while(index<window_size && wave[index]<threshold_amplitude)
 	    index++;
 	  end_spike_index=index;
-	  
-	  spike_duration=(end_spike_index-start_spike_index)*((double)window_size_ms/window_size);
-	  first_half_duration=(trough_index-start_spike_index)*((double)window_size_ms/window_size);
-	  second_half_duration=(end_spike_index-trough_index)*((double)window_size_ms/window_size);
+	  if(index<window_size-1)
+	    {
+	      interpolation_end=(wave[index]-threshold_amplitude)/(wave[index]-wave[index-1]); // proportion of a bin to add
+	      interpolation_end=end_spike_index-interpolation_end;
+	    }
+
+	  spike_duration=(interpolation_end-interpolation_start)*((double)window_size_ms/window_size);
+	  first_half_duration=(trough_index-interpolation_start)*((double)window_size_ms/window_size);
+	  second_half_duration=(interpolation_end-trough_index)*((double)window_size_ms/window_size);
 	  
 	  // calculate the peak amplitude asymmetry (a-b)/(a+b)
 	  // a and b being peak_from_baseline_pre and peak_from_baseline_post
@@ -576,7 +590,6 @@ int main(int argc, char *argv[])
 	    }
 	  peak_from_baseline_post=max-baseline;
 	  peak_amplitude_asymmetry=(peak_from_baseline_pre-peak_from_baseline_post)/(peak_from_baseline_pre+peak_from_baseline_post);
-	  
 	  cout << amplitude << " " << spike_duration << " " << first_half_duration << " " << second_half_duration << " " << peak_from_baseline_pre << " " << peak_from_baseline_post << " " << peak_amplitude_asymmetry << '\n';
 	}
     }
