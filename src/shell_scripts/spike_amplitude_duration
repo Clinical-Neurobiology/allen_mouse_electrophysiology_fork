@@ -25,7 +25,7 @@ done
 
 window_size_ms=3
 number_spikes=300
-low_filter=300
+low_filter=500
 high_filter=5000
 sampling_rate_res=`get_sampling_rate_dat $1`
 divisor_to_microvolt=`get_divisor_to_microvolt $1`
