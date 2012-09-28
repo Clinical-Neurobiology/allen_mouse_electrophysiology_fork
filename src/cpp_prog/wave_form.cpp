@@ -137,7 +137,7 @@ int main(int argc, char *argv[])
       cerr <<"Option -t, will output time_in_ms value\n";
       cerr <<"Option -s, the window will start at the event time\n";
       cerr <<"Option -d, give a number by which to divide the output to optain the wanted scale (e.g. mV)\n";
-      cerr <<"Option -v, print the spike amplitude and duration (ms) at 25% of maximum amplitude, duration before trough, duration after trough, peak from baseline before trough, peak from baseline after trough and peak amplitude asymmetry.\n";
+      cerr <<"Option -v, print the spike amplitude and duration (ms) at 25% of maximum amplitude, duration before trough, duration after trough, peak from baseline before trough, peak from baseline after trough, peak amplitude asymmetry, ms peak from baseline pre to trough and ms peak from baseline post to trough.\n";
       cerr <<"Option -f, works with a list of dat files\n";
       cerr <<"Option -e, print the number of events on which the mean wave form in calculated\n";
       cerr << "output: mean\n\n";
@@ -239,9 +239,9 @@ int main(int argc, char *argv[])
   if (with_v_opt)
     { // option for spike amplitude and duration
       
-      if(window_size_ms<2)
+      if(window_size_ms<3)
 	{
-	  // you need at least 2 ms to get some time outside the spike to establish the baseline.
+	  // you need at least 3 ms to get some time outside the spike to establish the baseline. 2 ms can lead to problem
 	  cerr << prog_name << ": window_size_ms should not be smaller than 3 when using -v option, now is " << window_size_ms << "\n";
 	  return 1;
 	}
@@ -515,7 +515,12 @@ int main(int argc, char *argv[])
 	  double max;
 	  double peak_from_baseline_pre;
 	  double peak_from_baseline_post;
-	  
+	  int index_peak_from_baseline_pre;
+	  int index_peak_from_baseline_post;
+	  double ms_peak_from_baseline_pre_to_trough;
+	  double ms_peak_from_baseline_post_to_trough;
+
+
 	  double threshold_amplitude_proportion = .25;
 	  double threshold_amplitude;
 	  int start_spike_index;
@@ -568,8 +573,9 @@ int main(int argc, char *argv[])
 	  spike_duration=(interpolation_end-interpolation_start)*((double)window_size_ms/window_size);
 	  first_half_duration=(trough_index-interpolation_start)*((double)window_size_ms/window_size);
 	  second_half_duration=(interpolation_end-trough_index)*((double)window_size_ms/window_size);
-	  
-	  // calculate the peak amplitude asymmetry (a-b)/(a+b)
+	  	  
+
+	  // calculate the peak amplitude asymmetry (a-b)/(|a|+|b|)
 	  // a and b being peak_from_baseline_pre and peak_from_baseline_post
 	  max=trough;
 	  for (int i =0; i < trough_index;i++)
@@ -577,6 +583,7 @@ int main(int argc, char *argv[])
 	      if(wave[i]>max)
 		{
 		  max=wave[i];
+		  index_peak_from_baseline_pre=i;
 		}
 	    }
 	  peak_from_baseline_pre=max-baseline;
@@ -586,11 +593,19 @@ int main(int argc, char *argv[])
 	      if(wave[i]>max)
 		{
 		  max=wave[i];
+		  index_peak_from_baseline_post=i;
 		}
 	    }
 	  peak_from_baseline_post=max-baseline;
-	  peak_amplitude_asymmetry=(peak_from_baseline_pre-peak_from_baseline_post)/(peak_from_baseline_pre+peak_from_baseline_post);
-	  cout << amplitude << " " << spike_duration << " " << first_half_duration << " " << second_half_duration << " " << peak_from_baseline_pre << " " << peak_from_baseline_post << " " << peak_amplitude_asymmetry << '\n';
+
+	  // time from trough to peak pre
+	  // time from trough to peak post
+	  ms_peak_from_baseline_pre_to_trough=(trough_index-index_peak_from_baseline_pre)*((double)window_size_ms/window_size);
+	  ms_peak_from_baseline_post_to_trough=(index_peak_from_baseline_post-trough_index)*((double)window_size_ms/window_size);
+	  peak_amplitude_asymmetry=(peak_from_baseline_pre-peak_from_baseline_post)/
+	    (sqrt(peak_from_baseline_pre*peak_from_baseline_pre)+sqrt(peak_from_baseline_post*peak_from_baseline_post));
+	  
+	  cout << amplitude << " " << spike_duration << " " << first_half_duration << " " << second_half_duration << " " << peak_from_baseline_pre << " " << peak_from_baseline_post << " " << peak_amplitude_asymmetry << " " << ms_peak_from_baseline_pre_to_trough << " " << ms_peak_from_baseline_post_to_trough << '\n';
 	}
     }
   if(with_e_opt==true)

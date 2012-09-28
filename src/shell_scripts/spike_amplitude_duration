@@ -23,9 +23,9 @@ do
     fi
 done
 
-window_size_ms=2
-number_spikes=250
-low_filter=250
+window_size_ms=3
+number_spikes=300
+low_filter=300
 high_filter=5000
 sampling_rate_res=`get_sampling_rate_dat $1`
 divisor_to_microvolt=`get_divisor_to_microvolt $1`
@@ -82,7 +82,7 @@ do
     wire=`cat /tmp/wire.data.$$ | awk '{if ($2=='$max_amplitude') print $1}'`
     ## make a file with the wave form in the session directory
     mv /tmp/wave.$wire.$$ $1.wave_form.$clu
-    cat /tmp/wire.data.$$ | grep "^$wire " | awk '{print $2,$3,$4,$5,$6,$7,$8}'
+    cat /tmp/wire.data.$$ | grep "^$wire " | awk '{print $2,$3,$4,$5,$6,$7,$8,$9,$10}'
 done  > $1.$ext
 
 #col vd in $1.$ext
@@ -93,5 +93,6 @@ done  > $1.$ext
 # 5 peak from baseline before trough
 # 6 peak from baseline after trough 
 # 7 peak amplitude assymetry
-
+# 8 time from peak from baseline before trough to trough
+# 9 time from peak from baseline after trough to trough
 rm /tmp/*.$$
