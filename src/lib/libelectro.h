@@ -345,6 +345,7 @@ void create_place_field_phase_band( int x_bins, int y_bins, int pixels_per_bin_x
 void create_place_field_linear( int x_bins, int pixels_per_bin,double *x_spike, int *clu,int res_lines,int target_cell,	double *occupancy_map,double *place_field,int num_repetitions);
 void create_spatio_temporal_map( int x_bins,int y_bins, int pixels_per_bin,int deg_per_bin,double *x_spike, double *deg_spike, int *clu, int res_lines, int target_cell, double *occupancy_map, double *map, int repetitions);
 void speed_from_whl(double* x_whl, double* y_whl, double* speed, int whl_lines, int look_back_max, int look_ahead_max, double px_per_cm, int res_sampling_rate, int res_samples_per_whl_sample);
+void speed_from_position(double* x, double* y, double* speed, int lines, int look_back_max, int look_ahead_max, double px_per_cm, double sampling_rate);
 void speed_from_whl(double* x_whl, double* speed, int whl_lines, int look_back_max, int look_ahead_max, double px_per_cm, int res_sampling_rate, int res_samples_per_whl_sample);
 double hux_heading(double delta_x, double delta_y); // depreciated
 void create_spatial_autocorrelation_map(string prog_name,double *one_place,double *one_auto, int x_bins_place_map,int y_bins_place_map,int x_bins_auto_map,int y_bins_auto_map,int min_for_correlation);

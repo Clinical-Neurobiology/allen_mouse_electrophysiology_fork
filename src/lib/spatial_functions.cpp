@@ -1459,6 +1459,93 @@ void speed_from_whl(double* x_whl,
    }
 }
 
+void speed_from_position(double* x, double* y, double* speed, int lines, int look_back_max, int look_ahead_max, double px_per_cm, double sampling_rate)
+{
+  int after_distance = 0;
+  int before_distance = 0;
+  int before_index=0;
+  int after_index=0;
+  double diff_x;
+  double diff_y;
+  double distance_px;
+  double distance_cm;
+  for (int i = 0; i < lines; i++)
+   {
+     if ( x[i] == -1.0 || y[i] == -1.0)
+       {
+	 speed[i]=-1.0;
+       }
+     else
+       {
+	 after_index=i;
+	 after_distance=0;
+	 before_index=i;
+	 before_distance=0;
+
+	 // look after except if the last value in whl
+	 if (i < lines-1)
+	   {
+	     // look if valid ok after
+	     do
+	       {
+		 after_index++;
+		 after_distance++;
+	       } while ((x[after_index] == -1.0) && 
+			(after_distance < look_ahead_max) &&
+			(after_index < lines));
+	   }
+	 // look before except if the first value in whl
+	 if ( i > 0)
+	   {
+	     // look if valid ok before
+	     do
+	       {
+		 before_index--;
+		 before_distance++;
+	       } while ((x[before_index] == -1.0) && 
+			(before_distance < look_back_max) &&
+			(before_index >= 0));
+	   }
+
+	  if(x[before_index] != -1.0 && x[after_index] != -1.0)
+	   {
+	     // get the distance between current and after
+	     diff_x = sqrt(pow((x[before_index] - x[after_index]),2)); // distance px x
+	     diff_y = sqrt(pow((y[before_index] - y[after_index]),2)); // distance px y
+	     distance_px = diff_x*diff_x + diff_y*diff_y; // pythagoras
+	     distance_px = sqrt(distance_px)/ (after_distance+before_distance); //  pythagoras + ahead or back
+	     distance_cm = distance_px/px_per_cm; // in cm
+	     speed[i] = distance_cm*sampling_rate;
+	   }
+	  else
+	    {
+	      speed[i] = -1.0;
+	    }
+       }
+   }  
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ///////////////////////////////////////////////
 // Function to get the speed from a whl file //
 ///////////////////////////////////////////////
