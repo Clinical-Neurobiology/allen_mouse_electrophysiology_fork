@@ -1621,24 +1621,6 @@ void speed_from_whl(double* x_whl,
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 double hux_heading(double delta_x, double delta_y)
 {
   /*********************mHux_Heading*************************************
