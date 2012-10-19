@@ -63,6 +63,7 @@ int main(int argc, char *argv[])
       cerr <<"Here is an example: "<< prog_name << " file_1 file_2 -v -1" << '\n';
       cerr << '\n';
       cerr << "This will do rank-sum test for independent samples\n";
+      cerr << "A bug was observed in the program, you should use R instead\n";
       cerr <<"option -v, then give the value that means invalid data point, by default this is -1\n";
       cerr <<"option -m, then will do a Wilcoxon Matched-Pairs Signed-Ranks Test\n";
       cerr <<"output:w w_prime n_1 n_2 p_one_tailed p_two_tailed\n";
@@ -74,6 +75,7 @@ int main(int argc, char *argv[])
 	}
       return (1);
     }
+  cerr << "A bug was observed in " << prog_name << ", you should use R instead\n";
   // variables for file names
   string file_1_name;
   string file_2_name;
