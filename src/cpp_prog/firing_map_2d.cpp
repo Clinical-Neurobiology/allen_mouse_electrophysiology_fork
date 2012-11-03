@@ -22,6 +22,21 @@ Date:11.09.2008
 #include "../../config.h"
 using namespace std;
 
+
+int myComparisonFunction(const void *x, const void *y) {
+  double dx, dy;
+  dx = *(double *)x;
+  dy = *(double *)y;
+  if (dx < dy) {
+    return -1;
+  } else if (dx > dy) {
+    return +1;
+  }
+  return 0;
+}
+
+
+
 /////////////////////////main function ///////////////////////
 int main(int argc, char *argv[])
 {
@@ -42,6 +57,7 @@ int main(int argc, char *argv[])
   bool with_u_opt=false;
   bool with_j_opt=false;
   bool with_k_opt=false;
+  bool with_O_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=6;
   int non_opt_arguments; // given by the user
@@ -55,8 +71,9 @@ int main(int argc, char *argv[])
   int res_sampling_rate=20000; // in Hz
   int res_samples_per_whl_sample=512; // relative to res sampling
   int correlation_type=0;// correlation for map similarity 0 : all data but -1, 1 removes bins when both cells are at -1
+  int number_pixels_with_O=1; // number of pixels outupt when using the -O option
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "s:w:c:i:x:y:t:p:fb:dmr:ozaelujk")) != -1)
+  while ((opt=getopt(argc, argv, "s:w:c:i:x:y:t:p:fb:dmr:ozaelujkO:")) != -1)
     {
       switch (opt)
 	{
@@ -171,8 +188,12 @@ int main(int argc, char *argv[])
 	    with_k_opt=true;
 	    break;
 	  }
-
-
+	case  'O':
+	  {
+	    with_O_opt=true;
+	    number_pixels_with_O=atoi(optarg);
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -209,6 +230,7 @@ int main(int argc, char *argv[])
       cerr <<"option -u, print the occupancy map\n";
       cerr <<"option -j, print detected borders\n";
       cerr <<"option -k, print border score, modified from Solstad 2008 in Science\n";
+      cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins needed is given as arg, if -1 is given, will output all bins of the map\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupancy outside the time intervals are removed.";
@@ -260,10 +282,16 @@ int main(int argc, char *argv[])
       cerr <<prog_name <<": correlation_type given with option -r should be 0 or 1\n";
       return(1);
     }
-
-  
-
-
+  if ( number_pixels_with_O < 1 && number_pixels_with_O != -1)
+    {
+      cerr << prog_name << ": number_pixels_with_O should be larger than 0 or set to -1\n";
+      return(1);
+    }
+  if (with_O_opt==true&& with_m_opt==true)
+    {
+      cerr << prog_name << ": option -O can't be used with -m\n";
+      return(1);
+    }
 
   // pointers to array for the data of the files
   int* res;
@@ -344,6 +372,11 @@ int main(int argc, char *argv[])
   // variables to calculate the mean distance of spikes from peak firing rate
   double* distance_spike;
   int num_spikes;
+
+  //variables to construct histogram of firing rate ranked according to firing rate
+  double* histo_ranked_fr;
+
+
   /////////////////////////////////////////////
  //////////////// read the res file//////////
  /////////////////////////////////////////////
@@ -542,9 +575,8 @@ int main(int argc, char *argv[])
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
   ///      the rest depends on the options given by user               /////////
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
-  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false) // print the place maps
+  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false) // print the place maps
     {
-      
       for(int i = 0; i < cell_lines; i++)
 	{
 	  target_cell = cells[i];
@@ -586,12 +618,8 @@ int main(int argc, char *argv[])
 	      occupancy_total_time=occupancy_total_time+occ_map[i];
 	    } 
 	}
-      
-
       for(int i = 0; i < cell_lines ; i++)
 	{     
-
-
 	  target_cell = cells[i];
 	  // use a pointer to place give the address for each cell
 	  one_place_map=all_place_maps + (i*total_bins);
@@ -697,7 +725,6 @@ int main(int argc, char *argv[])
 		       << x << ' ' 
 		       << y << ' '
 		       << one_place_map[x*num_bins_y + y] << '\n'; 
-		  
 		}
 	    }
 	}
@@ -864,7 +891,6 @@ int main(int argc, char *argv[])
   
   if(with_e_opt==true)
     { // print a map with the peak firing map in the center
-      
       num_bins_x_centered_map=num_bins_x*2+1;
       num_bins_y_centered_map=num_bins_y*2+1;
       centered_map = new double [num_bins_x_centered_map*num_bins_y_centered_map*cell_lines];
@@ -982,7 +1008,6 @@ int main(int argc, char *argv[])
 	}
       if(with_k_opt)
 	{ // get the border score for each cell
-	  
 	  // for each valid pixel in occ_map, find the closest distance to a border pixel, get the largest closest distance
 	  double min_distance_one_pixel=0;
 	  double dist=0;
@@ -1014,7 +1039,6 @@ int main(int argc, char *argv[])
 		    }
 		}
 	    }
-
 	  for(int i = 0; i < cell_lines; i++)
 	    {
 	      target_cell = cells[i];
@@ -1029,7 +1053,6 @@ int main(int argc, char *argv[])
 		      sum_firing_rate_above_threashold+=one_place_map[j];
 		    }
 		}
-
 	      // calculate the number of border pixels that have a firing rate above the threashold (relative to peak, CM)
 	      CM=0;
 	      for (int j = 0; j < num_bins_border; j++)
@@ -1040,7 +1063,6 @@ int main(int argc, char *argv[])
 		    }
 		}
 	      CM=CM/num_bins_border;
-
 	      // calculate the mean distance of pixels that have a firing rate above the threashold from the nearest border, weighted by the firing rate (relative to sum of fr)
 	      // normalise to the largest possible distance between a valid pixel in the occupancy map and the border.
 	      DM=0;
@@ -1074,6 +1096,91 @@ int main(int argc, char *argv[])
       delete[] border_y;
     }
   
+  if(with_O_opt==true)
+    {
+      // print the firing rate in a histogram, with the bins ranked according to firing rate
+      if (number_pixels_with_O!=-1)
+	{
+	  histo_ranked_fr = new double[number_pixels_with_O]; // the resulting histogram
+	}
+      int valid_pixel_count;
+      for(int i = 0; i < cell_lines; i++)
+	{
+	  target_cell = cells[i];
+	  one_place_map=all_place_maps + (i*total_bins);
+	  // sort firing rate according to firing rate
+	  qsort (one_place_map,total_bins, sizeof(one_place_map[0]), myComparisonFunction);
+	  valid_pixel_count=0;
+	  
+	  if(number_pixels_with_O==-1)
+	    {// plot all the bins with valid firing rate
+	      for(int x = 0; x < total_bins; x++)
+		{
+		  if(one_place_map[x]!=-1)
+		    {
+		      cout << target_cell << ' '
+			   << valid_pixel_count << ' ' 
+			   <<  one_place_map[x] << '\n'; 
+		      valid_pixel_count++;
+		    }
+		}
+	    }
+	  else
+	    {
+	      // resample the firing rate so you have the right number of pixels
+	      // calculate the number of valid pixels
+	      for(int x = 0; x < total_bins; x++)
+		{
+		  if(one_place_map[x]!=-1)
+		    {
+		      valid_pixel_count++;
+		    }
+		}
+	      one_place_map=all_place_maps + (i*total_bins)+(total_bins-valid_pixel_count); // so that map point to valid data
+	      if(valid_pixel_count<number_pixels_with_O)
+		{
+		  cerr << prog_name << ": the number of valid pixel is below the number of pixels to use with -O.\n";
+		  if (number_pixels_with_O!=-1)
+		    {
+		      delete[] histo_ranked_fr;
+		    }
+		    delete[] res;
+		    delete[] clu;
+		    delete[] x_whl;
+		    delete[] y_whl;
+		    delete[] occ_map;
+		    delete[] x_spike;
+		    delete[] y_spike;
+		    delete[] all_place_maps;
+		    delete[] cells;
+		    delete[] start_interval;
+		    delete[] end_interval;
+		    return 1;
+		}
+	      double map_pixels_per_histo_bin=(double)valid_pixel_count/(double)number_pixels_with_O;
+	      int pre,post;
+	      double proportion,point;
+	      for(int x = 0; x < number_pixels_with_O;x++)
+		{ // interpolate the value
+		  point=map_pixels_per_histo_bin*x;
+		  pre=int(point);
+		  post=pre+1;
+		  proportion=point-(double)pre;
+		  histo_ranked_fr[x]=one_place_map[pre]+((one_place_map[post]-one_place_map[pre])*proportion);
+		}
+	      for(int x = 0; x < number_pixels_with_O;x++)
+		{
+		  cout << target_cell << ' ' << x << ' '  << histo_ranked_fr[x] <<  "\n";
+		}
+	    }
+	}
+      if (number_pixels_with_O!=-1)
+	{
+	  delete[] histo_ranked_fr;
+	}
+    }
+
+
   delete[] res;
   delete[] clu;
   delete[] x_whl;

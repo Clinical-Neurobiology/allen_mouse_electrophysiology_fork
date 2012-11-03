@@ -591,7 +591,7 @@ int main(int argc, char *argv[])
 	      << mean_speed[i] << " " 
 	      << distance_travelled[i] << " " 
 	      << distance_begining_end[i] << " " 
-	      << distance_beginning_end[i]/distance_travelled[i] << " " 
+	      << distance_begining_end[i]/distance_travelled[i] << " " 
 	      << max_speed[i] << " " 
 	      << max_speed_index[i] << " " 
 	      << heading_to_nest_at_max_speed[i] <<  " " 
