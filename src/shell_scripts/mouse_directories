@@ -50,15 +50,14 @@ mouse_pro="/data/processing/$mouse"
 ### first implementation steps are there
 if [ -e $mouse_bin ] 
 then
-    echo "$mouse_bin already exists" >&2
-    #ext_drive_bindata=d2 ## value by default
+    ext_drive_bindata=`ls -l $mouse_bin | awk '{print $NF}' | cut -d "/" -f 3`
+    echo "$mouse_bin already exists on $ext_drive_bindata" >&2
 fi
 if [ -e $mouse_pro ] 
 then
-    echo "$mouse_pro already exists" >&2
-    #ext_drive_processing=d6 ## value by default
+    ext_drive_processing=`ls -l $mouse_pro | awk '{print $NF}' | cut -d "/" -f 3`
+    echo "$mouse_pro already exists on $ext_drive_processing" >&2
 fi
-
 
 bindata_drive="/ext_drives/$ext_drive_bindata/data/bindata/$mouse"
 processing_drive="/ext_drives/$ext_drive_processing/data/processing/$mouse"
@@ -66,7 +65,6 @@ mouse_bin_ses="/data/bindata/$mouse/$session"
 mouse_pro_ses="/data/processing/$mouse/$session"
 min_space_bindata=50000 #mb
 min_space_processing=5000 #mb
-email=allen@uni-heidelberg.de
 
 echo processing directory: $processing_drive
 echo bindata directory: $bindata_drive
@@ -93,20 +91,17 @@ echo space left for bindata directory: $space_left_bindata MB
 
 if [ "$space_left_bindata" -lt "$min_space_bindata" ]
 then
-    echo "$0 $1: need to make space for the bindata
-only $space_left_bindata mb left on $ext_drive_bindata and need $min_space_bindata
-`date`" > /tmp/err_message.$$
-    cat /tmp/err_message.$$ >&2
-    cat /tmp/err_message.$$ | mail -s "$0 warning" $email
+    echo "$0 $1: only $space_left_bindata mb left on $ext_drive_bindata but needs $min_space_bindata `date`" >&2
+    echo "the directories will not be created">&2
+    exit 1
 fi
 if [ "$space_left_processing" -lt "$min_space_processing" ]
 then
-    echo "$0 $1: need to make space for the processing
-only $space_left_processing mb left on $ext_drive_processing and need $min_space_processing
-`date`" > /tmp/err_message.$$
-    cat /tmp/err_message.$$ >&2
-    cat /tmp/err_message.$$ | mail -s "$0 warning" $email
+    echo "$0 $1: only $space_left_processing mb left on $ext_drive_processing but needs $min_space_processing `date`" >&2
+    echo "the directories will not be created">&2
+    exit 1
 fi
+
 
 
 ###
