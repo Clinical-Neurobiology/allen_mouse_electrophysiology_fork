@@ -1931,3 +1931,56 @@ bool bootstrap_multimodal_circular(string prog_name,
   delete[] smooth_histo;
   return 0;
 }
+
+int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, int min_shift_ms)
+{
+  // move the spikes 
+  int* r;
+  int* c;
+  int min_shift, shift, max_res,points_to_wrap, points_in_place;
+  
+  min_shift=(double)min_shift_ms*(double)res_sampling_rate/1000;
+  srand((unsigned)time(0));
+  max_res=res[res_lines-1];
+  shift=rand()%max_res-min_shift;
+  
+  r = new int[res_lines];
+  c = new int[res_lines];
+
+
+  points_to_wrap=0;
+  for(int i = 0; i < res_lines; i++)
+    {
+      // copy the clu data
+      c[i]=clu[i];
+
+      // add the shift to res values
+      if(res[i]+shift<max_res)
+	{
+	  r[i]=res[i]+shift;
+	}
+      else
+	{
+	  r[i]=(res[i]+shift)-max_res;
+	  points_to_wrap++;
+	}
+    }
+
+  // wrap the res and clu
+  points_in_place=res_lines-points_to_wrap;
+  for(int i = 0; i < res_lines; i++)
+    {
+      if(i<points_in_place)
+	{
+	  res[i]=r[i+points_to_wrap];
+	  clu[i]=c[i+points_to_wrap];
+	}
+      else
+	{
+	  res[i-points_in_place]=r[i];
+	  clu[i-points_in_place]=c[i];
+	}
+    }
+  delete[] r;
+  delete[] c;
+}

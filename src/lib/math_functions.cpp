@@ -3068,3 +3068,16 @@ void wilcoxon_rank_sum_test(string prog_name,
   delete[] all_group;
   delete[] all_rank;
 }
+int comparison_function_double(const void *x, const void *y) 
+{
+  // function to use with qsort() to sort double
+  double dx, dy;
+  dx = *(double *)x;
+  dy = *(double *)y;
+  if (dx < dy) {
+    return -1;
+  } else if (dx > dy) {
+    return +1;
+  }
+  return 0;
+}

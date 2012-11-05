@@ -7,6 +7,8 @@ There are functions for 1 or 2-dimension data (map or histograms)
 #include <fstream>
 #include <math.h>
 #include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include "libelectro.h"
 using namespace std;
 bool is_map_empty(int size,
@@ -4316,6 +4318,8 @@ int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_m
     delete[] end_x_for_rows;
     return 0;
 }
+
+
 
 
 /*

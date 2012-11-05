@@ -23,20 +23,6 @@ Date:11.09.2008
 using namespace std;
 
 
-int myComparisonFunction(const void *x, const void *y) {
-  double dx, dy;
-  dx = *(double *)x;
-  dy = *(double *)y;
-  if (dx < dy) {
-    return -1;
-  } else if (dx > dy) {
-    return +1;
-  }
-  return 0;
-}
-
-
-
 /////////////////////////main function ///////////////////////
 int main(int argc, char *argv[])
 {
@@ -58,6 +44,7 @@ int main(int argc, char *argv[])
   bool with_j_opt=false;
   bool with_k_opt=false;
   bool with_O_opt=false;
+  bool with_S_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=6;
   int non_opt_arguments; // given by the user
@@ -73,7 +60,7 @@ int main(int argc, char *argv[])
   int correlation_type=0;// correlation for map similarity 0 : all data but -1, 1 removes bins when both cells are at -1
   int number_pixels_with_O=1; // number of pixels outupt when using the -O option
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "s:w:c:i:x:y:t:p:fb:dmr:ozaelujkO:")) != -1)
+  while ((opt=getopt(argc, argv, "s:w:c:i:x:y:t:p:fb:dmr:ozaelujkO:S")) != -1)
     {
       switch (opt)
 	{
@@ -194,6 +181,12 @@ int main(int argc, char *argv[])
 	    number_pixels_with_O=atoi(optarg);
 	    break;
 	  }
+	case 'S':
+	  {
+	    with_S_opt=true;
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -231,6 +224,7 @@ int main(int argc, char *argv[])
       cerr <<"option -j, print detected borders\n";
       cerr <<"option -k, print border score, modified from Solstad 2008 in Science\n";
       cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins needed is given as arg, if -1 is given, will output all bins of the map\n";
+      cerr << "option -S, will shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupancy outside the time intervals are removed.";
@@ -543,6 +537,17 @@ int main(int argc, char *argv[])
   y_spike = new double[res_lines];
   occ_map = new double[total_bins];
   all_place_maps = new double[total_bins * num_cells];
+
+
+
+  ///////////////////////////////////////////////////////////////////
+  // shift the res values relative to original //
+  //////////////////////////////////////////////////////////////////
+  if(with_S_opt==true)
+    {
+      int min_shift_ms=20000;
+      shift_spike_train(res, clu,res_lines, res_sampling_rate, min_shift_ms);
+    }
 
   //////////////////////////////////////////////////////
   //// make the place firing map of each cell     //////
@@ -1109,7 +1114,7 @@ int main(int argc, char *argv[])
 	  target_cell = cells[i];
 	  one_place_map=all_place_maps + (i*total_bins);
 	  // sort firing rate according to firing rate
-	  qsort (one_place_map,total_bins, sizeof(one_place_map[0]), myComparisonFunction);
+	  qsort (one_place_map,total_bins, sizeof(one_place_map[0]),comparison_function_double);
 	  valid_pixel_count=0;
 	  
 	  if(number_pixels_with_O==-1)

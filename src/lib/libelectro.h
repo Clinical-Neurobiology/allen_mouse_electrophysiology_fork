@@ -147,7 +147,7 @@ double probability_of_being_equal_or_larger(double* dist, int n,double critical_
 double probability_of_being_equal_or_smaller(double* dist,int n, double critical_value);
 int wilcoxon_matched_pairs_signed_rank_test(string prog_name,double* data_1,int n_1,double* data_2,int n_2,double invalid,double& res_w, double& res_w_prime,int& res_n_1, int& res_n_2, double& res_p_one_tailed, double& res_p_two_tailed);
 void wilcoxon_rank_sum_test(string prog_name, double* data_1, int n_1, double* data_2, int n_2,double invalid, double& res_w,double& res_w_prime, int& res_n_1,int& res_n_2, double& res_p_one_tailed, double& res_p_two_tailed);
-
+int comparison_function_double(const void *x, const void *y); 
 /*****************************************************************
 Functions defined in smooth_functions.cpp
 *****************************************************************/
@@ -269,6 +269,7 @@ bool spike_phase(string prog_name, int* cycle_1, int* cycle_2, int* cycle_3, int
 bool spike_phase(string prog_name, int* beg_cycle, int* end_cycle, int cycle_lines,  int* res, int res_lines, double* phase_spike, int* start_interval, int* end_interval, int interval_lines);
 double get_firing_rate(string prog_name, int target_clu, int* res, int* clu, int res_lines, int start_time, int end_time, int res_sampling_rate);
 bool bootstrap_multimodal_circular(string prog_name, double* deg_spike,int* clu, int res_lines,int num_cells,int num_modes_null_hypothesis, int num_bootstrapping_cycles, double* results_p, double* results_z, int* cells,int cell_lines);
+int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, int min_shift_ms);
 
 /*****************************************************************
 Functions from correlation_functions.cpp 
@@ -381,6 +382,7 @@ int identify_border_pixels_in_occupancy_map(double* occ_map, int num_bins_x, int
 int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
 int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
 int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_map,double* one_place_field, int num_x_bins_shift_per_cell);
+
 #endif
 /***************************************************************************
 functions defined in clustassist_functions.cpp
