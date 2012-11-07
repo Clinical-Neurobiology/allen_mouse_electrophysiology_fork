@@ -1938,22 +1938,27 @@ int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, i
   int* r;
   int* c;
   int min_shift, shift, max_res,points_to_wrap, points_in_place;
-  
-  min_shift=(double)min_shift_ms*(double)res_sampling_rate/1000;
   srand((unsigned)time(0));
   max_res=res[res_lines-1];
-  shift=rand()%max_res-min_shift;
-  
+  min_shift=(double)min_shift_ms*(double)res_sampling_rate/1000;
+
+  if(min_shift>max_res/2)
+    {
+      cerr << "shift_spike_train: min_shift (" << min_shift << ") too large for the max_res/2 (" << max_res/2 << " )\n";
+    }
+
+  shift=rand()%(max_res-min_shift*2);
+  shift=shift+min_shift;
+  //  cerr << "shift: " << shift << " trial: " << max_res << '\n';
+
   r = new int[res_lines];
   c = new int[res_lines];
-
 
   points_to_wrap=0;
   for(int i = 0; i < res_lines; i++)
     {
       // copy the clu data
       c[i]=clu[i];
-
       // add the shift to res values
       if(res[i]+shift<max_res)
 	{
@@ -1965,15 +1970,21 @@ int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, i
 	  points_to_wrap++;
 	}
     }
-
+  
+  // for ( int i = 0 ; i< res_lines; i++)
+  //   {
+  //     cerr << res[i] << " " << r[i] << " " << clu[i] << " " << c[i] << '\n';
+  //   }
   // wrap the res and clu
   points_in_place=res_lines-points_to_wrap;
+  //  cerr << "points_in_place: " << points_in_place << " points_to_wrap: " << points_to_wrap << '\n';
+
   for(int i = 0; i < res_lines; i++)
     {
       if(i<points_in_place)
 	{
-	  res[i]=r[i+points_to_wrap];
-	  clu[i]=c[i+points_to_wrap];
+	  res[i+points_to_wrap]=r[i];
+	  clu[i+points_to_wrap]=c[i];
 	}
       else
 	{
@@ -1981,6 +1992,14 @@ int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, i
 	  clu[i-points_in_place]=c[i];
 	}
     }
+
+  // for ( int i = 0 ; i< res_lines; i++)
+  //   {
+  //     //      cerr << res[i] << " " << clu[i] << '\n';
+  //   }
+
+
+
   delete[] r;
   delete[] c;
 }

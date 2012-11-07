@@ -370,6 +370,8 @@ int main(int argc, char *argv[])
   //variables to construct histogram of firing rate ranked according to firing rate
   double* histo_ranked_fr;
 
+  // variables for shifting the res and clu values 
+  int min_shift_ms=20000;
 
   /////////////////////////////////////////////
  //////////////// read the res file//////////
@@ -545,10 +547,10 @@ int main(int argc, char *argv[])
   //////////////////////////////////////////////////////////////////
   if(with_S_opt==true)
     {
-      int min_shift_ms=20000;
+
       shift_spike_train(res, clu,res_lines, res_sampling_rate, min_shift_ms);
     }
-
+  
   //////////////////////////////////////////////////////
   //// make the place firing map of each cell     //////
   //////////////////////////////////////////////////////
