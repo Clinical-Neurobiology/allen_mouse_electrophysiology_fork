@@ -33,6 +33,7 @@ int main(int argc, char *argv[])
   bool with_p_opt=false;
   bool with_s_opt=false;
   bool with_a_opt=false;
+
   while ((opt=getopt(argc, argv, "m:c:d:psa")) != -1)
     {
       switch (opt)
@@ -82,7 +83,7 @@ int main(int argc, char *argv[])
       cerr << "Usage for " << prog_name << " is \n";
       cerr << prog_name<< " position food zones"
 	   << "\n \n";
-      cerr <<"Here is an example: "<< prog_name << "KO474-D-t15.position KO474-D-t15.food KO474-D-t15.zones" << '\n';
+      cerr <<"Here is an example: "<< prog_name << " 474-d-t15.position 474-d-t15.food 474-d-t15.zones" << '\n';
       cerr << '\n';
       cerr <<".position file has 3 columns: time x y\n";
       cerr <<".food file has 1 column: had_mouse_food\n";
@@ -260,6 +261,22 @@ int main(int argc, char *argv[])
  nest_y=y_zones[1];
 
 
+
+ /// do check of the data given by user to make sure it makes sense.
+ for (int i = 0; i < food_lines;i++)
+   {
+     if(food[i]!=0&&food[i]!=1)
+       {
+	 cerr << prog_name << ": " << "values in food array should be 0 or 1 but is " << food[i] <<  " at index " << i << "\n";
+	 delete[] time;
+	 delete[] x;
+	 delete[] y;
+	 delete[] food;
+	 delete[] x_zones;
+	 delete[] y_zones;
+	 return 1;
+       }
+   }
 
   // calculate the speed
  speed=new double[position_lines];
@@ -485,127 +502,150 @@ int main(int argc, char *argv[])
      angular_deviation_at_first_periphery= new double[number_states];
      distance_begining_end= new double[number_states];
      max_distance_from_center = new double[number_states];
-
+     
      // calculate the time in each state
      for (int i =0; i < number_states; i++)
        {
-	 if(i==0)
-	   { // the time in tracking starts when the mouse is first detected, here we force to start at time 0 to calculate the time
-	     time_sec[i]=time[state_index_end[i]];
-	   }
-	 else
-	   {
-	     time_sec[i]=time[state_index_end[i]]-time[state_index_begin[i]];
-	   }
+     	 if(i==0)
+     	   { // the time in tracking starts when the mouse is first detected, here we force to start at time 0 to calculate the time
+     	     time_sec[i]=time[state_index_end[i]];
+     	   }
+     	 else
+     	   {
+     	     time_sec[i]=time[state_index_end[i]]-time[state_index_begin[i]];
+     	   }
        }
-     
      //  calculate the speed-related scores
      for (int i =0; i < number_states; i++)
        {
-	 ptr=speed+state_index_begin[i]; // set a pointer to the right place in array of speed
-	 size=state_index_end[i]-state_index_begin[i]; // get the size of the array to analyze
-	 mean_speed[i]=mean(size, ptr, -1.0);
-	 max_speed[i]=find_max(size,ptr,max_speed_index[i]);
-	 if (mean_speed[i]!=-1)
+     	 ptr=speed+state_index_begin[i]; // set a pointer to the right place in array of speed
+     	 size=state_index_end[i]-state_index_begin[i]; // get the size of the array to analyze
+	 if(size!=0)
 	   {
-	     distance_travelled[i]=mean_speed[i]*time_sec[i];
+	     mean_speed[i]=mean(size, ptr, -1.0);
+	     max_speed[i]=find_max(size,ptr,max_speed_index[i]);
+	     if (mean_speed[i]!=-1)
+	       {
+		 distance_travelled[i]=mean_speed[i]*time_sec[i];
+	       }
+	     else
+	       {
+		 distance_travelled[i]=-1;
+	       }
 	   }
 	 else
 	   {
+	     mean_speed[i]=-1;
+	     max_speed[i]=-1;
 	     distance_travelled[i]=-1;
+	     max_speed_index[0]=0;
 	   }
        }
-
+   
      // calculate the distance between the start and end point of the state
      for (int i =0; i < number_states; i++)
        {
 	 distance_begining_end[i]=distance(x[state_index_begin[i]], y[state_index_begin[i]], x[state_index_end[i]], y[state_index_end[i]]);
        }
       
-     // calculate the final angular deviation from the nest (all relative to center of table)
+     // // calculate the final angular deviation from the nest (all relative to center of table)
      for (int i =0; i < number_states; i++)
        {
-	 ptr=heading_to_nest+state_index_begin[i]; // set a pointer to the right place in array
-	 heading_to_nest_at_max_speed[i]=ptr[max_speed_index[i]];
+	 size=state_index_end[i]-state_index_begin[i]; // get the size of the array to analyze
+	 if(size>0)
+	   {
+	     ptr=heading_to_nest+state_index_begin[i]; // set a pointer to the right place in array
+	     //cerr << "state: " << i << " state_index_begin[i]:" << state_index_begin[i]  << " max_speed_index[i]:" << max_speed_index[i] << '\n';
+	     heading_to_nest_at_max_speed[i]=ptr[max_speed_index[i]];
+	   }
+	 else
+	   {
+	     heading_to_nest_at_max_speed[i]=-1;
+	   }
        }
-
+     
      // calculate the angle between the position of the mouse at end and the position of the nest (relative to center)
      for (int i =0; i < number_states; i++)
        {
-	 final_angular_deviation[i]=position_angle_of_animal_to_center[state_index_end[i]];
-	 
+     	 final_angular_deviation[i]=position_angle_of_animal_to_center[state_index_end[i]];
 	 final_angular_deviation_from_nest[i]=angle_nest_to_center-final_angular_deviation[i];
-	 if(final_angular_deviation_from_nest[i]>180)
-	   {
-	     final_angular_deviation_from_nest[i]=final_angular_deviation_from_nest[i]-360;
-	   }
-	 if(final_angular_deviation_from_nest[i]<-180)
-	   {
-	     final_angular_deviation_from_nest[i]=final_angular_deviation_from_nest[i]+360;
-	   }
+     	 if(final_angular_deviation_from_nest[i]>180)
+     	   {
+     	     final_angular_deviation_from_nest[i]=final_angular_deviation_from_nest[i]-360;
+     	   }
+     	 if(final_angular_deviation_from_nest[i]<-180)
+     	   {
+     	     final_angular_deviation_from_nest[i]=final_angular_deviation_from_nest[i]+360;
+     	   }
        }
-
+     
      // calculate the final distance from the nest
      for (int i =0; i < number_states; i++)
        {
-	 final_distance_from_the_nest[i]=distance(x[state_index_end[i]], y[state_index_end[i]], nest_x, nest_y);
+     	 final_distance_from_the_nest[i]=distance(x[state_index_end[i]], y[state_index_end[i]], nest_x, nest_y);
        }
      
      // calculate the angular deviation at the time the animal first reaches the periphery
      for (int i =0; i < number_states; i++)
        {
-	 angular_deviation_at_first_periphery[i] = -1;
-	 // check if the animal get to periphery
-	 ptr=distance_from_center+state_index_begin[i]; // set a pointer to the right place in array of speed
-	 size=state_index_end[i]-state_index_begin[i]; // get the size of the array to analyze
-	 max_distance_from_center[i]=find_max(size,ptr);
-	 for (int j = 0; j < size; j++)
+     	 angular_deviation_at_first_periphery[i] = -1;
+     	 // check if the animal get to periphery
+     	 ptr=distance_from_center+state_index_begin[i]; // set a pointer to the right place in array of speed
+     	 size=state_index_end[i]-state_index_begin[i]; // get the size of the array to analyze
+	 if(size>0)
 	   {
-	     if(ptr[j]>periphery_distance_from_center)
+	     max_distance_from_center[i]=find_max(size,ptr);
+	     for (int j = 0; j < size; j++)
 	       {
-		 angular_deviation_at_first_periphery[i]=angle_nest_to_center-position_angle_of_animal_to_center[state_index_begin[i]+j];
-		 if(angular_deviation_at_first_periphery[i]>180)
+		 if(ptr[j]>periphery_distance_from_center)
 		   {
-		     angular_deviation_at_first_periphery[i]=angular_deviation_at_first_periphery[i]-360;
+		     angular_deviation_at_first_periphery[i]=angle_nest_to_center-position_angle_of_animal_to_center[state_index_begin[i]+j];
+		     if(angular_deviation_at_first_periphery[i]>180)
+		       {
+			 angular_deviation_at_first_periphery[i]=angular_deviation_at_first_periphery[i]-360;
+		       }
+		     if(angular_deviation_at_first_periphery[i]<-180)
+		       {
+			 angular_deviation_at_first_periphery[i]=angular_deviation_at_first_periphery[i]+360;
+		       }
+		     j=size;
 		   }
-		 if(angular_deviation_at_first_periphery[i]<-180)
-		   {
-		     angular_deviation_at_first_periphery[i]=angular_deviation_at_first_periphery[i]+360;
-		   }
-		 j=size;
 	       }
 	   }
-       }
-
-
-
+	 else
+	   {
+	     angular_deviation_at_first_periphery[i]=-1;
+	     max_distance_from_center[i]=-1;
+	   }
+       }	 
+     
      for (int i = 0; i < number_states; i++)
        {
-	 cout << i << " "
-	      << state[i] << " "
-	      << state_index_begin[i] << " "
-	      << state_index_end[i] << " "
-	      << time[state_index_begin[i]] << " "
-	      << time[state_index_end[i]] << " " 
-	      << time_sec[i] << " " 
-	      << mean_speed[i] << " " 
-	      << distance_travelled[i] << " " 
-	      << distance_begining_end[i] << " " 
-	      << distance_begining_end[i]/distance_travelled[i] << " " 
-	      << max_speed[i] << " " 
-	      << max_speed_index[i] << " " 
-	      << heading_to_nest_at_max_speed[i] <<  " " 
-	      << final_angular_deviation[i] << " "
-	      << angle_nest_to_center << " "
-	      << final_angular_deviation_from_nest[i] << " "
-	      << angular_deviation_at_first_periphery[i] << " "
-	      << max_distance_from_center[i] << " " 
-	      << final_distance_from_the_nest[i] << "\n";
+     	 cout << i << " "
+     	      << state[i] << " "
+     	      << state_index_begin[i] << " "
+     	      << state_index_end[i] << " "
+     	      << time[state_index_begin[i]] << " "
+     	      << time[state_index_end[i]] << " " 
+     	      << time_sec[i] << " " 
+     	      << mean_speed[i] << " " 
+     	      << distance_travelled[i] << " " 
+     	      << distance_begining_end[i] << " " 
+     	      << distance_begining_end[i]/distance_travelled[i] << " " 
+     	      << max_speed[i] << " " 
+     	      << max_speed_index[i] << " " 
+     	      << heading_to_nest_at_max_speed[i] <<  " " 
+     	      << final_angular_deviation[i] << " "
+     	      << angle_nest_to_center << " "
+     	      << final_angular_deviation_from_nest[i] << " "
+     	      << angular_deviation_at_first_periphery[i] << " "
+     	      << max_distance_from_center[i] << " " 
+     	      << final_distance_from_the_nest[i] << "\n";
 	 
-       }
+     }
+      
 
-
-
+     
      delete[] distance_travelled;
      delete[] time_sec;
      delete[] mean_speed;

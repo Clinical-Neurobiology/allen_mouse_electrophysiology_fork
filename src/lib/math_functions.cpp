@@ -545,11 +545,18 @@ double find_max(int num_data,double* data, int& index)
 {
   /* returns the maximum value in an array */
   double max;
+  if(num_data<=0)
+    {
+      cerr << "find_max: size of array is " << num_data <<  "\n";
+      max=-1;
+      index=0;
+    }
   for (int i =0; i < num_data; i++)
     {
       if (i==0)
 	{
 	  max=data[i];
+	  index=i;
 	}
       else
 	{
@@ -560,6 +567,7 @@ double find_max(int num_data,double* data, int& index)
 	    }
 	}
     }
+  
   return max;
 }
 int find_max(int num_data, int* data)
