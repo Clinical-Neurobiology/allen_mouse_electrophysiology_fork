@@ -7,6 +7,17 @@ Author:Kevin Allen
 Date:18.10.2012
 ***************************************************************/
 
+/*
+
+remove the 2-0-2 from list of states.
+
+get more values for start of 2 to perifery
+
+ */
+
+
+
+
 #define DEBUG
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,15 +37,15 @@ int main(int argc, char *argv[])
   string prog_name=argv[0];
   int num_arg_needed=3;
   double max_distance_from_nest_to_be_in=10;
-  double periphery_distance_from_center=50;
+  double periphery_distance_from_center=40;
   double max_speed_in_nest=5;
   int non_opt_arguments; // given by the user
   int opt; // to get the option
   bool with_p_opt=false;
   bool with_s_opt=false;
   bool with_a_opt=false;
-
-  while ((opt=getopt(argc, argv, "m:c:d:psa")) != -1)
+  bool with_e_opt=false;
+  while ((opt=getopt(argc, argv, "m:c:d:psae")) != -1)
     {
       switch (opt)
 	{
@@ -53,7 +64,11 @@ int main(int argc, char *argv[])
 	    max_speed_in_nest=atof(optarg);
 	    break;
 	  }
-
+	case  'e':
+	  {
+	    with_e_opt=true;
+	    break;
+	  }
 	case  'p':
 	  {
 	    with_p_opt=true;
@@ -93,6 +108,10 @@ int main(int argc, char *argv[])
       cerr <<"option -s, print data relative to each state the animal was in\n";
       cerr <<"option -a, print all the raw data that were calculated from the path\n";
       cerr <<"option -m, max speed to be in the nest\n";
+      cerr <<"option -e, print the number of errors (state 2 not followed by state 0)\n";
+      cerr << "output with -s is\n";
+      cerr << "no state time_start time_end duration_sec mean_speed distance_travelled distance_begining_end_points distance_begining_end_points/distance_travelled max_speed heading_to_nest_at_max_speed final_angular_deviation angle_nest_to_center final_angular_deviation_from_nest angular_deviation_at_first_periphery max_distance_from_center final_distance_from_the_nest\n";
+
       cerr << "you gave:\n";
       for (int i = 0; i < argc; i++)
 	{
@@ -159,11 +178,6 @@ int main(int argc, char *argv[])
   double* angular_deviation_at_first_periphery;
   double* max_distance_from_center;
   
-  
-
-
-
-
   if(max_distance_from_nest_to_be_in<3)
     {
       cerr << prog_name << ": max_distance_from_nest_to_be_in should be larger or equal to 3 but it is " <<  max_distance_from_nest_to_be_in << '\n';
@@ -172,6 +186,16 @@ int main(int argc, char *argv[])
   if(with_p_opt==true && with_s_opt==true)
     {
       cerr << prog_name << ": It does not make much sense to use options -s and -p together\n";
+      return 1;
+    }
+  if(with_s_opt==true&&with_e_opt==true)
+    {
+      cerr << prog_name << ": should not use -e and -s at the same time\n";
+      return 1;
+    }
+  if(with_p_opt==true&&with_e_opt==true)
+    {
+      cerr << prog_name << ": should not use -p and -e at the same time\n";
       return 1;
     }
 
@@ -458,6 +482,28 @@ int main(int argc, char *argv[])
  state_index_end[number_states]=position_lines-1;
  number_states++;
 
+
+ // there are some false detections of arrival to the nest with the food.
+ // they result in a series of 202 states, because the animal then goes out
+ // from the nest with the food, loop here to remove these events
+ for (int i = 1; i < number_states-1; i++)
+   {
+     if(state[i-1]==2&&state[i]==0&&state[i+1]==2)
+       {// found a 202 state
+ 	 // end of first 2 is set to end of last 2.
+ 	 state_index_end[i-1]=state_index_end[i+1];
+ 	 //delete the 0 and second 2 states
+ 	 // by moving later states by 2
+ 	 for(int j = i; j < number_states-2;j++)
+ 	   {
+ 	     state_index_begin[j]=state_index_begin[j+2];
+ 	     state_index_end[j]=state_index_end[j+2];
+ 	     state[j]=state[j+2];
+ 	   }
+ 	 number_states=number_states-2;
+ 	 i=i-1; // to check the new sequence that we just created
+       }
+   }
  
  if(with_p_opt)
    { 
@@ -623,8 +669,6 @@ int main(int argc, char *argv[])
        {
      	 cout << i << " "
      	      << state[i] << " "
-     	      << state_index_begin[i] << " "
-     	      << state_index_end[i] << " "
      	      << time[state_index_begin[i]] << " "
      	      << time[state_index_end[i]] << " " 
      	      << time_sec[i] << " " 
@@ -633,19 +677,16 @@ int main(int argc, char *argv[])
      	      << distance_begining_end[i] << " " 
      	      << distance_begining_end[i]/distance_travelled[i] << " " 
      	      << max_speed[i] << " " 
-     	      << max_speed_index[i] << " " 
-     	      << heading_to_nest_at_max_speed[i] <<  " " 
+	      << heading_to_nest_at_max_speed[i] <<  " " 
      	      << final_angular_deviation[i] << " "
      	      << angle_nest_to_center << " "
      	      << final_angular_deviation_from_nest[i] << " "
      	      << angular_deviation_at_first_periphery[i] << " "
      	      << max_distance_from_center[i] << " " 
      	      << final_distance_from_the_nest[i] << "\n";
-	 
-     }
+       }
       
-
-     
+    
      delete[] distance_travelled;
      delete[] time_sec;
      delete[] mean_speed;
@@ -659,8 +700,20 @@ int main(int argc, char *argv[])
      delete[] distance_begining_end;
      delete[] max_distance_from_center;
    }
-
-
+ 
+ if(with_e_opt==true)
+   {// print the number of error (2 not followed by 0)
+     int number_errors=0;
+     for (int i = 0; i < number_states-1; i++)
+       {
+	 if(state[i]==2&&state[i+1]!=0)
+	   {
+	     number_errors++;
+	   }
+       }
+     cout << number_errors << '\n';
+   }
+ 
 
   delete[] time;
   delete[] x;
