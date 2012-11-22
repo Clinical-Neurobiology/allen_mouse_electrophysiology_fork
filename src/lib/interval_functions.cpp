@@ -1934,11 +1934,13 @@ bool bootstrap_multimodal_circular(string prog_name,
 
 int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, int min_shift_ms)
 {
-  // move the spikes 
+  // move the spikes on the path of the animal. 
+  // this makes more sense if there are only one environment in the data
+  // you should call srand((unsigned)time(0)) before calling that if you want
+  // different results each time you run it
   int* r;
   int* c;
   int min_shift, shift, max_res,points_to_wrap, points_in_place;
-  srand((unsigned)time(0));
   max_res=res[res_lines-1];
   min_shift=(double)min_shift_ms*(double)res_sampling_rate/1000;
 
@@ -1949,7 +1951,7 @@ int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, i
 
   shift=rand()%(max_res-min_shift*2);
   shift=shift+min_shift;
-  //  cerr << "shift: " << shift << " trial: " << max_res << '\n';
+  //  cerr << "shift: " << shift <<  " shift ms: " << shift/res_sampling_rate*1000 << " trial: " << max_res << '\n';
 
   r = new int[res_lines];
   c = new int[res_lines];

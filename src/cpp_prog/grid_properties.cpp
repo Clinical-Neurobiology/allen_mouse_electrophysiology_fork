@@ -88,6 +88,7 @@ int main(int argc, char *argv[])
   bool with_z_opt=false;
   bool with_h_opt=false;
   bool with_k_opt=false;
+  bool with_S_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
@@ -97,8 +98,11 @@ int main(int argc, char *argv[])
   int y_bins_opt;
   int rotation_degrees=2;
   int number_fields_to_detect=40;
+  int number_shufflings=100;
+  int min_shift_ms=20000; // 20 sec shift minimum
+  srand((unsigned)time(0)); // for the shuffling
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:S")) != -1)
     {
       switch (opt)
 	{
@@ -183,6 +187,11 @@ int main(int argc, char *argv[])
 	    with_k_opt=true;
 	    break;
 	  }
+	case 'S':
+	  {
+	    with_S_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -214,7 +223,9 @@ int main(int argc, char *argv[])
 	   <<"option -h, print the r values when rotating the spatial autocorrelation map\n"
 	   <<"option -k, print all the maps that are used if you give option -h (rotated maps)\n"
 	   <<"option -r, then give the number of degree for each step in the calculation of gridness\n"
+	   <<"option -S, will print grid scores after shifting the spikes on the animal's path, " << number_shufflings << " times\n"
 	   <<"option -f, then give the total number of fields to detect in autocorrelation (should be higher than 7)\n";
+     
       cerr << "you gave:\n";	   
       for (int i = 0; i < argc; i++)
 	{
@@ -528,9 +539,9 @@ int main(int argc, char *argv[])
 
 
 
-  ///////////////////////////////////////////////////////////////////////////
-  //// the autocorrelation is done so now do analysis depending on option ///
-  ///////////////////////////////////////////////////////////////////////////
+  ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+  //// the autocorrelation is done so now do analysis depending on options ///
+  //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   /// print the spatial autocorrelation
   if(with_a_opt==true)
     {
@@ -639,8 +650,6 @@ int main(int argc, char *argv[])
       delete[] radius_field_res;
       delete[] distance_to_mid_res;
       delete[] area_field_res;
-	
-
     }
 
   // print the mean spacing between the centrer of autocorrelation map and the 
@@ -692,7 +701,6 @@ int main(int argc, char *argv[])
 	  // print the r value when rotating the autocorrelation map
 	  one_auto_map = all_auto_map + (i*auto_total_bins);
 	  target_cell = cells[i];
-	  
 	  print_map_for_gridness(prog_name,
 				 target_cell,
 				 one_auto_map,
@@ -712,7 +720,6 @@ int main(int argc, char *argv[])
 	  // print the r value when rotating the autocorrelation map
 	  one_auto_map = all_auto_map + (i*auto_total_bins);
 	  target_cell = cells[i];
-	  
 	  grid_correlation_rotation(prog_name,
 				    target_cell,
 				    one_auto_map,
@@ -735,7 +742,6 @@ int main(int argc, char *argv[])
 	  // print the r value when rotating the autocorrelation map
 	  one_auto_map = all_auto_map + (i*auto_total_bins);
 	  target_cell = cells[i];
-	  
 	  print_rotated_maps_for_correlation(prog_name,
 					     target_cell,
 					     one_auto_map,
@@ -749,38 +755,113 @@ int main(int argc, char *argv[])
 					     -2.);
 	}
     }
-  if(with_g_opt==true)
-    {
-      for(int i = 0; i < cell_lines; i++)
-	{       
-	  // print the r value when rotating the autocorrelation map
-	  one_auto_map = all_auto_map + (i*auto_total_bins);
-	  target_cell = cells[i];
-	  
-	  cout << target_cell << " " << gridness_score(prog_name,
-						       one_auto_map,
-						       auto_num_bins_x,
-						       auto_num_bins_y,
-						       pixels_per_bin,
-						       number_fields_to_detect,
-						       min_num_bins_per_field,
-						       field_threshold, 
-						       rotation_degrees,
-						       -2.) << '\n';
+ if(with_g_opt==true)
+   {
+     for(int i = 0; i < cell_lines; i++)
+       {       
+	 // print the grid score
+	 one_auto_map = all_auto_map + (i*auto_total_bins);
+	 target_cell = cells[i];
+	 cout << target_cell << " " << gridness_score(prog_name,
+						      one_auto_map,
+						      auto_num_bins_x,
+						      auto_num_bins_y,
+						      pixels_per_bin,
+						      number_fields_to_detect,
+						      min_num_bins_per_field,
+						      field_threshold, 
+						      rotation_degrees,
+						      -2.) << '\n';
+       }
+   }
+ 
+ if (with_S_opt==true)
+   {
+     int* ori_res;
+     int* ori_clu;
+     ori_res=new int [res_lines];
+     ori_clu=new int[res_lines];
+     // so that we can shift the spikes from the original res and clu files
+     for (int i = 0; i < res_lines; i++)
+       {
+	 ori_res[i]=res[i];
+	 ori_clu[i]=clu[i];
+       }
+      // print the grid score of cells after shifting the spikes on the path of the animal
+      for(int shift = 0; shift < number_shufflings;shift++)
+	{
+	  for (int i = 0; i < res_lines; i++)
+	    { // if that is not done, the min_shift_ms will not work properly
+	      res[i]=ori_res[i];
+	      clu[i]=ori_clu[i];
+	    }
+	  shift_spike_train(res, clu,res_lines, res_sampling_rate,min_shift_ms);
+	  create_place_firing_maps(prog_name,
+				   num_bins_x,
+				   num_bins_y, 
+				   pixels_per_bin,
+				   pixels_per_bin,
+				   total_bins,
+				   cells,
+				   num_cells,
+				   x_whl,
+				   y_whl,
+				   whl_lines,
+				   res,
+				   clu,
+				   res_lines,
+				   x_spike,
+				   y_spike,
+				   start_interval,
+				   end_interval,
+				   interval_lines,
+				   occ_map,
+				   all_place_fields,
+				   ms_per_sample,
+				   res_samples_per_whl_sample,
+				   smoothing_factor);
+	  for(int i = 0; i < cell_lines; i++)
+	    {
+	      // use a pointer to place give the address for each cell
+	      one_auto_map = all_auto_map + (i*auto_total_bins);
+	      // use a pointer to place give the address for each cell
+	      one_place_field = all_place_fields + (i*total_bins);
+	      // make the spatial autocorrelation map
+	      create_spatial_autocorrelation_map(prog_name,
+						 one_place_field, 
+						 one_auto_map,
+						 num_bins_x,
+						 num_bins_y,
+						 auto_num_bins_x,
+						 auto_num_bins_y,
+						 min_bins_for_autocorrelation);
+	      target_cell = cells[i];
+	      cout << target_cell << " " << gridness_score(prog_name,
+							   one_auto_map,
+							   auto_num_bins_x,
+							   auto_num_bins_y,
+							   pixels_per_bin,
+							   number_fields_to_detect,
+							   min_num_bins_per_field,
+							   field_threshold, 
+							   rotation_degrees,
+							   -2.) << '\n';
+	    }
 	}
-    }
-
-  delete[] res;
-  delete[] clu;
-  delete[] x_whl;
-  delete[] y_whl;
-  delete[] occ_map;
-  delete[] x_spike;
-  delete[] y_spike;
-  delete[] all_place_fields;
-  delete[] cells;
-  delete[] start_interval;
-  delete[] end_interval;
-  delete[] all_auto_map;
-  return 0;  
+      delete[] ori_res;
+      delete[] ori_clu;
+   }
+ delete[] res;
+ delete[] clu;
+ delete[] x_whl;
+ delete[] y_whl;
+ delete[] occ_map;
+ delete[] x_spike;
+ delete[] y_spike;
+ delete[] all_place_fields;
+ delete[] cells;
+ delete[] start_interval;
+ delete[] end_interval;
+ delete[] all_auto_map;
+ return 0;  
 }

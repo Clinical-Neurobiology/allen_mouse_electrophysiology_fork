@@ -572,6 +572,7 @@ int main(int argc, char *argv[])
   //////////////////////////////////////////////////////////////////
   if(with_S_opt==true)
     {
+      srand((unsigned)time(0));
       shift_spike_train(res, clu,res_lines, res_sampling_rate, min_shift_ms);
     }
   
@@ -696,6 +697,8 @@ int main(int argc, char *argv[])
 	}
       if(with_R_opt==true)
 	{// do some shuffling
+	  srand((unsigned)time(0));
+	  cerr << prog_name << ": opt -R not implemented yet, but not much is left\n";
 	  sparsity_shuffling = new double[num_shufflings*cell_lines];
 	  information_score_shuffling = new double[num_shufflings*cell_lines];
 	  peak_rate_shuffling= new double[num_shufflings*cell_lines];
@@ -753,6 +756,9 @@ int main(int argc, char *argv[])
 		}
 	    }
 	  // get the probability for each score here
+	  // not done yet... will need to be implement when I have some time
+
+	  
 
 	  delete[] sparsity_shuffling;
 	  delete[] information_score_shuffling;
