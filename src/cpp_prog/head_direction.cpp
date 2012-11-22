@@ -102,7 +102,7 @@ int main(int argc, char *argv[])
       cerr <<"Option -s, then give the res sampling in Hz, default 20000\n";
       cerr <<"Option -w, then give the res samples per whd sample, default 512\n";
       cerr <<"Option -r, then give the number of repetions of output, default 2\n";
-      cerr <<"Option -v, will output the vector length and the p value of Rayleigh test\n";
+      cerr <<"Option -v, will output clu num_spikes mean_direction mean_vector_length rayleigh_p\n";
       cerr <<"head_dir_whl file should contain the head direction of the animal, one or three columns (last column will be used";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
