@@ -18,7 +18,7 @@ then
     exit 1
 fi
 
-for file in $1.trk $1.dat
+for file in $1.trk $1.dat $1.par
 do
     if [ ! -e $file ]
     then
@@ -32,6 +32,8 @@ num_channels=$2
 bytes_per_data_point=2 # for small integers
 sampling_rate=`get_sampling_rate_dat $1`
 ## check if the dat is there or a sym link#
+
+## check if the dat is there or a sym link#
 if [  -h $1.dat ]
 then # is sym link
     file_path=`ls -l $1.dat | awk '{print $NF}'` ## last field should be where the symbolic link is pointing
@@ -40,8 +42,7 @@ else # file is there
     samples_in_dat=`ls -l $1.dat | cut -d " " -f 5  |awk '{size=($1/'$bytes_per_data_point')/'$num_channels'}{printf("%d",size)}'`	
 fi
 echo "recording time: `echo $samples_in_dat | awk '{print $1/'$sampling_rate'}'` sec" >&2
-max_res_value=$((samples_in_dat/bytes_per_data_point))
-
+echo "where are we now"
 ## create spots file for trk file
 create_spots_file $1.trk > $1.spots
 create_hd_file $1 > $1.hd
@@ -96,10 +97,16 @@ then
 	#rm $1.trktime
     fi
 fi
+spots_length=`cat $1.spots | wc -l`
+up_length=`cat $1.up | wc -l`
 
 
 if [ "$spots_length" == "$up_length" ]
 then
-    echo "making $1.whd" >&2
-    mk_whd_file $1.spots $1.hd $1.up $max_res_value > $1.whd
+    echo "max res value: $samples_in_dat" >&2
+    mk_whd_file $1.spots $1.hd $1.up $samples_in_dat > $1.whd
+    echo "max whd value: `cat $1.whd | wc -l | awk '{print $1*512}'`" >&2
+else
+    echo "$0 could not generate $1.whd file" >&2
+    echo "spots_length: $spots_length up_length: $up_length" >&2
 fi

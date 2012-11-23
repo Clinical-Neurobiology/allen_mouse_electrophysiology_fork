@@ -42,8 +42,8 @@ then # is sym link
 else # file is there
     samples_in_dat=`ls -l $1.dat | cut -d " " -f 5  |awk '{size=($1/'$bytes_per_data_point')/'$num_channels'}{printf("%d",size)}'`	
 fi
-
 echo "recording time: `echo $samples_in_dat | awk '{print $1/'$sampling_rate'}'` sec" >&2
+
 ## create spots file for trk file
 create_spots_file $1.trk > $1.spots
 
