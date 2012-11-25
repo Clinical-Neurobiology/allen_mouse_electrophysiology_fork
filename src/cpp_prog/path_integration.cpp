@@ -34,6 +34,7 @@ int main(int argc, char *argv[])
   double max_distance_from_nest_to_be_in=10;
   double periphery_distance_from_center=37.5;
   double max_speed_in_nest=5;
+  int num_velocity_bins=5;
   int non_opt_arguments; // given by the user
   int opt; // to get the option
   bool with_p_opt=false;
@@ -42,7 +43,9 @@ int main(int argc, char *argv[])
   bool with_e_opt=false;
   bool with_h_opt=false;
   bool with_o_opt=false;
-  while ((opt=getopt(argc, argv, "m:c:d:psaeho")) != -1)
+  bool with_v_opt=false;
+  bool with_f_opt=false;
+  while ((opt=getopt(argc, argv, "m:c:d:psaehov:f:")) != -1)
     {
       switch (opt)
 	{
@@ -91,6 +94,18 @@ int main(int argc, char *argv[])
 	    with_o_opt=true;
 	    break;
 	  }
+	case  'v':
+	  {
+	    num_velocity_bins=atoi(optarg);
+	    with_v_opt=true;
+	    break;
+	  }
+	case  'f':
+	  {
+	    num_velocity_bins=atoi(optarg);
+	    with_f_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -118,6 +133,8 @@ int main(int argc, char *argv[])
       cerr <<"option -a, print all the raw data that were calculated from the path\n";
       cerr <<"option -m, max speed to be in the nest\n";
       cerr <<"option -e, print the number of errors (state 2 not followed by state 0)\n";
+      cerr <<"option -v, print the velocity of the path for state 2 that reached periphery and with less than 45 degree deviation, from taking up the food to the end of the state\n";
+      cerr <<"option -f, print the velocity of the path for state 1 that reached food, from leaving the nest to reaching the food\n";
       cerr << "output with -s , -o or -h is\n";
       cerr << "1 no\n2 state\n3 time_start\n4 time_end\n5 duration_sec\n6 mean_speed\n7 distance_travelled\n8 distance_begining_end_points\n9 distance_begining_end_points/distance_travelled\n10 max_speed\n11 heading_to_nest_at_max_speed\n12 final_angular_deviation\n13 angle_nest_to_center\n14 final_angular_deviation_from_nest\n15 distance_travelled_to_first_periphery\n16 time_at_first_periphery\n17 max_speed_before_periphery\n18 time_max_speed_before_periphery\n19 heading_to_nest_at_max_speed_before_periphery\n20 angular_deviation_at_first_periphery\n21 max_distance_from_center\n22 final_distance_from_the_nest\n23 x_at_first_periphery\n24 y_at_first_periphery\n25 angle_of_animal_to_center_at_periphery\n";
 
@@ -187,6 +204,7 @@ int main(int argc, char *argv[])
   double* final_angular_deviation;
   double* final_angular_deviation_from_nest;
   double* final_distance_from_the_nest;
+  int* index_first_periphery;
   double* angular_deviation_at_first_periphery;
   double* distance_travelled_to_first_periphery;
   double* time_max_speed_before_periphery;
@@ -622,7 +640,7 @@ int main(int argc, char *argv[])
        }
    }
 
- if(with_s_opt||with_h_opt||with_o_opt)
+ if(with_s_opt||with_h_opt||with_o_opt||with_v_opt||with_f_opt)
    {
      // get information regarding each state
 
@@ -635,6 +653,7 @@ int main(int argc, char *argv[])
      final_angular_deviation= new double[number_states];
      final_angular_deviation_from_nest= new double[number_states];
      final_distance_from_the_nest= new double[number_states];
+     index_first_periphery= new int[number_states];
      angular_deviation_at_first_periphery= new double[number_states];
      distance_travelled_to_first_periphery= new double[number_states];
      time_at_first_periphery = new double[number_states];
@@ -733,6 +752,7 @@ int main(int argc, char *argv[])
      // calculate scores (angular deviation) at the time the animal first reaches the periphery
      for (int i =0; i < number_states; i++)
        {
+	 index_first_periphery[i]=-1;
      	 angular_deviation_at_first_periphery[i] = -1;
 	 distance_travelled_to_first_periphery[i] = -1;
 	 angle_of_animal_to_center_at_periphery[i]=-1;
@@ -751,7 +771,8 @@ int main(int argc, char *argv[])
 	       {
 		 if(ptr[j]>periphery_distance_from_center)
 		   { // we reached the periphery
-
+		     
+		     index_first_periphery[i]=state_index_begin[i]+j;
 		     // get the x and y
 		     x_at_first_periphery[i]=x[state_index_begin[i]+j];
 		     y_at_first_periphery[i]=y[state_index_begin[i]+j];
@@ -791,6 +812,7 @@ int main(int argc, char *argv[])
 	     max_distance_from_center[i]=-1;
 	   }
        } 
+     
      if(with_s_opt)
        {
 	 for (int i = 0; i < number_states; i++)
@@ -853,7 +875,6 @@ int main(int argc, char *argv[])
 		      << x_at_first_periphery[i] << " " 
 		      << y_at_first_periphery[i] << " "
 		      << angle_of_animal_to_center_at_periphery[i] << "\n";
-
 	       }	
 	   }
        }
@@ -863,7 +884,6 @@ int main(int argc, char *argv[])
 	   {
 	     if(state[i-1]==0&&state[i]==1&&state[i+1]==2)
 	       {
-		 
 		 cout << i << " "
 		      << state[i] << " "
 		      << time[state_index_begin[i]] << " "
@@ -892,8 +912,47 @@ int main(int argc, char *argv[])
 	       }
 	   }
        }
+     if (with_v_opt)
+       { // get the speed of state 2
+	 for (int i = 1; i < number_states-1; i++)
+	   {
+	     if(state[i-1]==1 &&state[i]==2 && state[i+1]==0 && index_first_periphery[i]!=-1
+	       && angular_deviation_at_first_periphery[i] < 45 && angular_deviation_at_first_periphery[i] > -45.0)
+	       {// the animal got the food and ran to the periphery
+		 // potential rounding problems here
+		 int bin_size=(state_index_end[i]-state_index_begin[i])/num_velocity_bins;
+		 if(bin_size*2>num_velocity_bins) // at least 2 data points per bin
+		   {
+		     for (int j = 0; j < num_velocity_bins;j++)
+		       {
+			 ptr=speed+state_index_begin[i]+(j*bin_size);
+			 cout << i << " " << state[i] << " " << j  << " " << mean(bin_size, ptr, -1.0) << '\n';
+		       }
+		   }
+	       }
+	   }
+       }
+     if (with_f_opt)
+       { // get the speed of state 1
+	 for (int i = 1; i < number_states-1; i++)
+	   {
+	     if(state[i-1]==0 &&state[i]==1 && state[i+1]==2)
+	       {// the animal got the food and ran to the periphery
+		 // potential rounding problems here
+		 int bin_size=(state_index_end[i]-state_index_begin[i])/num_velocity_bins;
+		 if(bin_size*2>num_velocity_bins) // at least 2 data points per bin
+		   {
+		     for (int j = 0; j < num_velocity_bins;j++)
+		       {
+			 ptr=speed+state_index_begin[i]+(j*bin_size);
+			 cout << i << " " << state[i] << " " << j  << " " << mean(bin_size, ptr, -1.0) << '\n';
+		       }
+		   }
+	       }
+	   }
+       }
 
-
+     
      delete[] distance_travelled;
      delete[] time_sec;
      delete[] mean_speed;
@@ -903,6 +962,7 @@ int main(int argc, char *argv[])
      delete[] final_angular_deviation;
      delete[] final_angular_deviation_from_nest;
      delete[] final_distance_from_the_nest;
+     delete[] index_first_periphery;
      delete[] angular_deviation_at_first_periphery;
      delete[] distance_travelled_to_first_periphery;
      delete[] time_at_first_periphery;
@@ -915,7 +975,7 @@ int main(int argc, char *argv[])
      delete[] distance_begining_end;
      delete[] max_distance_from_center;
      delete[] angle_of_animal_to_center_at_periphery;
-       }
+   }
  
  if(with_e_opt==true)
    {// print the number of error (2 not followed by 0)

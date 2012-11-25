@@ -49,6 +49,10 @@ double mean(int num_data, double* data, double invalid)
 	  valid++;
 	}
     }
+  if(valid==0)
+    {
+      return -1;
+    }
   mean = sum/valid;
   return mean;
 }
