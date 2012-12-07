@@ -438,6 +438,7 @@ functions defined in filter_functions.cpp
 bool make_butterworth_filter(int sampling_rate,int filter_length,double* filter_function, double low_pass, double high_pass);
 int band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int num_samples, int filtered_signal_size, int sampling_rate,double lower_pass, double higher_pass);
 int dual_band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int num_samples, int filtered_signal_size, int sampling_rate, double lower_pass_1, double higher_pass_1, double lower_pass_2, double higher_pass_2);
+int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, int sampling_rate,double* output_frequency, double* output_power);
 
 int band_pass_filter_one_channel(string prog_name, short* channel_data, int num_samples, int m, int sampling_rate, double lower_pass, double higher_pass); // depreciated for nr3 reasons
 int dual_band_pass_filter_one_channel(string prog_name, short* channel_data, int num_samples, int m, int sampling_rate, double lower_pass_1, double higher_pass_1, double lower_pass_2, double higher_pass_2); // depreciated

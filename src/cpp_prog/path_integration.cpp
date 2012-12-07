@@ -916,17 +916,15 @@ int main(int argc, char *argv[])
        { // get the speed of state 2
 	 for (int i = 1; i < number_states-1; i++)
 	   {
-	     if(state[i-1]==1 &&state[i]==2 && state[i+1]==0 && index_first_periphery[i]!=-1
-	       && angular_deviation_at_first_periphery[i] < 45 && angular_deviation_at_first_periphery[i] > -45.0)
-	       {// the animal got the food and ran to the periphery
-		 // potential rounding problems here
-		 int bin_size=(state_index_end[i]-state_index_begin[i])/num_velocity_bins;
+	     if(state[i-1]==1 &&state[i]==2 && state[i+1]==0 && index_first_periphery[i]!=-1)
+	       {
+		 int bin_size=(index_first_periphery[i]-state_index_begin[i])/num_velocity_bins;
 		 if(bin_size*2>num_velocity_bins) // at least 2 data points per bin
 		   {
 		     for (int j = 0; j < num_velocity_bins;j++)
 		       {
 			 ptr=speed+state_index_begin[i]+(j*bin_size);
-			 cout << i << " " << state[i] << " " << j  << " " << mean(bin_size, ptr, -1.0) << '\n';
+			 cout << i << " " << state[i] << " " << angular_deviation_at_first_periphery[i] << " "<< j  << " " << mean(bin_size, ptr, -1.0) << '\n';
 		       }
 		   }
 	       }

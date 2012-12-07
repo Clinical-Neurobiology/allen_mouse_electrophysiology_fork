@@ -102,6 +102,68 @@ bool make_butterworth_filter(int sampling_rate, // max freq is sr/2
   return true;
 }
 
+
+/******************************************************************************
+Takes one strech of data and do the fourier transform.
+The values are the squares of the absolute values of the DFT amplitudes
+code comes from
+http://www.fftw.org/fftw2_doc/fftw_2.html
+*****************************************************************************/
+int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, int sampling_rate,double* output_frequency, double* output_power)
+{
+  // output_frequency and output_power should have a size of num_samples/2+1
+  int i;
+  if (num_samples <=0)
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw\n",prog_name);
+      fprintf(stderr,"num_samples should be larger than 0\n");
+      return -1;
+    }
+  if (sampling_rate <=0 || sampling_rate>=100000)
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw\n",prog_name);
+      fprintf(stderr,"sampling_rate should be between 0 and 100000 Hz\n You gave %d\n",sampling_rate);
+      return -1;
+    }
+  // num_samples should be a power of 2
+  if (!(((num_samples | (num_samples - 1)) + 1) / 2 == num_samples))
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw\n",prog_name);
+      fprintf(stderr,"num_samples should be a power of 2\nYou gave %d\n",num_samples);
+      fprintf(stderr,"try one of the following values\n");
+      for (i = 10; i < 18; i++)
+	{
+	  fprintf(stderr,"%d\n",(int)pow((double)2,(double)i));
+	}	
+      return -1; 
+    }
+
+  double frequency_steps=(double)(sampling_rate/2)/((double)num_samples/2+1); // Nyquist freq. 
+  double normalization=1/(double)(num_samples*num_samples);
+  double *in;
+  double *out; 
+  out= (double*) fftw_malloc(sizeof(double) * num_samples);
+  in= (double*) fftw_malloc(sizeof(double) * num_samples);
+  fftw_plan fftw_plan_forward; // plan to do the fft
+  fftw_plan_forward= fftw_plan_r2r_1d(num_samples,in,out,FFTW_R2HC,FFTW_MEASURE);
+  for (i = 0; i < num_samples; i++)
+    in[i]=input_data[i];
+  fftw_execute(fftw_plan_forward);
+  
+  output_power[0]=normalization*(out[0]*out[0]);  /* DC component */
+  for (i = 1; i < (num_samples+1)/2; ++i)  /* (k < num_samples/2 rounded up) */
+    output_power[i]=normalization*(out[i]*out[i] + out[num_samples-i]*out[num_samples-i]);
+  if (num_samples % 2 == 0) /* num_samples is even */
+    output_power[num_samples/2]=normalization*(out[num_samples/2]*out[num_samples/2]);  /* Nyquist freq. */
+  for(i = 0; i < num_samples/2+1;i++)
+    output_frequency[i]=frequency_steps*i;
+  fftw_destroy_plan(fftw_plan_forward);
+  fftw_free(out);  
+  fftw_free(in);
+}
+
+
+
 /****************************************************************************
 band_pass_filter_one_channel_fftw
 Take the raw data from one channel, do the fft and then band pass filter 

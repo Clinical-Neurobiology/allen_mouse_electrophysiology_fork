@@ -26,13 +26,14 @@ int main(int argc, char *argv[])
   // parce the arguments from the command line
   int num_arg_needed=4; // required
   int non_opt_arguments; // given by the user
-  string prog_name=argv[0];
+  char *prog_name=argv[0];
   bool with_c_opt=false; // flag
   bool with_i_opt=false; // flag
   bool with_n_opt=false; // flag
   bool with_p_opt=false; // flag
   bool with_s_opt=false; // flag
-  bool with_m_opt=false;
+  bool with_m_opt=false; // flag
+  bool with_f_opt=false; // flag
   string cell_file_name;
   string interval_file_name;
   int sampling_rate=20000;
@@ -40,7 +41,7 @@ int main(int argc, char *argv[])
   int opt; // to get the option
   
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "m:npc:i:s:")) != -1)
+  while ((opt=getopt(argc, argv, "fm:npc:i:s:")) != -1)
     {
       switch (opt)
 	{
@@ -78,6 +79,11 @@ int main(int argc, char *argv[])
 	    smooth=atof(optarg);
 	    break;
 	  }
+	case 'f': // print power spectrum instead of autocorrelation
+	  {
+	    with_f_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -100,6 +106,7 @@ int main(int argc, char *argv[])
       cerr <<"Option -p, print the probability instead of spike counts\n";
       cerr <<"Option -s, use ms instead of res_values for arg 3 and for the output, give the sampling rate\n";
       cerr <<"Option -m, will smooth the histogram with gausian kernel\n";
+      cerr <<"Option -f, print the power spectrum of the spike-time autocorrelation\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n"
 	   <<"file_interval is a list of intervals with one interval per line, two integers seperated by space\n\n";
       cerr << "output: cellno time count\n\n";
@@ -147,6 +154,17 @@ int main(int argc, char *argv[])
   double* one_histo;
   int histo_size; // for all the histo together
   double interval;
+  // if power spectrum
+  double* output_frequency;
+  double* output_power;
+
+
+  if(with_f_opt==true&& with_s_opt==false)
+    {
+      cerr <<prog_name <<": you need to give the sampling rate with -s if using -f\n";
+      return 1;
+    }
+
 
   /////////////////////////////////////////////
   //////////////// read the res file//////////
@@ -283,7 +301,6 @@ int main(int argc, char *argv[])
   //////////////////////////////////////////////
   for (int i = 0; i < cell_lines; i++)
     {
-     
       one_histo=histo+(num_data_points*i);
       // for spike count histogram
       if (with_p_opt==false)
@@ -327,19 +344,44 @@ int main(int argc, char *argv[])
 	  smooth_double_gaussian(prog_name,one_histo,num_data_points,smooth,-1);
 	}
     }
+  
   /// print the histogram
   if (with_s_opt == true)
     {
       interval= (double)interval/(double)sampling_rate*1000;
     }
-  for (int i = 0; i < cell_lines; i++)
+  
+  if (with_f_opt==false)
     {
-      one_histo=histo+(num_data_points*i);
-      print_auto(cells[i],
-		 one_histo,
-		 num_data_points,
-		 interval);
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  one_histo=histo+(num_data_points*i);
+	  print_auto(cells[i],
+		     one_histo,
+		     num_data_points,
+		     interval);
+	}
     }
+  if (with_f_opt)
+    { // calculate the power spectrum of the autocorrelations
+      int sampling_rate_histo=num_data_points/((double)window_size_res)*sampling_rate; 
+      output_frequency = new double[num_data_points/2+1];
+      output_power = new double[num_data_points/2+1];
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  one_histo=histo+(num_data_points*i);
+	  power_spectrum_fftw(prog_name,one_histo,num_data_points,sampling_rate_histo,output_frequency,output_power);
+	  for(int j = 1; j < num_data_points/2+1;j++)
+	    {
+	      cout << cells[i] << " " << output_frequency[j] << " " << output_power[j] << '\n';
+	    }
+	}
+      delete[] output_frequency;
+      delete[] output_power;
+    }
+
+
+
 
   ////////////////// free memory /////////////////////////////
   delete[] res;
