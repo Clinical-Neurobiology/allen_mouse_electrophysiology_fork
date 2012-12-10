@@ -30,6 +30,7 @@ int main(int argc, char *argv[])
   double periphery_distance_from_center=37.5;
   double max_speed_in_nest=5;
   int num_velocity_bins=5;
+  double cm_to_look_ahead_for_angular_deviation_after_periphery=15;
   string previous_nest_file_name;
   int non_opt_arguments; // given by the user
   int opt; // to get the option
@@ -42,7 +43,7 @@ int main(int argc, char *argv[])
   bool with_v_opt=false;
   bool with_f_opt=false;
   bool with_n_opt=false;
-  while ((opt=getopt(argc, argv, "m:c:d:psaehov:f:n:")) != -1)
+  while ((opt=getopt(argc, argv, "m:c:d:psaehov:f:n:l:")) != -1)
     {
       switch (opt)
 	{
@@ -109,12 +110,18 @@ int main(int argc, char *argv[])
 	    with_n_opt=true;
 	    break;
 	  }
+	case  'l':
+	  {
+	    cm_to_look_ahead_for_angular_deviation_after_periphery=atof(optarg);
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
 	  }
 	}
     }
+  
   non_opt_arguments=argc-optind; // number of non-option argument required
   if ((non_opt_arguments) !=  num_arg_needed)
     {
@@ -140,8 +147,9 @@ int main(int argc, char *argv[])
       cerr <<"option -v, print the velocity of the path for state 2 that reached periphery and with less than 45 degree deviation, from taking up the food to the end of the state\n";
       cerr <<"option -f, print the velocity of the path for state 1 that reached food, from leaving the nest to reaching the food\n";
       cerr <<"option -n, give a name of a file with the position of a nest in it. The coordinate will be used to calculate the angles relative to the nest. Option used to check performance against the previous position of the nest\n"; 
+      cerr <<"option -l, set cm_to_look_ahead_for_angular_deviation_after_periphery\n";
       cerr << "output with -s , -o or -h is\n";
-      cerr << "1 no\n2 state\n3 time_start\n4 time_end\n5 duration_sec\n6 mean_speed\n7 distance_travelled\n8 distance_begining_end_points\n9 distance_begining_end_points/distance_travelled\n10 max_speed\n11 heading_to_nest_at_max_speed\n12 final_angular_deviation\n13 angle_nest_to_center\n14 final_angular_deviation_from_nest\n15 distance_travelled_to_first_periphery\n16 time_at_first_periphery\n17 max_speed_before_periphery\n18 time_max_speed_before_periphery\n19 heading_to_nest_at_max_speed_before_periphery\n20 angular_deviation_at_first_periphery\n21 max_distance_from_center\n22 final_distance_from_the_nest\n23 x_at_first_periphery\n24 y_at_first_periphery\n25 angle_of_animal_to_center_at_periphery\n";
+      cerr << "1 no\n2 state\n3 time_start\n4 time_end\n5 duration_sec\n6 mean_speed\n7 distance_travelled\n8 distance_begining_end_points\n9 distance_begining_end_points/distance_travelled\n10 max_speed\n11 heading_to_nest_at_max_speed\n12 final_angular_deviation\n13 angle_nest_to_center\n14 final_angular_deviation_from_nest\n15 distance_travelled_to_first_periphery\n16 time_at_first_periphery\n17 max_speed_before_periphery\n18 time_max_speed_before_periphery\n19 heading_to_nest_at_max_speed_before_periphery\n20 angular_deviation_at_first_periphery\n21 max_distance_from_center\n22 final_distance_from_the_nest\n23 x_at_first_periphery\n24 y_at_first_periphery\n25 angle_of_animal_to_center_at_periphery\n26 angular_deviation_15_cm_after_first_periphery";
 
       cerr << "you gave:\n";
       for (int i = 0; i < argc; i++)
@@ -220,6 +228,7 @@ int main(int argc, char *argv[])
   double* angle_of_animal_to_center_at_periphery;
   double* time_at_first_periphery;
   double* max_distance_from_center;
+  double* angular_deviation_just_after_first_periphery;
 
   // if using -n option, will read previous nest coordinate from a file
   // only affect the calculated angles, states will be calculated using the
@@ -714,6 +723,7 @@ int main(int argc, char *argv[])
      distance_begining_end= new double[number_states];
      max_distance_from_center = new double[number_states];
      angle_of_animal_to_center_at_periphery = new double [number_states];
+     angular_deviation_just_after_first_periphery = new double [number_states];
 
 
 
@@ -808,6 +818,7 @@ int main(int argc, char *argv[])
 	 x_at_first_periphery[i]=-1;
 	 y_at_first_periphery[i]=-1;
 	 time_at_first_periphery[i] = -1;
+	 angular_deviation_just_after_first_periphery[i] = -1;
      	 // check if the animal get to periphery
      	 ptr=distance_from_center+state_index_begin[i]; // set a pointer to the right place in array of distance
 	 ptrp=speed+state_index_begin[i]; // set a pointer to the right place in the speed array
@@ -850,6 +861,26 @@ int main(int argc, char *argv[])
 		     	 time_max_speed_before_periphery[i]=time[state_index_begin[i]];
 		       }
 		     heading_to_nest_at_max_speed_before_periphery[i]=heading_to_nest[state_index_begin[i]+max_speed_index_before_periphery[i]];
+		     
+		     // look a given number of cm ahead on the path to get the angular_deviation_just_after_first_periphery[i]
+		     int k=j;
+		     while(k<size&
+			   distance_session[state_index_begin[i]+k]-distance_session[state_index_begin[i]+j]<cm_to_look_ahead_for_angular_deviation_after_periphery)
+		       {
+			 k++;
+		       }
+		     if(distance_session[state_index_begin[i]+k]-distance_session[state_index_begin[i]+j]>=cm_to_look_ahead_for_angular_deviation_after_periphery)
+		       { // if we are here, the animal ran the minimum distance after periphery, get the angular deviation at k
+			 angular_deviation_just_after_first_periphery[i]=angle_nest_to_center-position_angle_of_animal_to_center[state_index_begin[i]+k];
+			 if(angular_deviation_just_after_first_periphery[i]>180)
+			   {
+			     angular_deviation_just_after_first_periphery[i]=angular_deviation_just_after_first_periphery[i]-360;
+			   }
+			 if(angular_deviation_just_after_first_periphery[i]<-180)
+			   {
+			     angular_deviation_just_after_first_periphery[i]=angular_deviation_just_after_first_periphery[i]+360;
+			   }
+		       }
 		     j=size;
 		   }
 	       }
@@ -858,6 +889,7 @@ int main(int argc, char *argv[])
 	   {
 	     angular_deviation_at_first_periphery[i]=-1;
 	     max_distance_from_center[i]=-1;
+	     angular_deviation_just_after_first_periphery[i]=-1;
 	   }
        } 
      
@@ -889,7 +921,8 @@ int main(int argc, char *argv[])
 		  << final_distance_from_the_nest[i] << " "
 		  << x_at_first_periphery[i] << " " 
 		  << y_at_first_periphery[i] << " "
-		  << angle_of_animal_to_center_at_periphery[i] << "\n";
+		  << angle_of_animal_to_center_at_periphery[i] << " "
+		  << angular_deviation_just_after_first_periphery[i]  << "\n";
 	   }
        }
      if(with_h_opt)
@@ -922,7 +955,8 @@ int main(int argc, char *argv[])
 		      << final_distance_from_the_nest[i] << " "
 		      << x_at_first_periphery[i] << " " 
 		      << y_at_first_periphery[i] << " "
-		      << angle_of_animal_to_center_at_periphery[i] << "\n";
+		      << angle_of_animal_to_center_at_periphery[i] << " "
+		      << angular_deviation_just_after_first_periphery[i]  << "\n";
 	       }	
 	   }
        }
@@ -956,7 +990,8 @@ int main(int argc, char *argv[])
 		      << final_distance_from_the_nest[i] << " "
 		      << x_at_first_periphery[i] << " " 
 		      << y_at_first_periphery[i] << " "
-		      << angle_of_animal_to_center_at_periphery[i] << "\n";
+		      << angle_of_animal_to_center_at_periphery[i] << " "
+		      << angular_deviation_just_after_first_periphery[i]  << "\n";
 	       }
 	   }
        }
@@ -1021,6 +1056,8 @@ int main(int argc, char *argv[])
      delete[] distance_begining_end;
      delete[] max_distance_from_center;
      delete[] angle_of_animal_to_center_at_periphery;
+     delete[] angular_deviation_just_after_first_periphery;
+
    }
  
  if(with_e_opt==true)
