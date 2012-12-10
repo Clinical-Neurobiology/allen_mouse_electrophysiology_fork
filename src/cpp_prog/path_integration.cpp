@@ -1,5 +1,5 @@
 /**************************************************************
-Copyright (C) 2010 Kevin Allen and Mariana Gil
+Copyright (C) 2012 Kevin Allen and Mariana Gil
 paht_integration
 Purpose: - analyse path integration data
 Compile:g++ -Wall -g -o path_integration path_integration.cpp ../../lib/libelectro.a
@@ -7,11 +7,6 @@ Author:Kevin Allen
 Date:18.10.2012
 ***************************************************************/
 
-/*
-
-get more values for start of 2 to perifery
-
- */
 
 #define DEBUG
 #include <stdio.h>
@@ -35,6 +30,7 @@ int main(int argc, char *argv[])
   double periphery_distance_from_center=37.5;
   double max_speed_in_nest=5;
   int num_velocity_bins=5;
+  string previous_nest_file_name;
   int non_opt_arguments; // given by the user
   int opt; // to get the option
   bool with_p_opt=false;
@@ -45,7 +41,8 @@ int main(int argc, char *argv[])
   bool with_o_opt=false;
   bool with_v_opt=false;
   bool with_f_opt=false;
-  while ((opt=getopt(argc, argv, "m:c:d:psaehov:f:")) != -1)
+  bool with_n_opt=false;
+  while ((opt=getopt(argc, argv, "m:c:d:psaehov:f:n:")) != -1)
     {
       switch (opt)
 	{
@@ -106,6 +103,12 @@ int main(int argc, char *argv[])
 	    with_f_opt=true;
 	    break;
 	  }
+	case  'n':
+	  {
+	    previous_nest_file_name=optarg;
+	    with_n_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -124,6 +127,7 @@ int main(int argc, char *argv[])
       cerr << '\n';
       cerr <<".position file has 3 columns: time x y\n";
       cerr <<".food file has 1 column: had_mouse_food\n";
+      cerr<<".zones file has the center of the arena and the nest coordinates\n";
       cerr <<"option -d, set the maximum distance from the nest to be considered inside the nest\n";
       cerr <<"option -c, set the distance from the center to be considered at the periphery of the arena\n";
       cerr <<"option -p, print the path for each state\n";
@@ -131,13 +135,13 @@ int main(int argc, char *argv[])
       cerr <<"option -h, print data relative to successful homings (end in nest with food)\n";
       cerr <<"option -o, print data relative to outward journey between the nest and the food\n";
       cerr <<"option -a, print all the raw data that were calculated from the path\n";
-      cerr <<"option -m, max speed to be in the nest\n";
+      cerr <<"option -m, set max speed to be in the nest\n";
       cerr <<"option -e, print the number of errors (state 2 not followed by state 0)\n";
       cerr <<"option -v, print the velocity of the path for state 2 that reached periphery and with less than 45 degree deviation, from taking up the food to the end of the state\n";
       cerr <<"option -f, print the velocity of the path for state 1 that reached food, from leaving the nest to reaching the food\n";
+      cerr <<"option -n, give a name of a file with the position of a nest in it. The coordinate will be used to calculate the angles relative to the nest. Option used to check performance against the previous position of the nest\n"; 
       cerr << "output with -s , -o or -h is\n";
       cerr << "1 no\n2 state\n3 time_start\n4 time_end\n5 duration_sec\n6 mean_speed\n7 distance_travelled\n8 distance_begining_end_points\n9 distance_begining_end_points/distance_travelled\n10 max_speed\n11 heading_to_nest_at_max_speed\n12 final_angular_deviation\n13 angle_nest_to_center\n14 final_angular_deviation_from_nest\n15 distance_travelled_to_first_periphery\n16 time_at_first_periphery\n17 max_speed_before_periphery\n18 time_max_speed_before_periphery\n19 heading_to_nest_at_max_speed_before_periphery\n20 angular_deviation_at_first_periphery\n21 max_distance_from_center\n22 final_distance_from_the_nest\n23 x_at_first_periphery\n24 y_at_first_periphery\n25 angle_of_animal_to_center_at_periphery\n";
-
 
       cerr << "you gave:\n";
       for (int i = 0; i < argc; i++)
@@ -216,7 +220,15 @@ int main(int argc, char *argv[])
   double* angle_of_animal_to_center_at_periphery;
   double* time_at_first_periphery;
   double* max_distance_from_center;
-  
+
+  // if using -n option, will read previous nest coordinate from a file
+  // only affect the calculated angles, states will be calculated using the
+  // coordinates given in the zones file.
+
+  int previous_nest_lines;
+  double x_nest_for_angle;
+  double y_nest_for_angle;
+
   if(max_distance_from_nest_to_be_in<3)
     {
       cerr << prog_name << ": max_distance_from_nest_to_be_in should be larger or equal to 3 but it is " <<  max_distance_from_nest_to_be_in << '\n';
@@ -274,9 +286,6 @@ int main(int argc, char *argv[])
       return 1;
     }
   
-
-  
-
   ////////////////////////////////////////////////////////////
   //////////////// read the position file /////////
   ///////////////////////////////////////////////////////////
@@ -323,8 +332,7 @@ int main(int argc, char *argv[])
       delete[] food;
       return 1;
     }
-
-
+  
   /////////////////////////////////////////////////////////
   //////////////// read the zones file /////////
   ////////////////////////////////////////////////////////
@@ -361,7 +369,45 @@ int main(int argc, char *argv[])
  nest_y=y_zones[1];
 
 
-
+ /////////////////////////////////////////////////////
+ //// read the previous nest file ////
+ //// if option -n given               /////
+ ///////////////////////////////////////////////////
+ if(with_n_opt)
+   { // use the nest from the previous nest file to calculate the angles
+     if(! file_length(prog_name, previous_nest_file_name, previous_nest_lines))
+       {
+	 return 1;
+       }
+     if(previous_nest_lines!=1)
+       {
+	 cerr << prog_name << ": " << previous_nest_file_name << " should have 1 line but has " << previous_nest_lines << " lines\n";
+	 delete[] time;
+	 delete[] x;
+	 delete[] y;
+	 delete[] food;
+	 delete[] x_zones;
+	 delete[] y_zones;
+	 return 1; 
+       }
+     if(! read_two_columns_file(prog_name, previous_nest_file_name, &x_nest_for_angle,&y_nest_for_angle, previous_nest_lines))
+       {
+	 delete[] time;
+	 delete[] x;
+	 delete[] y;
+	 delete[] food;
+	 delete[] x_zones;
+	 delete[] y_zones;
+	 return 1;
+       }
+   }
+ else
+   {
+     // by default use the nest from the zones file to calculate the angles
+     x_nest_for_angle=nest_x;
+     y_nest_for_angle=nest_y;
+   }
+ 
  /// do check of the data given by user to make sure it makes sense.
  for (int i = 0; i < food_lines;i++)
    {
@@ -448,7 +494,7 @@ int main(int argc, char *argv[])
    {
      if(x[i]!=-1&&x[i-1]!=-1)
        {
-	 nest_angle_from_animal_position[i]=hux_heading(nest_x-x[i] ,nest_y-y[i]);
+	 nest_angle_from_animal_position[i]=hux_heading(x_nest_for_angle-x[i] ,y_nest_for_angle-y[i]);
        }
      else
        {
@@ -508,7 +554,7 @@ int main(int argc, char *argv[])
 	 position_angle_of_animal_to_center[i]=-1.0;
        }
    }
- angle_nest_to_center=hux_heading(nest_x-center_x,nest_y-center_y);
+ angle_nest_to_center=hux_heading(x_nest_for_angle-center_x,y_nest_for_angle-center_y);
  
  ////////////////////////////////////////////////////////////////////////////////////
  /// now we find the states that the animal was in  ///
@@ -518,6 +564,9 @@ int main(int argc, char *argv[])
    state=1: outward journey
    state=2: inward_with_food
    state=3: inward_no_food, the animal has lost the food and need to go back to nest
+   
+   the states are obtained using distance from nest, food array and speed array
+   
   */
  state= new int[position_lines];
  state_index_begin= new int[position_lines];
@@ -527,8 +576,7 @@ int main(int argc, char *argv[])
  // force the program to start in the nest state, just in case the video started a bit late
  state[0]=0;
  state_index_begin[0]=0;
- 
- for(int i = 0; i < position_lines;i++)
+  for(int i = 0; i < position_lines;i++)
    {
      if (x[i]!=-1&&y[i]!=-1)
        {
@@ -611,6 +659,7 @@ int main(int argc, char *argv[])
  	 i=i-1; // to check the new sequence that we just created
        }
    }
+
  
  if(with_p_opt)
    { 
@@ -643,7 +692,6 @@ int main(int argc, char *argv[])
  if(with_s_opt||with_h_opt||with_o_opt||with_v_opt||with_f_opt)
    {
      // get information regarding each state
-
      time_sec= new double[number_states];
      mean_speed= new double[number_states];
      distance_travelled= new double[number_states];
