@@ -177,6 +177,11 @@ do
 	echo "$0,$1, $dat_file has a size of 0, `date`">&2
 	exit 1
     fi
+    if [ ! -r $dat_file ]
+    then
+	echo "$0,$1, no read permission on $dat_file, `date`">&2
+	exit 1
+    fi
 done
 
 
