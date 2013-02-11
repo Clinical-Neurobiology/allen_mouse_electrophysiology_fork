@@ -3551,6 +3551,8 @@ double sparsity_score(string prog_name,
 {
   /////////calculation for sparsity score ////////////////
   /// see Skaggs et al. 1996, hippocampus
+  /// reversed so that high score indicates high sparsity
+
   double sparsity_score=0;
   double total_occupancy=0;
   double* occupancy_probability;
@@ -3608,7 +3610,7 @@ double sparsity_score(string prog_name,
       sparsity_score=(sparsity_num_sum*sparsity_num_sum)/sparsity_den_sum;
     }
   delete[] occupancy_probability;
-  return sparsity_score;
+  return 1.0-sparsity_score;
 }
 
 int num_passes_in_field(double* one_field,
