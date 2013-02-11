@@ -107,6 +107,13 @@ do
 	then
 	    new_map_file=`echo $map_file | sed 's/_0/_/g'`
 	    mv $map_file $new_map_file
+	    
+	    if [ ! -r $map_file ] 
+	    then
+		echo "$0 $1, has no read permission on $map_file, `date`" >&2
+		exit 1
+	    fi
+	    
 	    ## convert to dat file
 	    echo "$0 running  map2dat $new_map_file"
 	    map2dat $new_map_file
@@ -122,8 +129,13 @@ do
 		# use channel_list as a list of channels to get from the Bin file
 		cp channel_list /tmp/chan.$$
 	    fi
-		echo "$0 running axona2dat $BIN_file $dat_file /tmp/chan.$$"
-		axona2dat $BIN_file $dat_file /tmp/chan.$$
+	    if [ ! -r $BIN_file ] 
+	    then
+		echo "$0 $1, has no read permission on $BIN_file, `date`" >&2
+		exit 1
+	    fi
+	    echo "$0 running axona2dat $BIN_file $dat_file /tmp/chan.$$"
+	    axona2dat $BIN_file $dat_file /tmp/chan.$$
 	elif [ -e $bin_file ] && [ -s $bin_file ]
 	then
 	    ## convert to dat file from bin
@@ -136,6 +148,11 @@ do
 	    else
 		# use channel_list as a list of channels to get from the Bin file
 		cp channel_list /tmp/chan.$$
+	    fi
+	    if [ ! -r $bin_file ] 
+	    then
+		echo "$0 $1, has no read permission on $bin_file, `date`" >&2
+		exit 1
 	    fi
 	    echo "$0 running axona2dat $bin_file $dat_file /tmp/chan.$$"
 	    axona2dat $bin_file $dat_file /tmp/chan.$$
@@ -157,10 +174,26 @@ do
     fi
     if [ ! -s $dat_file ]
     then
-	echo "$0, $dat_file has a size of 0">&2
+	echo "$0,$1, $dat_file has a size of 0, `date`">&2
 	exit 1
     fi
 done
+
+
+
+## make sure that if user has .bin or .BIN file that the sampling rate in .par file is set to 42
+if [ -e $bin_file ] ||  [ -e $BIN_file ]  #$bin_file is the last file of the session
+then
+    sampling_rate=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
+    if [ "$sampling_rate" != "42" ]  
+    then
+	echo "$0, $1, $bin_file or $BIN_file is present but your sampling rate in $processing$session.par is not set to 42, `date`" > &2
+	echo "$0, $1, sampling rate set to $sampling_rate" > &2
+	exit 1
+    fi
+fi
+
+
 
 
 #############################################################################
