@@ -31,6 +31,7 @@ done
 ###
 ### remove the session from the session list
 ###
+echo "$0; removing $session from $session_list `date`"
 cat $session_list | grep -v $session > /tmp/a.$$
 mv /tmp/a.$$ $session_list
 chown kevin $session_list; chgrp data $session_list; chmod g+wr $session_list ## give the permission to users
@@ -92,7 +93,7 @@ fi
 ### check if the .dat files are there
 ### if not create them from the map or bin files
 ###
-echo "$0 $1 checking for dat file" >&2
+echo "$0 $1 checking for dat file `date`" >&2
 cd $bindata
 for ses in `cat $processing$session.par | grep "^[a-Z]" `
 do
@@ -107,15 +108,12 @@ do
 	then
 	    new_map_file=`echo $map_file | sed 's/_0/_/g'`
 	    mv $map_file $new_map_file
-	    
 	    if [ ! -r $map_file ] 
 	    then
 		echo "$0 $1, has no read permission on $map_file, `date`" >&2
 		exit 1
 	    fi
-	    
-	    ## convert to dat file
-	    echo "$0 running  map2dat $new_map_file"
+            echo "$0 running  map2dat $new_map_file"
 	    map2dat $new_map_file
 	elif [ -e $BIN_file ] && [ -s $BIN_file ]
 	then
@@ -157,7 +155,7 @@ do
 	    echo "$0 running axona2dat $bin_file $dat_file /tmp/chan.$$"
 	    axona2dat $bin_file $dat_file /tmp/chan.$$
 	else
-	    echo "$0, there is no $dat_file, $map_file, $bin_file or $BIN_file">&2
+	    echo "$0, there is no $dat_file, $map_file, $bin_file or $BIN_file" >&2
 	    exit 1
 	fi
     fi
@@ -174,7 +172,7 @@ do
     fi
     if [ ! -s $dat_file ]
     then
-	echo "$0,$1, $dat_file has a size of 0, `date`">&2
+	echo "$0, $1, $dat_file has a size of 0, `date`" >&2
 	exit 1
     fi
     if [ ! -r $dat_file ]
@@ -183,9 +181,6 @@ do
 	exit 1
     fi
 done
-
-
-
 ## make sure that if user has .bin or .BIN file that the sampling rate in .par file is set to 42
 if [ -e $bin_file ] ||  [ -e $BIN_file ]  #$bin_file is the last file of the session
 then
@@ -197,10 +192,6 @@ then
 	exit 1
     fi
 fi
-
-
-
-
 #############################################################################
 ### make the symbolink link in the processing directory of the binary files##
 #############################################################################
