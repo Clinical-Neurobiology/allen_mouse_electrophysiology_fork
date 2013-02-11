@@ -112,7 +112,11 @@ then
     if [ ! -e $bindata_drive ]
     then
 	echo "making $bindata_drive"
-	mkdir $bindata_drive
+	if ! mkdir $bindata_drive
+	then
+	    echo "$0, could not make the $bindata_drive directory" >&2
+	    exit 1
+	fi
     fi
     ln -s $bindata_drive $mouse_bin
 fi
@@ -122,7 +126,11 @@ then
     if [ ! -e $processing_drive ]
     then
 	echo "making $processing_drive"
-	mkdir $processing_drive
+	if ! mkdir $processing_drive
+	then
+	    echo "$0, could not make the $processing_drive directory" >&2
+	    exit 1
+	fi
     fi
     ln -s $processing_drive $mouse_pro
 fi    
