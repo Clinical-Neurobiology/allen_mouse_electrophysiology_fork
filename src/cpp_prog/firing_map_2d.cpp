@@ -46,6 +46,7 @@ int main(int argc, char *argv[])
   bool with_O_opt=false;
   bool with_S_opt=false;
   bool with_R_opt=false;
+  bool with_v_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=6;
   int non_opt_arguments; // given by the user
@@ -60,8 +61,9 @@ int main(int argc, char *argv[])
   int res_samples_per_whl_sample=512; // relative to res sampling
   int correlation_type=0;// correlation for map similarity 0 : all data but -1, 1 removes bins when both cells are at -1
   int number_pixels_with_O=1; // number of pixels outupt when using the -O option
+  double pixels_per_cm=6;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "s:w:c:i:x:y:t:p:fb:dmr:ozaelujkO:SR")) != -1)
+  while ((opt=getopt(argc, argv, "s:w:c:i:x:y:t:p:fb:dmr:ozaelujkO:SRv:")) != -1)
     {
       switch (opt)
 	{
@@ -192,7 +194,12 @@ int main(int argc, char *argv[])
 	    with_R_opt=true;
 	    break;
 	  }
-	  
+	case 'v':
+	  {
+	    with_v_opt=true;
+	    pixels_per_cm=atof(optarg);
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -232,6 +239,7 @@ int main(int argc, char *argv[])
       cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins needed is given as arg, if -1 is given, will output all bins of the map\n";
       cerr << "option -S, will shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
       cerr << "option -R, used with -m, will do shuffling after shifting spike train on path to test if info_score, sparsity adn peak_rate are above chance level (uses 1% of random distribution)\n";
+      cerr << "option -v, give pixels per cm, will print the mean running speed in each pixel of the occupancy map\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupancy outside the time intervals are removed.";
@@ -298,8 +306,18 @@ int main(int argc, char *argv[])
       cerr << prog_name <<": option -R should be used with -m\n";
       return(1);
     }
-
-
+  if(with_v_opt==true)
+    {
+      if(with_m_opt==true || with_f_opt== true  || with_d_opt == true || with_r_opt == true || 
+	 with_a_opt == true || with_o_opt == true || with_z_opt == true || with_e_opt == true || 
+	 with_l_opt == true || with_u_opt == true || with_j_opt == true || with_k_opt == true ||
+	 with_O_opt == true || with_S_opt == true || with_R_opt == true) 
+	{
+	  cerr << prog_name <<": option -v should not be used with the following options: mfdraozelujkOSR\n";
+	  return(1);
+	}
+    }
+  
   // pointers to array for the data of the files
   int* res;
   int* clu;
@@ -397,6 +415,9 @@ int main(int argc, char *argv[])
   double* information_score_shuffling;
   double* peak_rate_shuffling;
   double* standard_deviation_shuffling;
+
+  // variables for speed matrix
+  double* speed_map;
 
   /////////////////////////////////////////////
  //////////////// read the res file//////////
@@ -607,7 +628,7 @@ int main(int argc, char *argv[])
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
   ///      the rest depends on the options given by user               /////////
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
-  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false) // print the place maps
+  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false&&with_v_opt==false) // print the place maps
     {
       for(int i = 0; i < cell_lines; i++)
 	{
@@ -626,19 +647,71 @@ int main(int argc, char *argv[])
 	}
     }
 
+  if(with_v_opt==true) // print the speed map
+    {
+      speed_map = new double[total_bins];
+      mean_speed_map(prog_name,
+		     num_bins_x,
+		     num_bins_y, 
+		     pixels_per_bin_x,
+		     pixels_per_bin_y,
+		     total_bins,
+		     x_whl,
+		     y_whl,
+		     whl_lines,
+		     start_interval,
+		     end_interval,
+		     interval_lines,
+		     speed_map,
+		     ms_per_sample,
+		     res_samples_per_whl_sample,
+		     res_sampling_rate,
+		     smoothing_factor,
+		     pixels_per_cm);
+  
+      if(with_c_opt==true)
+      	{
+      	  for(int i = 0; i < cell_lines; i++)
+      	    {
+      	      target_cell = cells[i];
+      	      for(int x = 0; x < num_bins_x; x++)
+      		{
+      		  for(int y = 0; y < num_bins_y; y++)
+      		    {
+      		      cout << target_cell << ' '
+      			   << x << ' ' 
+      			   << y << ' '
+      			   <<  speed_map[((x*num_bins_y) + y)] << '\n'; 
+      		    }
+      		}
+      	    }
+      	}
+      else
+      	{
+      	  for(int x = 0; x < num_bins_x; x++)
+      	    {
+      	      for(int y = 0; y < num_bins_y; y++)
+      		{
+      		  cout << x << ' ' 
+      		       << y << ' '
+      		       <<  speed_map[((x*num_bins_y)+y)] << '\n'; 
+      		}
+      	    }
+      	}
+      delete[] speed_map;
+    }
   if (with_u_opt==true) // print the occupancy map
     {
       for(int x = 0; x < num_bins_x; x++)
-	{
-	  for(int y = 0; y < num_bins_y; y++)
-	    {
-	      cout << x << ' ' 
-		   << y << ' '
-		   <<  occ_map[((x*num_bins_y)+y)] << '\n'; 
-	    }
-	}
+  	{
+  	  for(int y = 0; y < num_bins_y; y++)
+  	    {
+  	      cout << x << ' ' 
+  		   << y << ' '
+  		   <<  occ_map[((x*num_bins_y)+y)] << '\n'; 
+  	    }
+  	}
     }
-
   if (with_m_opt==true) // print clu info_score sparsity fr_at_peak for each map
     {
       info_score = new double [cell_lines];

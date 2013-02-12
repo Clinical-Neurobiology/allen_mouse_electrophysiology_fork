@@ -259,6 +259,208 @@ void get_x_and_y_position_from_res(string prog_name,
     }
 }
 
+void mean_speed_map(string prog_name,
+		    int num_bins_x,
+		    int num_bins_y, 
+		    int pixels_per_bin_x,
+		    int pixels_per_bin_y,
+		    int  total_bins,
+		    double* x_whl,
+		    double* y_whl,
+		    int whl_lines,
+		    int* start_interval,
+		    int* end_interval,
+		    int interval_lines,
+		    double* speed_map,
+		    double ms_per_sample,
+		    int res_samples_per_whl_sample,
+		    int res_sampling_rate,
+		    double smoothing_factor,
+		    double pixels_per_cm)
+{
+  double* speed; 
+  double* time_map; // to get the mean
+  double* occ_map;
+  int look_back_max=4;
+  int look_ahead_max = 4;
+  double smoothing_factor_speed=2;
+
+  int min_occ = 20; // minimum time spent in a bin
+  double max_speed=60; // past this it is probably not valid speed for a mouse
+  // variable to deal with the intervals
+  int res_value_for_whl_sample; // time in res associated with a whl sample
+  int start_res_value; // starting time of a whl sample in res value
+  int end_res_value; // end time of a whl sample
+  int res_value_to_add; // number of res inside the interval
+  int interval_index=0;
+  double time_to_add;
+  int bin_x; // where to add the time in the map
+  int bin_y;
+
+  speed = new  double [whl_lines];
+  time_map = new double[total_bins];
+  occ_map= new double[total_bins];
+  speed_from_whl(x_whl, y_whl, speed, whl_lines, look_back_max, look_ahead_max, pixels_per_cm, res_sampling_rate, res_samples_per_whl_sample);
+
+  for(int i = 0; i < whl_lines; i++)
+    {
+      if(speed[i] != -1.0 && speed[i]>max_speed)
+	{
+	  speed[i]=-1.0;
+	}
+    }
+  smooth_double_gaussian(prog_name,speed,whl_lines, smoothing_factor_speed,-1.0);
+  
+
+  // set the map to 0
+  for(int i = 0; i < total_bins; i++)
+    {
+      speed_map[i] = 0;
+      time_map[i] = 0;
+      occ_map[i]=0;
+    }
+
+  // loop with the speed data
+  for(int i = 0; i < whl_lines; i++)
+    {
+      if (x_whl[i] != -1.0)
+	{
+	  // get the begining of the period cover by this whl sample, in res value
+	  res_value_for_whl_sample=(res_samples_per_whl_sample*i)+res_samples_per_whl_sample;
+	  start_res_value=res_value_for_whl_sample-(res_samples_per_whl_sample/2); // start of whl sample
+	  end_res_value=res_value_for_whl_sample+(res_samples_per_whl_sample/2); // end of whl sample
+	  // start with the assumption that time to add is  = 0; as if outside the valid intervals
+	  res_value_to_add=0;
+	  
+	  // then add res_time if there are intervals between start_res_value and end_res_value
+	  while(start_interval[interval_index]<end_res_value && interval_index<interval_lines)
+	    {
+	      if(end_interval[interval_index]>start_res_value) // need to add some time
+		{
+		  // add the total interval time, and then remove what is not overlapping the whl sample
+		  res_value_to_add=end_interval[interval_index]-start_interval[interval_index]; 
+		  
+		  if (start_interval[interval_index]<start_res_value)
+		    {
+		      res_value_to_add=res_value_to_add-(start_res_value-start_interval[interval_index]);
+		    }
+		  if (end_interval[interval_index]>end_res_value)
+		    {
+		      res_value_to_add=res_value_to_add-(end_interval[interval_index]-end_res_value);
+		    }
+		}
+	      interval_index++; // go to the next interval
+	    }
+	  interval_index--;
+	  // calculate the time in ms, and add it to the right bin of the occ map
+	  time_to_add=ms_per_sample*((double)res_value_to_add/res_samples_per_whl_sample);
+	  bin_x = (int) x_whl[i]/pixels_per_bin_x;
+	  bin_y = (int) y_whl[i]/pixels_per_bin_y;
+
+	  // check if it falls in the map
+	  if ((bin_x<num_bins_x)&&(bin_y<num_bins_y))
+	    {
+	      assert(((bin_x * num_bins_y) + bin_y) < (num_bins_x * num_bins_y));
+	      occ_map[(bin_x * num_bins_y) + bin_y]=occ_map[(bin_x * num_bins_y) + bin_y] +time_to_add;
+	      if(speed[i]!=-1.0)
+		{
+		  speed_map[(bin_x * num_bins_y) + bin_y]=speed_map[(bin_x * num_bins_y) + bin_y] + (speed[i]*time_to_add);
+		  time_map[(bin_x * num_bins_y) + bin_y]=time_map[(bin_x * num_bins_y) + bin_y] + time_to_add;
+		}
+	    }
+	}
+    }
+  
+
+  // set the bins that have less then min_occ ms
+  for(int x = 0; x < num_bins_x; x++)
+    {
+      for(int y = 0; y < num_bins_y; y++)
+	{
+	  if (occ_map[(x*num_bins_y) + y] <= min_occ)
+	    {
+	      occ_map[(x*num_bins_y) + y] = -1.0;
+	    }
+	}
+    }
+
+  // remove the bins that are isolated in space
+  int moving_x;
+  int moving_y;
+  int factor=1;
+  int smoothing_line = (factor*2)+1;
+  int moving_index;
+  int adjacent_pos;
+  int index;
+  for(int x = 0; x < num_bins_x; x++)
+    {
+      for(int y = 0; y < num_bins_y; y++)
+	{
+	  index = (x*num_bins_y) + y;
+	  if (occ_map[index] != -1.0)
+	    {
+	      adjacent_pos=0;
+ 	      // move to top left and then add valid bin to data
+	      moving_x = x - factor;
+	      for(int xx = 0; xx < smoothing_line; xx++)
+		{
+		  moving_y = y - factor;
+		  for(int yy = 0; yy < smoothing_line; yy++)
+		    {
+		      if((moving_x >= 0) && 
+			 (moving_x < num_bins_x) &&
+			 (moving_y >= 0) &&
+			 (moving_y < num_bins_y))
+			{
+ 			  moving_index = (moving_x * num_bins_y) + moving_y;
+			  assert((moving_index < num_bins_y*num_bins_x) &&
+				 (moving_index >= 0));
+			  
+			  if ( occ_map[moving_index] > 0)
+			    {adjacent_pos++;}
+			}
+		      moving_y++;
+		    }
+		  moving_x++;
+		}
+	      if (adjacent_pos < 2)
+		{
+		  occ_map[index] = -1.0;
+		}
+	    }
+	}
+    }
+
+  // get the mean speed and -1 to values that occ_map is at -1
+
+  for(int i = 0; i < total_bins; i++)
+    {
+      if(speed_map[i]!=-1.0 && occ_map[i]!=-1.0)
+	{
+	  if(time_map[i]!=0)
+	    {
+	      speed_map[i]=speed_map[i]/time_map[i];
+	    }
+	  else
+	    {
+	      speed_map[i]=-1;
+	    }
+	}
+      else
+	{
+	  speed_map[i]=-1.0;
+	}
+    }
+
+
+  // smooth the speed map
+  smooth_double_gaussian(prog_name,speed_map,num_bins_x, num_bins_y, smoothing_factor,-1.0);  
+  delete[] occ_map;
+  delete[] speed;
+  delete[] time_map;
+}
+
+
 void occupancy_map(int x_bins, // num of bins x
 		   int y_bins, // num of bins y
 		   int pixels_per_bin_x,
@@ -287,8 +489,7 @@ void occupancy_map(int x_bins, // num of bins x
      Bins that are on there own in space are removed.
   ************************************************************************/
   int min_occ = 20; // minimum time spent in a bin
-  
-  // variable to deal with the intervals
+    // variable to deal with the intervals
   int res_value_for_whl_sample; // time in res associated with a whl sample
   int start_res_value; // starting time of a whl sample in res value
   int end_res_value; // end time of a whl sample
@@ -310,7 +511,6 @@ void occupancy_map(int x_bins, // num of bins x
     {
       if (x_whl[i] != -1.0)
 	{
-	  
 	  // get the begining of the period cover by this whl sample, in res value
 	  res_value_for_whl_sample=(res_samples_per_whl_sample*i)+res_samples_per_whl_sample;
 	  start_res_value=res_value_for_whl_sample-(res_samples_per_whl_sample/2); // start of whl sample
