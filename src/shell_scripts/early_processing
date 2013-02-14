@@ -69,7 +69,7 @@ echo "$0 $1 bindata is on $bin_hard_drive drive" >&2
 if df | grep "$bin_hard_drive" > /dev/null 2>&1
 then
     # the hard drive is mounted and can get size with df
-    available=`df -P | grep "$bin_hard_drive" | awk '{print $4}'`
+    available=`df -P | grep "$bin_hard_drive" | tail -n 1 | awk '{print $4}'`
 else
     # the hard drive is most likely the local hard drive, first in the list of df
     available=`df -P |  head -n 2 | tail -n 1 | awk '{print $4}'`
@@ -83,6 +83,7 @@ fi
 needed=`du $bindata | awk '{print $1*'$factor'}'`
 echo "$0 $1 bytes available on $bin_hard_drive: $available" >&2
 echo "$0 $1 bytes needed on $bin_hard_drive: $needed" >&2
+
 if [ "$needed" -gt "$available" ]
 then
     echo "$0 $1, there is not enough space on $bin_hard_drive, `date`" >&2
@@ -182,16 +183,22 @@ do
     fi
 done
 ## make sure that if user has .bin or .BIN file that the sampling rate in .par file is set to 42
+ses=`cat $processing$session.par | grep "^[a-Z]"  | head -n 1`
+bin_file=`echo $ses | awk '{print $1".bin"}'`
+BIN_file=`echo $ses | awk '{print $1".BIN"}'`
+sampling_rate=`cat $processing$session.par | head -n 2 | tail -n 1 | cut -d " " -f 1`
 if [ -e $bin_file ] ||  [ -e $BIN_file ]  #$bin_file is the last file of the session
 then
-    sampling_rate=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
     if [ "$sampling_rate" != "42" ]  
     then
-	echo "$0, $1, $bin_file or $BIN_file is present but your sampling rate in $processing$session.par is not set to 42, `date`" > &2
-	echo "$0, $1, sampling rate set to $sampling_rate" > &2
+	echo "$0, $1, $bin_file or $BIN_file is present but your sampling rate in $processing$session.par is not set to 42, `date`" >&2
+	echo "$0, $1, sampling rate set to $sampling_rate" >&2
 	exit 1
     fi
+else
+    echo "$0, $1, no $bin_file or $BIN_file and sampling rate is $sampling_rate">&2
 fi
+
 #############################################################################
 ### make the symbolink link in the processing directory of the binary files##
 #############################################################################
