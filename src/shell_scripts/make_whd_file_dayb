@@ -1,0 +1,100 @@
+#!/bin/bash
+
+#
+# program to create the whd file for the entire day
+# use the $1.up, $1.hd $1.spots files made by make_whd_file_sesionb
+#
+# arg : filebase
+#
+#
+
+
+if [ "$#" != "1" ]
+then
+    echo "$0 needs a filebase as arg" >&2
+    exit 1
+fi
+
+for file in $1.par $1.resofs
+do
+    if [ ! -e $file ]
+    then
+	echo "kev_make_whd_file_dayb needs this file: $file"
+	exit 1
+    fi
+done
+
+
+
+## get the list of sessions
+cat $1.par | grep ^[a-Z] > ses
+cat $1.desen | awk '{print $1}' > env
+
+num_ses=`cat ses | wc -l`
+num_env=`cat env | wc -l`
+
+if [ "$num_ses" != "$num_env" ]
+then
+    echo "number of sessions in par and in desen not equal" >&2
+    echo "$0"
+    exit 1
+fi
+
+
+##################################################
+# check if we have the sessions files            #
+##################################################
+for ses in `cat ses`
+do
+    for file in $ses.up $ses.spots $ses.hd
+    do
+	if [ ! -e $file ]
+	then
+	    echo "need $file in $0" >&2
+	    echo "run make_whd_file_sessionb on that session" >&2
+	    exit 1
+	fi
+    done
+done
+
+
+##################################################
+## make ups and spots files for the entire day  ##
+##################################################
+i=0
+rm -f $1.up $1.spots $1.hd
+for ses in `cat ses`
+do
+    ## get the res ofset for each session
+    if [ "$i" != "0" ]
+    then
+	ofset=`cat $1.resofs | head -n $i | tail -n 1`
+    else
+	ofset=0
+    fi
+    ## add to main spots
+    echo $ses $ofset
+    cat $ses.spots >> $1.spots
+    cat $ses.hd >> $1.hd
+
+    ## add the ofset for each up file
+    cat $ses.up | awk '{print $1+'$ofset'}' >> $1.up
+    i=$(($i+1))
+done
+
+#check for equal size of spots and up
+spots_length=`cat $1.spots | wc -l`
+up_length=`cat $1.up | wc -l`
+hd_length=`cat $1.hd | wc -l`
+echo "$1, frames captured: $spots_length ups_detected: $up_length hd:$hd_length" >&2
+if [ "$spots_length" != "$up_length" ] || [ "$spots_length" != "$hd_length" ]
+then
+    echo "there is a problem with the length of $1.up, $1.hd and $1.spots" >&2
+    echo "try to solve that for individual session before running $0 " >&2  
+    exit 1
+fi
+
+## make the whl file for the entire day
+max_res_value=`cat $1.resofs | tail -n 1`
+mk_whd_file $1.spots $1.hd $1.up $max_res_value > $1.whd
+rm ses env
