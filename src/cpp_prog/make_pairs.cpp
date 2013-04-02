@@ -57,6 +57,7 @@ int main(int argc, char *argv[])
 	   << " [-f <file_cell_list_2>] file_cell_list_1\n";
       cerr <<"option -f, then give a second list of cells, the pairs will be made across files\n";
       cerr << "output: clu1 clu2\n";
+      cerr << "number of pairs equals to num_cells*(num_cells-1)/2\n";
       cerr << "you gave:\n";
       for (int i = 0; i < argc; i++)
 	{

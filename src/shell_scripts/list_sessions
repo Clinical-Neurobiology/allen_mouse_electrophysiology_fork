@@ -42,7 +42,10 @@ tval=
 lflag=
 lval=
 hflag=
-while getopts ackinsr:he:g:f:t:l: name
+dflag=
+dval=
+
+while getopts ackinsr:he:g:f:t:l:d: name
 do
     case $name in
 	a)
@@ -65,6 +68,9 @@ do
 	e)
 	    eflag=1
 	    eval="$OPTARG";;
+	d)
+	    dflag=1
+	    dval="$OPTARG";;
 	g)
 	    gflag=1
 	    gval="$OPTARG";;
@@ -78,8 +84,8 @@ do
 	    lflag=1
 	    lval="$OPTARG";;
 	*)  echo $0 list the sessions with some characteristics >&2
-	    echo Usage: $0 [-a] [-c] [-k] [-n] [-s] [-r value] [-i] [-e value] [-g value] [-f value][-l value]>&2
-	    echo "-a = all; -c = clustered; -n = not clustered; -s = to smprocnew (no resofs file); -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -g with a genotype; -f sessions without a file (extention); -i change the -r option to include all region that contains the letters given; -t <usec per sample> to list sessions with that sampling rate, -l <osc-phase> to list sessions with a given stimulation; -h only sessions for which the bindata is a local disk" >&2
+	    echo Usage: $0 [-a] [-c] [-k] [-n] [-s] [-r value] [-i] [-e value] [-d value][-g value] [-f value][-l value]>&2
+	    echo "-a = all; -c = clustered; -n = not clustered; -s = to smprocnew (no resofs file); -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -d = look for second column of desen file; -g with a genotype; -f sessions without a file (extention); -i change the -r option to include all region that contains the letters given; -t <usec per sample> to list sessions with that sampling rate, -l <osc-phase> to list sessions with a given stimulation; -h only sessions for which the bindata is a local disk" >&2
             exit 2;;
     esac
 done
@@ -88,8 +94,8 @@ if [ "$#" = "0" ]
 then
     echo $0 list the sessions with some characteristics >&2
     echo "$0 needs at least 1 option" >&2
-    echo "Usage: $0 [-a] [-c] [-n] [-k] [-s] [-t] [-r value] [-e value] [-g value] args" >&2
-    echo "-a = all; -c = clustered; -n = not clustered;  -s = to smprocnew;  -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -g with a genotype; -f sessions without a file (extention); -t <usec per sample> to list sessions with that sampling rate; -l <stimulation_type> to list session with a given stimulation type, -h only sessions for which the bindata is a local disk" >&2
+    echo "Usage: $0 [-a] [-c] [-n] [-k] [-s] [-t] [-r value] [-e value] [-d value] [-g value] args" >&2
+    echo "-a = all; -c = clustered; -n = not clustered;  -s = to smprocnew;  -k = to KlustaKwik;  -r = with a brain region; -e = with a given environment; -d = look for second column of desen file; -g with a genotype; -f sessions without a file (extention); -t <usec per sample> to list sessions with that sampling rate; -l <stimulation_type> to list session with a given stimulation type, -h only sessions for which the bindata is a local disk" >&2
     exit 1
 fi
 
@@ -363,6 +369,41 @@ then
 	fi
     done > /tmp/e.$$
 fi
+
+
+## if option e for an environment
+if [ ! -z "$dflag" ]
+then
+    ## list all directories that ends with digit
+    cat /tmp/$$.dir |
+    while read sub
+    do
+	if [ -d $sub ]
+	then
+	    cd $sub
+	    ls | grep "^$sub-.*-.*[0-9]$" |
+	    while read ses
+	    do
+		cd $ses
+		if [ ! -e $ses.desen ]
+		then
+		    echo "$0 needs $ses.desen" >&2
+		else
+		    if  cat $ses.desen | cut -d " " -f 2 | grep "^$dval$" > /dev/null
+		    then
+	    		echo $ses
+		    fi
+		fi
+		cd ..
+	    done
+	    cd ..
+	else
+	    echo "$0, $sub do not exists" >&2
+	fi
+    done > /tmp/d.$$
+fi
+
+
 ## if option t for sampling rate
 if [ ! -z "$tflag" ]
 then
@@ -453,12 +494,6 @@ then
     done  > /tmp/h.$$
 fi
    
-    
-
-
-
-
-
 
 
 ## now print only the sessions that meet all the conditions
