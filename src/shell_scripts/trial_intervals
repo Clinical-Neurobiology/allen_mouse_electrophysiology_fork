@@ -9,11 +9,12 @@
 eflag=""
 tflag=""
 sflag=""
+cflag=""
 env="xy"
 trial="0"
 stimulation=""
-
-while getopts s:t:e: name
+condition=""
+while getopts s:t:e:c: name
 do
     case $name in
 	e) eflag=1
@@ -22,11 +23,14 @@ do
 	    trial="$OPTARG";;
 	s) sflag=1
 	    stimulation="$OPTARG";;
-	
+	c) cflag=1
+	    condition="$OPTARG";;
 	[?])  echo "$0 takes a few options" >&2
 	    echo "-e = give the environement" >&2
 	    echo "-t = give the trial number" >&2
 	    echo "-s = give the stimulation type" >&2
+	    echo "-c = give the stimulation type" >&2
+	    echo "this program can't combine options at the moment" >&2
             exit 1;;
     esac
 done
@@ -39,6 +43,9 @@ then
     echo "-e env_code = print intervals for a given environment (using .desen)" >&2
     echo "-t no = print intervals for a given trial" >&2
     echo "-s stimulation_code = print intervals for a given type of stimulation (using .stimulation)" >&2
+    echo "-c condition = print intervaals for the trials with a given condition( using second column of .desen file">&2
+    echo "this program can't combine options at the moment" >&2
+   
     exit 1
 fi
 
@@ -48,7 +55,7 @@ then
     exit 1
 fi
 
-if [ ! -z "$eflag" ]
+if [ ! -z "$eflag" ] | [ ! -z "cflag" ] 
 then
     if [ ! -e $1.desen ]
     then
@@ -81,8 +88,21 @@ then
     echo "$0, can't work with -e and -s at the same time" >&2
     exit 1
 fi
-
-
+if [ "$cflag" = 1 ] &&  [ "$eflag" = 1 ] 
+then 
+    echo "$0, can't work with -c and -e at the same time" >&2
+    exit 1
+fi
+if [ "$cflag" = 1 ] &&  [ "$sflag" = 1 ] 
+then 
+    echo "$0, can't work with -c and -s at the same time" >&2
+    exit 1
+fi
+if [ "$cflag" = 1 ] &&  [ "$tflag" = 1 ] 
+then 
+    echo "$0, can't work with -c and -t at the same time" >&2
+    exit 1
+fi
 
 
 ## get all trial intervals
@@ -100,6 +120,22 @@ then
     paste -d " " /tmp/env.$$ /tmp/inter.$$ | grep "^$env " | cut -d " " -f 2,3 > /tmp/ti.$$
     mv /tmp/ti.$$ /tmp/inter.$$
 fi
+
+if [ ! -z "$cflag" ]  ## only keep the intervals in a given condition 
+then
+    cat $1.desen | cut -d " " -f 2 > /tmp/condition.$$
+    num_trials=`cat /tmp/condition.$$ |  grep "^$condition"  | wc -l`
+    if [ "$num_trials" = "0" ] 
+    then
+	echo "$0, there is no trial in this condition">&2
+	exit 1
+    fi
+    paste -d " " /tmp/condition.$$ /tmp/inter.$$ | grep "^$condition " | cut -d " " -f 2,3 > /tmp/ti.$$
+    mv /tmp/ti.$$ /tmp/inter.$$
+fi
+
+
+
 
 if [ ! -z "$tflag" ] ## print the xth interval
 then

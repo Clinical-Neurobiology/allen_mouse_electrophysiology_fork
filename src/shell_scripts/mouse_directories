@@ -6,12 +6,17 @@
 tflag= # give the number of micro second per sample in .dat file (50 or 42)
 pflag= # tell on which hard drive to put the processing dir
 bflag= # tell on which hard drive to put the bindata dir
+dflag= # to copy a desen file in the processing directory
+lflag= # to copy a desel file in the processing directory
+xflag= # create a file called $session.px_per_cm in the processing directory
 
 ext_drive_bindata=d2 ## value by default
 ext_drive_processing=d6 ## value by default
 sampling_micro_sec=50
-
-while getopts t:p:b: name
+px_per_cm=0
+desen_file=
+desel_file=
+while getopts t:p:b:d:l:x: name
 do
     case $name in
 	t)  tflag=1
@@ -22,22 +27,58 @@ do
 	b)
 	    bflag=1
 	    ext_drive_bindata="$OPTARG";;
-	[?])  echo $0 make the mouse directories >&2
-	    echo Usage: [-t] [-p <drive>] [-b <drive>] filebase >&2
+	d)
+	    dflag=1
+	    desen_file="$OPTARG";;
+	l)
+	    lflag=1
+	    desel_file="$OPTARG";;
+	x)
+	    xflag=1
+	    px_per_cm="$OPTARG";;
+	[?])  echo "$0 make the mouse directories" >&2
+	    echo "Usage: [-t] [-p <drive>] [-b <drive>] [-d <desen_file>] [-l <desel_file>] [-x <px_per_cm>] filebase" >&2
 	    echo "-t = give the number of microsecond per sample in .dat file (50 or 42)" >&2
 	    echo "-p = give the hard drive on which to put the processing directory" >&2
 	    echo "-b = give the hard drive on which to put the bindata directory" >&2
-            exit 1;;
+	    echo "-d = give a desen file to be copied in the processing directory" >&2
+	    echo "-l = give a desel file to be copied in the processing directory" >&2
+	    echo "-x = give the number of pixels per cm and a session.px_per_cm file will be created in the processing directory" >&2
+	    exit 1;;
     esac
 done
 shift $((OPTIND-1))
 if [ "$#" != "1" ]
 then 
-    echo "$0 Usage: [-t] [-p <drive>] [-b <drive>] filebase " >&2
+    echo "Usage: [-t] [-p <drive>] [-b <drive>] [-d <desen_file>] [-l <desel_file>] [-x <px_per_cm>] filebase" >&2
     echo "-t = give the number of microsecond per sample in .dat file (50 or 42)" >&2
     echo "-p = give the hard drive on which to put the processing directory" >&2
     echo "-b = give the hard drive on which to put the bindata directory" >&2
+    echo "-d = give a desen file to be copied in the processing directory" >&2
+    echo "-l = give a desel file to be copied in the processing directory" >&2
+    echo "-x = give the number of pixels per cm and a session.px_per_cm file will be created in the processing directory" >&2
     exit 1
+fi
+
+## if option -d was given, check that the file exits
+if [ ! -z "$dflag" ]
+then
+    if [ ! -e $desen_file ]
+    then
+	echo "$0, $desen_file does not exits or is empty">&2
+	exit 1
+    fi
+    cp $desen_file  /tmp/desen.$$
+fi
+## if option -l was given, check that the file exits
+if [ ! -z "$lflag" ]
+then
+    if [ ! -e $desel_file ]
+    then
+	echo "$0, $desel_file does not exits or is empty">&2
+	exit 1
+    fi
+    cp $desel_file  /tmp/desel.$$
 fi
 
 ## hard drives to make the bindata
@@ -169,12 +210,22 @@ session no $num_sessions
 mvt of tetrodes before recording
 
 ######
-tetrodes
-`seq 1 8`
+tetrodes" > $mouse_bin_ses/$session.notes
+    if [ ! -z "$lflag" ]
+    then
+	cat /tmp/desel.$$ >> $mouse_bin_ses/$session.notes
+    else
+	seq 1 8 >> $mouse_bin_ses/$session.notes
+    fi
 
 ######
-sessions
-hc fam
+    echo "
+sessions" >> $mouse_bin_ses/$session.notes
+    if [ ! -z "$dflag" ]
+    then
+	cat /tmp/desen.$$ >> $mouse_bin_ses/$session.notes
+    else
+	echo "hc fam
 
 hc fam
 
@@ -182,14 +233,14 @@ hc fam
 
 hc fam
 
-hc fam
-
+hc fam" >> $mouse_bin_ses/$session.notes
+    fi
 ######
+    echo "
 mvt after recording
 `seq 1 8`
-" > $mouse_bin_ses/$session.notes
+" >> $mouse_bin_ses/$session.notes
 fi 
-
 
 
 ### make a template for the par file
@@ -213,7 +264,7 @@ then
     fi
     if [ ! -e $mouse_pro_ses/$session.par ] ## if there is still no par file
     then
-	echo "making default /data/processing/$mouse/$session/$session.par from old" >&2
+	echo "making default /data/processing/$mouse/$session/$session.par" >&2
 	 ## first session so create a template of par file
 	new_day=`echo $session | cut -d "-" -f 2`
 	echo "33 16
@@ -234,6 +285,26 @@ $sampling_micro_sec 800.
 	done >> /data/processing/$mouse/$session/$session.par
     fi
 fi
+
+### make a desen file if option -d was given
+if [ ! -z "$dflag" ]
+then
+    echo "making /data/processing/$mouse/$session/$session.desen" >&2
+    cp /tmp/desen.$$ /data/processing/$mouse/$session/$session.desen
+fi
+### make a desel file if option -l was given
+if [ ! -z "$lflag" ]
+then
+    echo "making /data/processing/$mouse/$session/$session.desel" >&2
+    cp /tmp/desel.$$ /data/processing/$mouse/$session/$session.desel
+fi
+### make a px_per_cm file if option -x was given
+if [ ! -z "$xflag" ]
+then
+    echo "making /data/processing/$mouse/$session/$session.px_per_cm" >&2
+    echo $px_per_cm >  /data/processing/$mouse/$session/$session.px_per_cm
+fi
+
 
 ### if there was a channel list file in the last bindata directory, copy it to current bindata directory
 if [ "$num_sessions" -gt "1" ] 
