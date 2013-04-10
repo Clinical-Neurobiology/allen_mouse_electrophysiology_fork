@@ -69,8 +69,8 @@ int main (int argc, char *argv[])
       cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
       cerr << prog_name << " needs " << num_arg_needed << " arguments\n"
 	   << "example: " << prog_name 
-	   << " input_file output_file file_channels\n"
-	   << "In file_channels, the channel index starts at 0.\n"
+	   << " input_file output_file channel_file\n"
+	   << "In channel_file, the channel index starts at 0.\n"
 	   << "The .dat file will have one more channel with the synchro data\n";
       cerr << "option -c: give the number of samples you want to get in the dat file\n";
       cerr << "You gave argument\n";
