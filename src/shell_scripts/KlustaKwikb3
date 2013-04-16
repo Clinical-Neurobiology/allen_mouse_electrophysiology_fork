@@ -32,6 +32,10 @@ fi
 
 num_tetrodes=`cat $processing$session.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
 echo "$0 $1 testing for available computers `date`" >&2
+
+## shuffle the ip_file
+
+
 ### look if computers are online and booted in linux
 cat $ip_file |
 while read c_ip

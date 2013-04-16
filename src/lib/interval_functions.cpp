@@ -1938,6 +1938,7 @@ int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, i
   // this makes more sense if there are only one environment in the data
   // you should call srand((unsigned)time(0)) before calling that if you want
   // different results each time you run it
+  // the res and arrays are changed
   int* r;
   int* c;
   int min_shift, shift, max_res,points_to_wrap, points_in_place;
@@ -1999,8 +2000,6 @@ int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, i
   //   {
   //     //      cerr << res[i] << " " << clu[i] << '\n';
   //   }
-
-
 
   delete[] r;
   delete[] c;

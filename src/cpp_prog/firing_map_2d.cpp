@@ -415,6 +415,8 @@ int main(int argc, char *argv[])
   double* information_score_shuffling;
   double* peak_rate_shuffling;
   double* standard_deviation_shuffling;
+  int* res_cp;
+  int* clu_cp;
 
   // variables for speed matrix
   double* speed_map;
@@ -771,13 +773,29 @@ int main(int argc, char *argv[])
       if(with_R_opt==true)
 	{// do some shuffling
 	  srand((unsigned)time(0));
-	  cerr << prog_name << ": opt -R not implemented yet, but not much is left\n";
 	  sparsity_shuffling = new double[num_shufflings*cell_lines];
 	  information_score_shuffling = new double[num_shufflings*cell_lines];
 	  peak_rate_shuffling= new double[num_shufflings*cell_lines];
 	  standard_deviation_shuffling = new double[num_shufflings*cell_lines];
+	  res_cp = new int[res_lines];
+	  clu_cp = new int[clu_lines];
+	  
+	  // make a backup of the res and clu arrays
+	  for (int i = 0; i < res_lines; i++)
+	    {
+	      res_cp[i]=res[i];
+	      clu_cp[i]=clu[i];
+	    }
+	  	  
 	  for(int shuf = 0; shuf < num_shufflings;shuf++)
 	    {
+	      // start with the original clu and res arrays
+	      for (int i = 0; i < res_lines; i++)
+		{
+		  res[i]=res_cp[i];
+		  clu[i]=clu_cp[i];
+		}
+	      // this will change res and clu arrays
 	      shift_spike_train(res, clu,res_lines, res_sampling_rate, min_shift_ms);
 	      create_place_firing_maps(prog_name,
 				       num_bins_x,
@@ -828,6 +846,8 @@ int main(int argc, char *argv[])
 		  standard_deviation_shuffling[shuf*cell_lines+i]=standard_deviation(total_bins,one_place_map,-1.0);
 		}
 	    }
+	  
+	  cerr << "-R now completely implemented yet... not much left though\n";
 	  // get the probability for each score here
 	  // not done yet... will need to be implement when I have some time
 
@@ -837,6 +857,8 @@ int main(int argc, char *argv[])
 	  delete[] information_score_shuffling;
 	  delete[] peak_rate_shuffling;
 	  delete[] standard_deviation_shuffling;
+	  delete[] res_cp;
+	  delete[] clu_cp;
 	}
 
       delete[] info_score;

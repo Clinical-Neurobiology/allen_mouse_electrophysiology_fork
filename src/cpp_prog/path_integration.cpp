@@ -496,6 +496,7 @@ int main(int argc, char *argv[])
        }
    }
 
+ 
  // calculate the angle of the nest relative to the animal position
  // east=0, north = 90, west=180, south=270
  nest_angle_from_animal_position=new double[position_lines];
@@ -724,9 +725,6 @@ int main(int argc, char *argv[])
      max_distance_from_center = new double[number_states];
      angle_of_animal_to_center_at_periphery = new double [number_states];
      angular_deviation_just_after_first_periphery = new double [number_states];
-
-
-
      
      // calculate the time in each state
      for (int i =0; i < number_states; i++)
