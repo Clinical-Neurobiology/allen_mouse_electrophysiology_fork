@@ -33,8 +33,10 @@ fi
 num_tetrodes=`cat $processing$session.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
 echo "$0 $1 testing for available computers `date`" >&2
 
-## shuffle the ip_file
-
+## shuffle the ip_file so that computers are called at random
+cat $ip_file | awk 'BEGIN{a=1}{print $1,i}{i=i+1}' | sort -Rk 2 | cut -d " " -f 1 > /tmp/ip_file.$$
+mv /tmp/ip_file.$$ $ip_file
+chmod o+wr $ip_file
 
 ### look if computers are online and booted in linux
 cat $ip_file |
