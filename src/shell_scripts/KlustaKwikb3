@@ -42,8 +42,10 @@ chmod o+wr $ip_file
 cat $ip_file |
 while read c_ip
 do
+    echo "$0 $1 ping -w 3 -i 3 $c_ip `date`" >&2
     if  ping -w 3 -i 3 $c_ip > /dev/null ## check if online
     then 
+	echo "$0 $1 ssh -l $user_id -n $c_ip ... `date`" >&2
 	if ssh -l $user_id -n $c_ip  'uname -a'  | grep "Linux"  > /dev/null # check if booted linux
 	then
 	    echo "$c_ip"
