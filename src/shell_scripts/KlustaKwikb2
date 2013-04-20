@@ -70,7 +70,7 @@ echo "$0 $1 $2 $ip_file has `cat $ip_file | grep '^$' | wc -l` empty lines, `dat
 # try to test if the symbolic link to the animal is working
 if [ ! -r $base_proc_dir/$mouse ]
 then
-    echo "$0 $1 $2, the symbolic link from $base_proc_dir/$mouse appears to be broken from $curring_ip" >&2
+    echo "$0 $1 $2, the symbolic link from $base_proc_dir/$mouse appears to be broken from $current_ip" >&2
     echo "$0 $1 $2, returning $current_ip to $ip_file  `date`" >&2
     echo $current_ip >>  $ip_file ## free ip
     exit 1
