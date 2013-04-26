@@ -133,7 +133,7 @@ double sum (int num_data, double* data)
     }
   return sum;
 }
-double sum (int num_data, double* data, double invalid)
+double sum(int num_data, double* data, double invalid)
 {
   /* calculate the sum of an array */
   double sum = 0;
@@ -3092,4 +3092,41 @@ int comparison_function_double(const void *x, const void *y)
     return +1;
   }
   return 0;
+}
+
+double heading_delta(double h1, double h2)
+{ // h1 and h2 should be in degrees (0-360 range)
+  double h; // difference in heading between h1 and h2
+
+  if(h1<0)
+    {
+      cerr << "h1 should not be smaller than 0, in heading_delta()\n";
+    }
+  if(h1>360)
+    {
+      cerr << "h1 should not be larger than 360, in heading_delta()\n";
+    }
+  if(h2<0)
+    {
+      cerr << "h2 should not be smaller than 0, in heading_delta()\n";
+    }
+  if(h2>360)
+    {
+      cerr << "h2 should not be larger than 360, in heading_delta()\n";
+    }
+
+  if(h1>=h2)
+    h=h1-h2;
+  else
+    h=h2-h1;
+  if(h>180)
+    h=360-h;
+
+  if (h>360)
+    cerr << "h is larger than 360, in heading_delta()\n";
+  if (h<0)
+    cerr << "h is smaller than 0, in heading_delta()\n";
+  //cout << h1 << " " << h2 << " " << h << '\n';
+  
+  return h;
 }

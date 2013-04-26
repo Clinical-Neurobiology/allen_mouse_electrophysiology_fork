@@ -148,6 +148,7 @@ double probability_of_being_equal_or_smaller(double* dist,int n, double critical
 int wilcoxon_matched_pairs_signed_rank_test(string prog_name,double* data_1,int n_1,double* data_2,int n_2,double invalid,double& res_w, double& res_w_prime,int& res_n_1, int& res_n_2, double& res_p_one_tailed, double& res_p_two_tailed);
 void wilcoxon_rank_sum_test(string prog_name, double* data_1, int n_1, double* data_2, int n_2,double invalid, double& res_w,double& res_w_prime, int& res_n_1,int& res_n_2, double& res_p_one_tailed, double& res_p_two_tailed);
 int comparison_function_double(const void *x, const void *y); 
+double heading_delta(double h1, double h2);
 /*****************************************************************
 Functions defined in smooth_functions.cpp
 *****************************************************************/
