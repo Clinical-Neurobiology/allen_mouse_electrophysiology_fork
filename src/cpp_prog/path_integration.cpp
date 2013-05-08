@@ -805,16 +805,16 @@ int main(int argc, char *argv[])
      // calculate the sum_heading_delta_distance
      for (int i =0; i < number_states; i++)
        {
-     	 ptr=heading_diff+state_index_begin[i]; // set a pointer to the right place in array of speed
+	 //ptr=heading_diff+state_index_begin[i]; // set a pointer to the right place in array of speed
      	 size=state_index_end[i]-state_index_begin[i]; // get the size of the array to analyze
 	 if(size!=0)
 	   {
 	     sum_heading_delta_distance[i]=0;
 	     for(int j = 0; j < size; j++)
 	       {
-		 if(heading_diff[j]!=-1&&speed[j]!=-1&&speed[j]!=0)
+		 if(heading_diff[state_index_begin[i]+j]!=-1&&speed[state_index_begin[i]+j]!=-1&&speed[state_index_begin[i]+j]!=0)
 		   {
-		     sum_heading_delta_distance[i]=sum_heading_delta_distance[i]+(heading_diff[j]/ (speed[j]/sampling_rate_position));
+		     sum_heading_delta_distance[i]=sum_heading_delta_distance[i]+(heading_diff[state_index_begin[i]+j]/ (speed[state_index_begin[i]+j]/sampling_rate_position));
 		   }
 	       }
 	   }
