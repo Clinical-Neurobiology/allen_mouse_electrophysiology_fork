@@ -485,11 +485,6 @@ int main(int argc, char *argv[])
 				     occ_map,
 				     total_bins) << " "
 	       << sparsity_score (prog_name,
-				  target_cell,
-				  res,
-				  clu,
-				  x_spike,
-				  res_lines,
 				  one_place_field,
 				  occ_map,
 				  total_bins) << " "

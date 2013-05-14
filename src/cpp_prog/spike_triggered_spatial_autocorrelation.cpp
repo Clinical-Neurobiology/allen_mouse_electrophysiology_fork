@@ -31,6 +31,8 @@ int main(int argc, char *argv[])
   bool with_c_opt= false;
   bool with_i_opt=false;
   bool with_g_opt=false;
+  bool with_m_opt=false;
+  bool with_a_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
@@ -38,8 +40,9 @@ int main(int argc, char *argv[])
   string interval_file_name; // list of intervals
   int res_sampling_rate=20000; // in Hz
   int res_samples_per_whl_sample=512; // relative to res sampling
+  double field_threshold=0.2;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:g")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:ag:ms:")) != -1)
     {
       switch (opt)
 	{
@@ -58,8 +61,25 @@ int main(int argc, char *argv[])
 	case 'g':
 	  {
 	    with_g_opt=true;
+	    field_threshold=atof(optarg);
 	    break;
 	  }
+	case 'a':
+	  {
+	    with_a_opt=true;
+	    break;
+	  }
+	case 'm':
+	  {
+	    with_m_opt=true;
+	    break;
+	  }
+	case 's':
+	  {
+	    res_sampling_rate=atoi(optarg);
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -80,7 +100,10 @@ int main(int argc, char *argv[])
       cerr << '\n';
       cerr <<"option -c, then give the name of a file with list of cells\n";
       cerr <<"option -i, then give the name of a file with a list of intervals\n";
-      cerr <<"option -g, will print the grid score of the spike_triggered_firing_map\n";
+      cerr <<"option -g, will print the grid score of the spatial autocorrelation\n";
+      cerr <<"option -a, will print the spatial autocorrelation\n";
+      cerr <<"option -m, will print sparsity peak_rate\n";
+      cerr <<"option -s, give the sampling rate\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
       cerr << "you gave:\n";
@@ -98,6 +121,9 @@ int main(int argc, char *argv[])
   int pixels_per_bin_x;
   int pixels_per_bin_y;
   int time_ms_around_spike;
+  double* spa_score;
+  double* peak_firing_rate;
+  
   res_file_name = argv[optind];
   clu_file_name = argv[optind+1];
   whl_file_name = argv[optind+2];
@@ -130,6 +156,11 @@ int main(int argc, char *argv[])
       cerr <<prog_name <<": time_ms_around_spike should be at least 1 ms\n";
       return(1);
     }
+  if(with_g_opt==true&&with_m_opt==true)
+    {
+      cerr << prog_name << ": -g can't be used with -m\n";
+      return(1);
+    }
     
   // pointers to array for the data of the files
   int* res;
@@ -154,6 +185,8 @@ int main(int argc, char *argv[])
   double* one_occ_map;
   double* one_place_map;
   double* all_place_maps;
+  double* all_auto_maps;
+  double* one_auto_map;
   int target_cell; // clu no
   
   ///////// variables that set the size of the maps ///////////////
@@ -161,6 +194,9 @@ int main(int argc, char *argv[])
   int num_bins_x; // number of bins in x dimension in each map
   int num_bins_y; // 
   int total_bins; // nummber of bins in one map
+  int auto_num_bins_x; // number of bins in x dimension in each map
+  int auto_num_bins_y; // 
+  int auto_total_bins; // nummber of bins in one map
 
   double ms_per_sample = (double)res_samples_per_whl_sample/((double)res_sampling_rate/1000); 
   // 512 samples per frame, 20 samples per ms
@@ -327,7 +363,6 @@ int main(int argc, char *argv[])
   all_occ_maps = new double[total_bins * num_cells]; // one occ per cell
   all_place_maps = new double[total_bins * num_cells]; // one maps per cell
   
-  
   create_place_firing_maps_spike_triggered(prog_name,
 					   num_bins_x,
 					   num_bins_y, 
@@ -357,7 +392,7 @@ int main(int argc, char *argv[])
     
 
   
-  if(with_g_opt==false)
+  if(with_g_opt==false&&with_m_opt==false&&with_a_opt==false)
     {
       for(int i = 0; i < cell_lines; i++)
 	{
@@ -376,18 +411,103 @@ int main(int argc, char *argv[])
 	}
     }
 
-  if(with_g_opt)
+  if(with_g_opt || with_a_opt)
+    {
+      auto_num_bins_x = (num_bins_x*2)+1; 
+      auto_num_bins_y = (num_bins_y*2)+1;
+      auto_total_bins = auto_num_bins_x * auto_num_bins_y;
+      all_auto_maps = new double[auto_total_bins * cell_lines];
+
+      // to get a grid score, we need first to calculate a spatial autocorrelation of the crosscorrelation rate map
+      for(int i = 0; i < cell_lines; i++)
+  	{       
+	  // use a pointer to place give the address for each cell
+	  one_auto_map = all_auto_maps + (i*auto_total_bins);
+	  // use a pointer to place give the address for each cell
+	  one_place_map = all_place_maps + (i*total_bins);
+	  // make the spatial autocorrelation map
+	  create_spatial_autocorrelation_map(prog_name,
+					     one_place_map, 
+					     one_auto_map,
+					     num_bins_x,
+					     num_bins_y,
+					     auto_num_bins_x,
+					     auto_num_bins_y,
+					     20); // min of bins to get a r value
+	}
+    }
+
+  if(with_a_opt)
     {
       for(int i = 0; i < cell_lines; i++)
 	{       
-	  // print the grid score
-	  one_place_map=all_place_maps+(i*total_bins);
+	  // use a pointer to place give the address for each cell
+	  one_auto_map = all_auto_maps + (i*auto_total_bins);
 	  target_cell = cells[i];
-	  cout << target_cell 
-	       << " " 
-	       << gridness_score_all_place_map(prog_name,one_place_map,num_bins_x,num_bins_y,-1.0) 
-	       << '\n';
+      	  for(int x = 0; x < auto_num_bins_x; x++)
+	    {
+	      for(int y = 0; y < auto_num_bins_y; y++)
+		{
+		  cout << target_cell << ' '
+		       << x << ' ' 
+		       << y << ' ' 
+		       <<  one_auto_map[((x*auto_num_bins_y) + y)] << '\n'; 
+		}
+	    }
 	}
+    }
+  
+
+
+  if(with_g_opt)
+    {
+      for(int i = 0; i < cell_lines; i++)
+       {       
+	 // print the grid score
+	 one_auto_map = all_auto_maps + (i*auto_total_bins);
+	 target_cell = cells[i];
+	 cout << target_cell << " " << gridness_score(prog_name,
+						      one_auto_map,
+						      auto_num_bins_x,
+						      auto_num_bins_y,
+						      pixels_per_bin_x,
+						      40, //number_fields_to_detect,
+						      10, //min_num_bins_per_field,
+						      field_threshold, 
+						      2, //rotation_degrees, not used
+						      -2.) << '\n';
+       }
+    }
+  
+  if (with_m_opt) // print clu sparsity fr_at_peak for each map
+    {
+      // info score not used because it would need a spike_triggered position values
+      spa_score = new double [cell_lines];
+      peak_firing_rate = new double [cell_lines];
+      for(int i = 0; i < cell_lines ; i++)
+	{
+	  target_cell = cells[i];
+	  // use a pointer to place give the address for each cell
+	  one_place_map=all_place_maps + (i*total_bins);
+	  one_occ_map=all_occ_maps+(i*total_bins);
+	  spa_score[i]=sparsity_score (prog_name,
+				       one_place_map,
+				       one_occ_map,
+				       total_bins);
+	  peak_firing_rate[i]=find_max(total_bins, one_place_map);
+	}
+      for(int i = 0; i < cell_lines ; i++)
+	{
+	  target_cell = cells[i];
+	  cout << target_cell << " "  << spa_score[i] << " " << peak_firing_rate[i] << '\n';
+	}
+      delete[] spa_score;
+      delete[] peak_firing_rate;
+    }
+
+  if(with_a_opt|| with_g_opt)
+    {
+      delete[] all_auto_maps;
     }
   
   delete[] res;

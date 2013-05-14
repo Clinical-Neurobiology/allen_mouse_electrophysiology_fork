@@ -721,15 +721,6 @@ int main(int argc, char *argv[])
       peak_firing_rate = new double [cell_lines];
       standard_deviation_score = new double [cell_lines];
       
-      // get the total occupancy time
-      double occupancy_total_time=0;
-      for (int i = 0; i < total_bins; i++)
-	{
-	  if (occ_map[i]!=-1.0)
-	    {
-	      occupancy_total_time=occupancy_total_time+occ_map[i];
-	    } 
-	}
       for(int i = 0; i < cell_lines ; i++)
 	{
 	  target_cell = cells[i];
@@ -745,11 +736,6 @@ int main(int argc, char *argv[])
 					occ_map,
 					total_bins);
 	  spa_score[i]=sparsity_score (prog_name,
-				    target_cell,
-				    res,
-				       clu,
-				    x_spike,
-				    res_lines,
 				    one_place_map,
 				    occ_map,
 				    total_bins);
@@ -834,14 +820,9 @@ int main(int argc, char *argv[])
 								    occ_map,
 								    total_bins);
 		  sparsity_shuffling[shuf*cell_lines+i]=sparsity_score (prog_name,
-							      target_cell,
-							      res,
-							      clu,
-							      x_spike,
-							      res_lines,
-							      one_place_map,
-							      occ_map,
-							      total_bins);
+									one_place_map,
+									occ_map,
+									total_bins);
 		  peak_rate_shuffling[shuf*cell_lines+i]=find_max(total_bins, one_place_map);
 		  standard_deviation_shuffling[shuf*cell_lines+i]=standard_deviation(total_bins,one_place_map,-1.0);
 		}

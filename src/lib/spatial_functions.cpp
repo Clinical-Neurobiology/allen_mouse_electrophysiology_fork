@@ -748,12 +748,10 @@ void spike_triggered_occupancy_map(int x_bins, // num of bins x
 	  // get index of whl for the start and end of window
 	  whl_index_start_window=(res_start_window/res_samples_per_whl_sample)-1;
 	  whl_index_end_window=(res_end_window/res_samples_per_whl_sample)-1;
-	  if (whl_index_start_window >=  whl_lines || whl_index_start_window < 0)
-	    {
-	      cerr << "in spike_triggered_spatial_autocorrelation,  whl_index_start = " << whl_index_start_window << '\n';
-	      cerr << "whl_line: " << whl_lines << "\n";
-	    }
-	  //	  cout << res[i] << " " << res_start_window << " " << res_end_window << " " << time_ms_around_spike << " " << whl_index_start_window << " " << whl_index_end_window << " " << res_samples_per_whl_sample <<  '\n';
+	  if (whl_index_start_window>= whl_lines) whl_index_start_window=whl_lines-1;
+	  if (whl_index_start_window<0) whl_index_start_window=0;
+	  if (whl_index_end_window>=whl_lines) whl_index_end_window=whl_lines-1;
+	  if (whl_index_end_window<0) whl_index_end_window=0;
 
 	  // add the time of the window around this spike
 	  for(int j = whl_index_start_window; j < whl_index_end_window; j++)
@@ -875,6 +873,12 @@ void spike_triggered_occupancy_map(int x_bins, // num of bins x
   	}
     }
 }
+
+
+
+
+
+
 
 
 
@@ -1669,7 +1673,6 @@ void create_place_field( int x_bins,
     }
 }
 
-
 void spike_triggered_place_map(int x_bins,
 			       int y_bins, 
 			       int pixels_per_bin_x, 
@@ -1679,7 +1682,8 @@ void spike_triggered_place_map(int x_bins,
 			       int* res, 
 			       int *clu, 
 			       int res_lines, 
-			       int target_cell, 
+			       int target_cell1, 
+			       int target_cell2,
 			       double *occupancy_map, 
 			       double *place_map, 
 			       int time_ms_around_spike,
@@ -1704,12 +1708,10 @@ void spike_triggered_place_map(int x_bins,
       place_map[i] = 0;
     }
   
-  
-
-  // add the number of spikes in the place_field array
+    // add the number of spikes in the place_field array
   for(int i = 0; i < res_lines; i++)
     {
-      if (clu[i]==target_cell&& res[i]!=-1&&x_spike[i]!=-1.0)
+      if (clu[i]==target_cell1&& res[i]!=-1&&x_spike[i]!=-1.0)
 	{
 	  // add the spikes around this one that are within the time period
 	  res_start_window=res[i]-(time_ms_around_spike*res_sampling_rate/1000);
@@ -1721,7 +1723,7 @@ void spike_triggered_place_map(int x_bins,
 	  while(res[j]>res_start_window&&j>=0)
 	    {
 	      // if spike of the same cell and res and position are valid
-	      if(clu[j]==target_cell&&res[j]!=-1.0&&x_spike[j]!=-1.0)
+	      if(clu[j]==target_cell2&&res[j]!=-1.0&&x_spike[j]!=-1.0)
 		{
 		  // get the relative position of the spike
 		  relative_x=x_spike[j]-x_spike[i];
@@ -1746,7 +1748,7 @@ void spike_triggered_place_map(int x_bins,
 	  while(res[j]<res_end_window&&j<res_lines)
 	    {
 	      // if spike of the same cell and res and position are valid
-	      if(clu[j]==target_cell&&res[j]!=-1.0&&x_spike[j]!=-1.0)
+	      if(clu[j]==target_cell2&&res[j]!=-1.0&&x_spike[j]!=-1.0)
 		{
 		  // get the relative position of the spike
 		  relative_x=x_spike[j]-x_spike[i];
@@ -1783,11 +1785,6 @@ void spike_triggered_place_map(int x_bins,
 	}
     }
 }
-
-
-
-
-
 
 
 
@@ -4214,11 +4211,6 @@ double information_score(string prog_name,
   return information_score;
 }
 double sparsity_score(string prog_name,
-		      int clu_id,
-		      int* res,
-		      int* clu,
-		      double* x_spike,
-		      int res_lines,
 		      double* fr_map,
 		      double* occ_map,
 		      int map_size)
@@ -4226,11 +4218,10 @@ double sparsity_score(string prog_name,
   /////////calculation for sparsity score ////////////////
   /// see Skaggs et al. 1996, hippocampus
   /// reversed so that high score indicates high sparsity
-
+  
   double sparsity_score=0;
   double total_occupancy=0;
   double* occupancy_probability;
-  int num_valid_spikes=0;
   double sparsity_den=0;
   double sparsity_num=0;
   double sparsity_den_sum=0;
@@ -4255,13 +4246,6 @@ double sparsity_score(string prog_name,
 	{
 	  occupancy_probability[i] = occupancy_probability[i]/ total_occupancy;
   	} 
-    }
-  for (int i = 0; i < res_lines; i++)
-    {
-      if (clu[i]==clu_id && x_spike[i]!= -1.0)
-	{
-	  num_valid_spikes++;
-	}
     }
 
   for (int i = 0; i < map_size; i++)
@@ -4627,20 +4611,21 @@ void create_place_firing_maps_spike_triggered(string prog_name,
       one_occ_map = all_occ_maps + (i*total_bins);
 
       spike_triggered_place_map(num_bins_x,
-				 num_bins_y, 
-				 pixels_per_bin_x,
-				 pixels_per_bin_y,
-				 x_spike, 
-				 y_spike,
-				 res,
-				 clu,
-				 res_lines,
-				 target_cell,
-				 one_occ_map,
-				 one_place_map,
-				 time_ms_around_spike,
-				 res_sampling_rate);
-
+				num_bins_y, 
+				pixels_per_bin_x,
+				pixels_per_bin_y,
+				x_spike, 
+				y_spike,
+				res,
+				clu,
+				res_lines,
+				target_cell,
+				target_cell,
+				one_occ_map,
+				one_place_map,
+				time_ms_around_spike,
+				res_sampling_rate);
+      
       /// smooth the place map
       smooth_double_gaussian(prog_name,one_place_map,num_bins_x, num_bins_y, smoothing_factor,-1.0);
     }
@@ -4648,6 +4633,125 @@ void create_place_firing_maps_spike_triggered(string prog_name,
 
 
 
+void create_place_cross_firing_maps_spike_triggered(string prog_name,
+						    int num_bins_x,
+						    int num_bins_y, 
+						    int pixels_per_bin_x,
+						    int pixels_per_bin_y,
+						    int total_bins,
+						    int* pair1,
+						    int* pair2,
+						    int num_pairs,
+						    double* x_whl,
+						    double* y_whl,
+						    int whl_lines,
+						    int* res,
+						    int* clu,
+						    int res_lines,
+						    double* x_spike,
+						    double* y_spike,
+						    int* start_interval,
+						    int* end_interval,
+						    int interval_lines,
+						    double* all_occ_maps,
+						    double* all_place_maps,
+						    double ms_per_sample,
+						    int res_samples_per_whl_sample,
+						    double smoothing_factor,
+						    int time_ms_around_spike,
+						    int res_sampling_rate)
+{
+  /*This function is for pair of cells, to do spike triggered cross correlations*/
+  int target_cell1;
+  int target_cell2;
+  double* one_place_map; // pointer
+  double* one_occ_map; // pointer
+
+
+  /////////////////////////////////////////////////////////////////////////////////
+  ///          get the x and y position of every spikes  ///          
+  ////////////////////////////////////////////////////////////////////////////////
+  // outside intervals is set to -1 //
+  spike_position(prog_name,
+		 x_whl,
+		 y_whl,
+		 whl_lines,
+		 res,
+		 res_lines,
+		 x_spike,
+		 y_spike,
+		 res_samples_per_whl_sample,
+		 start_interval,
+		 end_interval,
+		 interval_lines);
+
+  ///////////////////////////////////////////////////////////////////////////
+  /// get spike_triggered_occupancy_map        ////
+  /// unique for pair                                           ////
+  //////////////////////////////////////////////////////////////////////////
+  for(int i = 0; i < num_pairs; i++)
+    {
+      // occupancy map is relative to spikes of first cell
+      target_cell1 = pair1[i];
+      // use a pointer to place give the address for each cell
+      one_occ_map = all_occ_maps + (i*total_bins);
+      spike_triggered_occupancy_map(num_bins_x,
+				    num_bins_y, 
+				    pixels_per_bin_x,
+				    pixels_per_bin_y,
+				    x_whl,
+				    y_whl,
+				    whl_lines,
+				    one_occ_map,
+				    ms_per_sample,
+				    start_interval,
+				    end_interval,
+				    interval_lines,
+				    res_samples_per_whl_sample,
+				    res,
+				    clu,
+				    res_lines,
+				    target_cell1,
+				    time_ms_around_spike,
+				    res_sampling_rate,
+				    x_spike,
+				    y_spike);
+      
+      // smooth the occupancy map
+      smooth_double_gaussian(prog_name,one_occ_map,num_bins_x, num_bins_y, smoothing_factor,-1.0);
+    }
+
+  //////////////////////////////////////////////////////////////////////////////////////////////
+  ///       get the spike triggered place field for every cell    ////
+  //////////////////////////////////////////////////////////////////////////////////////////////
+  for(int i = 0; i < num_pairs; i++)
+    {     
+      target_cell1 = pair1[i];
+      target_cell2 = pair2[i];
+
+      // use a pointer to place give the address for each cell
+      one_place_map = all_place_maps + (i*total_bins);
+      one_occ_map = all_occ_maps + (i*total_bins);
+      spike_triggered_place_map(num_bins_x,
+				num_bins_y, 
+				pixels_per_bin_x,
+				pixels_per_bin_y,
+				x_spike, 
+				y_spike,
+				res,
+				clu,
+				res_lines,
+				target_cell1,
+				target_cell2,
+				one_occ_map,
+				one_place_map,
+				time_ms_around_spike,
+				res_sampling_rate);
+      
+      /// smooth the place map
+      smooth_double_gaussian(prog_name,one_place_map,num_bins_x, num_bins_y, smoothing_factor,-1.0);
+    }
+}
 
 
 double field_overlap(string prog_name,double* map_one, double* map_two, int map_size,double min_peak, double threshold_field)
