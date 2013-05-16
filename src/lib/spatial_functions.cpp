@@ -876,6 +876,60 @@ void spike_triggered_occupancy_map(int x_bins, // num of bins x
 
 
 
+void print_spike_triggered_path_per_cell(string prog_name,int* cells,int num_cells,double* x_whl,double* y_whl, int whl_lines,int* res, int* clu, int res_lines, double* x_spike, double* y_spike, int* start_interval, int* end_interval, int interval_lines, double ms_per_sample, int res_samples_per_whl_sample, int time_ms_around_spike,int res_sampling_rate)
+{
+  /*****************************************************************************
+     Print the paths used in the spike triggered occupancy maps
+  ********************************************************************************/
+  int res_value_for_whl_sample; // time in res associated with a whl sample
+  int start_res_value; // starting time of a whl sample in res value
+  int end_res_value; // end time of a whl sample
+  int interval_index=0;
+  int res_start_window; // start of window around the spike
+  int res_end_window; // end of window around the spike
+  int whl_index_start_window; // index in whl array of the start of window around the spike
+  int whl_index_end_window; // index in whl array of the end of window around the spike
+  double relative_x_whl;
+  double relative_y_whl;
+  int path_count=0;
+  int target_cell;
+  for (int k = 0; k < num_cells;k++)
+    {
+      target_cell=cells[k];
+      path_count=0;
+      // loop for each valid spike of the target cell (x_spike and y_spike != -1)
+      for (int i = 0; i < res_lines; i++)
+	{
+	  if(clu[i]==target_cell&&res[i]!=-1&&x_spike[i]!=-1&&y_spike[i]!=-1)
+	    {
+	      // find the beginning and end of res values that we may add around the spike
+	      res_start_window=res[i]-(time_ms_around_spike*res_sampling_rate/1000);
+	      res_end_window=res[i]+(time_ms_around_spike*res_sampling_rate/1000);
+	      if(res_start_window<0) res_start_window=0; // make sure this is not set to negative value
+	      
+	      // get index of whl for the start and end of window
+	      whl_index_start_window=(res_start_window/res_samples_per_whl_sample)-1;
+	      whl_index_end_window=(res_end_window/res_samples_per_whl_sample)-1;
+	      if (whl_index_start_window>= whl_lines) whl_index_start_window=whl_lines-1;
+	      if (whl_index_start_window<0) whl_index_start_window=0;
+	      if (whl_index_end_window>=whl_lines) whl_index_end_window=whl_lines-1;
+	      if (whl_index_end_window<0) whl_index_end_window=0;
+	      
+	      // add the time of the window around this spike
+	      for(int j = whl_index_start_window; j < whl_index_end_window; j++)
+		{
+		  if (x_whl[j] != -1.0)
+		    {
+		
+		      cout << target_cell << " " << path_count << " " << x_whl[j]-x_spike[i] << " " << y_whl[j]-y_spike[i] << '\n';
+		    }
+		}
+	      path_count++;
+	    }
+	}
+    }
+}
+
 
 
 
