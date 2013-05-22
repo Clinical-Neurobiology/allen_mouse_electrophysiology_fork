@@ -191,23 +191,16 @@ double sum_of_product_vectors(string prog_name,
 bool check_data_chronology(string prog_name, int* data, int num_lines)
 {
   /*check that the data are of increasing size*/
-  int previous_data;
-  for (int i = 0; i < num_lines; i++)
+  int previous_data=data[0];
+  for (int i = 1; i < num_lines; i++)
     {
-      if (i==0)
+      if (previous_data>data[i])
 	{
-	  previous_data=data[i];
+	  // print a warning and return false
+	  cerr << prog_name << " data not chronologically sorted at index " << i << "\n";
+	  return false;
 	}
-      else
-	{
-	  if (previous_data>data[i])
-	    {
-	      // print a warning and return false
-	      cerr << prog_name << " data not chronologically sorted at index " << i << "\n";
-	      return false;
-	    }
-	  previous_data=data[i];
-	}
+      previous_data=data[i];
     }
   return true;
 }
@@ -508,7 +501,7 @@ bool find_unique(int num_data, double* data, double* list_unique)
 short int find_max(int num_data,short int* data)
 {
   /* make an array with unique values, like sort -u */
-  short int max;
+  short int max=0;
   for (int i =0; i < num_data; i++)
     {
       if (i==0)
@@ -528,19 +521,12 @@ short int find_max(int num_data,short int* data)
 double find_max(int num_data,double* data)
 {
   /* returns the maximum value in an array */
-  double max;
-  for (int i =0; i < num_data; i++)
+  double max=data[0];
+  for (int i =1; i < num_data; i++)
     {
-      if (i==0)
+      if (data[i]>max)
 	{
 	  max=data[i];
-	}
-      else
-	{
-	  if (data[i]>max)
-	    {
-	      max=data[i];
-	    }
 	}
     }
   return max;
@@ -577,19 +563,12 @@ double find_max(int num_data,double* data, int& index)
 int find_max(int num_data, int* data)
 {
   /* returns the maximum value in an array */
-  int max;
-  for (int i =0; i < num_data; i++)
+  int max=data[0];
+  for (int i =1; i < num_data; i++)
     {
-      if (i==0)
+      if (data[i]>max)
 	{
 	  max=data[i];
-	}
-      else
-	{
-	  if (data[i]>max)
-	    {
-	      max=data[i];
-	    }
 	}
     }
   return max;
@@ -599,22 +578,14 @@ int find_max(int num_data, int* data)
 int find_max_index(int num_data,double* data)
 {
   /* returns the index of the maximum value in an array */
-  double max;
-  int index;
-  for (int i =0; i < num_data; i++)
+  double max=data[0];
+  int index=0;
+  for (int i =1; i < num_data; i++)
     {
-      if (i==0)
+      if (data[i]>max)
 	{
 	  index=i;
 	  max=data[i];
-	}
-      else
-	{
-	  if (data[i]>max)
-	    {
-	      index=i;
-	      max=data[i];
-	    }
 	}
     }
   return index;
@@ -622,22 +593,14 @@ int find_max_index(int num_data,double* data)
 int find_max_index(int num_data,int* data)
 {
   /* returns the index of the maximum value in an array */
-  int max;
-  int index;
-  for (int i =0; i < num_data; i++)
+  int max=data[0];
+  int index=0;
+  for (int i =1; i < num_data; i++)
     {
-      if (i==0)
+      if (data[i]>max)
 	{
 	  index=i;
 	  max=data[i];
-	}
-      else
-	{
-	  if (data[i]>max)
-	    {
-	      index=i;
-	      max=data[i];
-	    }
 	}
     }
   return index;
@@ -646,19 +609,12 @@ int find_max_index(int num_data,int* data)
 short find_min(int num_data,short* data)
 {
   /* returns minimum value in an array */
-  short min;
-  for (int i =0; i < num_data; i++)
+  short min=data[0];
+  for (int i =1; i < num_data; i++)
     {
-      if (i==0)
+      if (data[i]<min)
 	{
 	  min=data[i];
-	}
-      else
-	{
-	  if (data[i]<min)
-	    {
-	      min=data[i];
-	    }
 	}
     }
   return min;
@@ -667,19 +623,12 @@ short find_min(int num_data,short* data)
 double find_min(int num_data,double* data)
 {
   /* returns minimum value in an array */
-  double min;
-  for (int i =0; i < num_data; i++)
+  double min=data[0];
+  for (int i =1; i < num_data; i++)
     {
-      if (i==0)
+      if (data[i]<min)
 	{
 	  min=data[i];
-	}
-      else
-	{
-	  if (data[i]<min)
-	    {
-	      min=data[i];
-	    }
 	}
     }
   return min;
@@ -719,19 +668,12 @@ double find_min(int num_data,double* data,double invalid)
 int find_min(int num_data,int* data)
 {
   /* returns minimum value in an array */
-  int min;
-  for (int i =0; i < num_data; i++)
+  int min=data[0];
+  for (int i =1; i < num_data; i++)
     {
-      if (i==0)
+      if (data[i]<min)
 	{
 	  min=data[i];
-	}
-      else
-	{
-	  if (data[i]<min)
-	    {
-	      min=data[i];
-	    }
 	}
     }
   return min;
@@ -740,22 +682,14 @@ int find_min(int num_data,int* data)
 int find_min_index(int num_data, double* data)
 {
   /* returns the index of minimum value in an array */
-  double min;
-  int index;
-  for (int i =0; i < num_data; i++)
+  double min = data[0];
+  int index=0;
+  for (int i =1; i < num_data; i++)
     {
-      if (i==0)
+      if (data[i]<min)
 	{
 	  index=i;
 	  min=data[i];
-	}
-      else
-	{
-	  if (data[i]<min)
-	    {
-	      index=i;
-	      min=data[i];
-	    }
 	}
     }
   return index;
@@ -874,6 +808,16 @@ void normalize_max_to_1(string prog_name,
 	}
     }
 }
+void normalize_min_to_0(string prog_name,double* array,int size,double invalid)
+{
+  // find the minimum value that is not invalid
+  double min=find_min(size,array,invalid);
+  for (int i = 0; i < size;i++)
+    {
+      if(array[i]!=invalid) array[i]=array[i]-min;
+    }
+}
+
 void normalized_mean_0(int num_data, double* data)
 {
   /* change the value in data array so that the mean of array is 0*/
@@ -2031,7 +1975,7 @@ void hux_circircor(double *X,double *Y,int N, int linearx, double *result)
   double m,xmin=-1,xmax=-1,M_PI180=M_PI/180.0;
   double coa,sia,cob,sib,fia,fib;
   double suma,sumb,sumc,sumd,sume,sumf,sumg,sumh,nn,are,aim,bre,bim;
-  double ua,ub,va,vb,rsa,rsb,z,r,aal,abe,bal,bbe;
+  double ua,ub,va,vb,rsa,rsb,z=-999,r,aal,abe,bal,bbe;
   nn=(double)N;
   r=suma=sumb=sumc=sumd=sume=sumf=sumg=sumh=are=aim=bre=bim=0.;
   tempx = new double [(N+1)]; 
@@ -2380,6 +2324,7 @@ void make_morlet_wavelet(double frequency, // frequency of the wavelet
       wavelet[i]=wavelet[i]/sum;
     }
 }
+
 bool make_moralet_wavelet_family(string prog_name,
 				 int min_freq, // lowest frequency
 				 int max_freq, // fastest frequency
@@ -2396,7 +2341,7 @@ bool make_moralet_wavelet_family(string prog_name,
   int number_of_frequencies=(int)((max_freq-min_freq+1)*num_freq_per_Hz);
   double f=min_freq;
   double t_ms=(double)size_of_wavelet/sampling_rate*1000/2; // have the wavelet in mid of window
-  double* mod_wavelet;
+  double* mod_wavelet=NULL;
   if (for_fft)
     {
       mod_wavelet=new double[size_of_wavelet];
@@ -2701,7 +2646,7 @@ void rank_array(double* data, double* rank, int n)
   double current_rank=1;
   double sum_rank; // sum
   double assigned_rank; // mean
-  int num_smallest_value;
+  int num_smallest_value=0;
   // loop until the last value that was given a rank is
   // the largest value in the array
   max_value_assigned=min-1; // make sure there is at least one loop

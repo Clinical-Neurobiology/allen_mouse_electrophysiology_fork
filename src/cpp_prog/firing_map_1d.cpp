@@ -24,11 +24,7 @@ int main(int argc, char *argv[])
   bool with_c_opt= false;
   bool with_i_opt=false;
   bool with_x_opt=false;
-  bool with_t_opt=false;
   bool with_f_opt=false;
-  bool with_p_opt=false;
-  bool with_b_opt=false;
-  bool with_s_opt=false;
   bool with_r_opt=false;
   bool with_z_opt=false;
   bool with_k_opt=false;
@@ -39,7 +35,7 @@ int main(int argc, char *argv[])
   int non_opt_arguments; // given by the user
   string cell_file_name; // list of cells
   string interval_file_name; // list of intervals
-  int x_bins_opt;
+  int x_bins_opt=0;
   int percent_threshold_field =15; // percent of the peak firing rate
   double min_peak_field=5; // in Hz
   int min_bins_in_field=5; 
@@ -70,7 +66,6 @@ int main(int argc, char *argv[])
 	  }
 	case 't':
 	  {
-	    with_t_opt=true;
 	    percent_threshold_field = atoi(optarg);
 	    break;
 	  }
@@ -86,19 +81,16 @@ int main(int argc, char *argv[])
 	  }
 	case 'p':
 	  {
-	    with_p_opt=true;
 	    min_peak_field= atof(optarg);
 	    break;
 	  }
 	case 'b':
 	  {
-	    with_b_opt=true;
 	    min_bins_in_field=atoi(optarg);
 	    break;
 	  }
 	case  's':
 	  {
-	    with_s_opt=true;
 	    res_sampling_rate=atoi(optarg);
 	    break;
 	  }
@@ -168,20 +160,20 @@ int main(int argc, char *argv[])
   string clu_file_name;
   string whl_file_name;
   double smoothing_factor;
-  int pixels_per_bin_x;
+  double pixels_per_bin_x;
   res_file_name = argv[optind];
   clu_file_name = argv[optind+1];
   whl_file_name = argv[optind+2];
   sscanf(argv[optind+3], "%lf", &smoothing_factor);
-  sscanf(argv[optind+4], "%d", &pixels_per_bin_x);
+  sscanf(argv[optind+4], "%lf", &pixels_per_bin_x);
   if (smoothing_factor < 0)
     {
       cerr << prog_name << " smoothing factor needs to be >= 0\n";
       return(1);
     }
-  if (pixels_per_bin_x < 1)
+  if (pixels_per_bin_x <= 0 )
     {
-      cerr << prog_name << " pixels_per_bin_x needs to be an integer larger than 0\n";
+      cerr << prog_name << " pixels_per_bin_x needs to be a double larger than 0\n";
       return(1);
     }
   if (res_sampling_rate<=0)
@@ -251,12 +243,12 @@ int main(int argc, char *argv[])
   int num_pairs;
   int* p1;
   int* p2;
-  double* map_p1;
-  double* map_p2;
+  double* map_p1=NULL;
+  double* map_p2=NULL;
   double r;
   double overlap;
-  double* valid_values_p1;
-  double* valid_values_p2;
+  double* valid_values_p1=NULL;
+  double* valid_values_p2=NULL;
 
   /////////////////////////////////////////////
  //////////////// read the res file//////////
@@ -524,7 +516,6 @@ int main(int argc, char *argv[])
       // the precise limits of the fields are then calculated and printed
        // get the number of fields
       // step 1, detection of the fields using data from all maze
-      bool dummy;
       all_place_fields_copy = new double[total_bins *cell_lines];
       for (int i = 0; i < total_bins*cell_lines;i++)
 	{
@@ -543,16 +534,16 @@ int main(int argc, char *argv[])
 	      cerr << ""; // on really rare occasion, not having that statement causes a segmentation fault, no clue what that means
 	      // I hate black magic...
 	      threshold_hz = max_fr*percent_threshold_field/100;
-	      dummy=detect_one_field(one_place_field,
-				     total_bins,
-				     min_bins_in_field,
-				     threshold_hz,
-				     min_peak_field, // to set border of field to -1 if higher than possible peak
-				     min_x_field,
-				     max_x_field,
-				     peak_location,
-				     peak_field,
-				     -1.0);
+	      detect_one_field(one_place_field,
+			       total_bins,
+			       min_bins_in_field,
+			       threshold_hz,
+			       min_peak_field, // to set border of field to -1 if higher than possible peak
+			       min_x_field,
+			       max_x_field,
+			       peak_location,
+			       peak_field,
+			       -1.0);
 	      if (min_x_field != -1)
 		{
 		  num_fields++;
@@ -592,16 +583,16 @@ int main(int argc, char *argv[])
 		  // I hate black magic... I pay a beer to whoever can find why
 
 		  threshold_hz = max_fr*percent_threshold_field/100;
-		  dummy=detect_one_field(one_place_field,
-					 total_bins,
-					 min_bins_in_field,
-					 threshold_hz,
-					 min_peak_field, 
-					 min_x_field,
-					 max_x_field,
-					 peak_location,
-					 peak_field,
-					 -1.0);
+		  detect_one_field(one_place_field,
+				   total_bins,
+				   min_bins_in_field,
+				   threshold_hz,
+				   min_peak_field, 
+				   min_x_field,
+				   max_x_field,
+				   peak_location,
+				   peak_field,
+				   -1.0);
 		  if (min_x_field != -1)
 		    {
 		      clu_of_field[num_fields]=cells[i];

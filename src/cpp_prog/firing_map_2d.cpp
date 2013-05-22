@@ -47,6 +47,7 @@ int main(int argc, char *argv[])
   bool with_S_opt=false;
   bool with_R_opt=false;
   bool with_v_opt=false;
+  bool with_W_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=6;
   int non_opt_arguments; // given by the user
@@ -63,7 +64,7 @@ int main(int argc, char *argv[])
   int number_pixels_with_O=1; // number of pixels outupt when using the -O option
   double pixels_per_cm=6;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "s:w:c:i:x:y:t:p:fb:dmr:ozaelujkO:SRv:")) != -1)
+  while ((opt=getopt(argc, argv, "ab:c:defi:jklmop:r:s:t:uv:w:x:y:zO:SRW")) != -1)
     {
       switch (opt)
 	{
@@ -200,6 +201,11 @@ int main(int argc, char *argv[])
 	    pixels_per_cm=atof(optarg);
 	    break;
 	  }
+	case  'W':
+	  {
+	    with_W_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -240,6 +246,9 @@ int main(int argc, char *argv[])
       cerr << "option -S, will shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
       cerr << "option -R, used with -m, will do shuffling after shifting spike train on path to test if info_score, sparsity adn peak_rate are above chance level (uses 1% of random distribution)\n";
       cerr << "option -v, give pixels per cm, will print the mean running speed in each pixel of the occupancy map\n";
+      cerr << "option -x, give the maximum number of x bins to use in the map\n";
+      cerr << "option -y, give the maximum number of y bins to use in the map\n";
+      cerr << "option -W, will set whl values so that the lowest valid value is 0\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupancy outside the time intervals are removed.";
@@ -257,14 +266,14 @@ int main(int argc, char *argv[])
   string clu_file_name;
   string whl_file_name;
   double smoothing_factor;
-  int pixels_per_bin_x;
-  int pixels_per_bin_y;
+  double pixels_per_bin_x;
+  double pixels_per_bin_y;
   res_file_name = argv[optind];
   clu_file_name = argv[optind+1];
   whl_file_name = argv[optind+2];
   sscanf(argv[optind+3], "%lf", &smoothing_factor);
-  sscanf(argv[optind+4], "%d", &pixels_per_bin_x);
-  sscanf(argv[optind+5], "%d", &pixels_per_bin_y);
+  sscanf(argv[optind+4], "%lf", &pixels_per_bin_x);
+  sscanf(argv[optind+5], "%lf", &pixels_per_bin_y);
 
   if (res_sampling_rate<=0)
     {
@@ -278,12 +287,12 @@ int main(int argc, char *argv[])
     }
   if (pixels_per_bin_x < 1)
     { 
-      cerr <<prog_name <<": pixels_per_bin_x needs to be an integer larger than 0\n";
+      cerr <<prog_name <<": pixels_per_bin_x needs to be a double larger than 0\n";
       return(1);
     }
   if (pixels_per_bin_y < 1)
     { 
-      cerr <<prog_name <<": pixels_per_bin_y needs to be an integer larger than 0\n";
+      cerr <<prog_name <<": pixels_per_bin_y needs to be an double larger than 0\n";
       return(1);
     }
   if ( correlation_type!=0 && correlation_type!=1)
@@ -476,6 +485,11 @@ int main(int argc, char *argv[])
       delete[] x_whl;
       delete[] y_whl;
       return 1;
+    }
+  if(with_W_opt)
+    {// move data in whl file so that the smallest valid value is 0
+      normalize_min_to_0(prog_name,x_whl,whl_lines,-1.0);
+      normalize_min_to_0(prog_name,y_whl,whl_lines,-1.0);
     }
   ////////////////////////////////////////////////////////////
   //////////////// read the cell list file if needed//////////

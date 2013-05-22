@@ -34,6 +34,7 @@ int main(int argc, char *argv[])
   bool with_m_opt=false;
   bool with_a_opt=false;
   bool with_p_opt=false;
+  bool with_z_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
@@ -43,7 +44,7 @@ int main(int argc, char *argv[])
   int res_samples_per_whl_sample=512; // relative to res sampling
   double field_threshold=0.2;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:ag:ms:p")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:ag:ms:pz")) != -1)
     {
       switch (opt)
 	{
@@ -75,7 +76,11 @@ int main(int argc, char *argv[])
 	    with_p_opt=true;
 	    break;
 	  }
-
+	case 'z':
+	  {
+	    with_z_opt=true;
+	    break;
+	  }
 	case 'm':
 	  {
 	    with_m_opt=true;
@@ -112,6 +117,7 @@ int main(int argc, char *argv[])
       cerr <<"option -m, will print sparsity peak_rate\n";
       cerr <<"option -s, give the sampling rate\n";
       cerr <<"option -p, print the relative paths used in the analysis\n";
+      cerr <<"option -z, print the relative spike position used in the analysis\n"; 
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
       cerr << "you gave:\n";
@@ -400,7 +406,7 @@ int main(int argc, char *argv[])
     
 
   
-  if(with_g_opt==false&&with_m_opt==false&&with_a_opt==false&&with_p_opt==false)
+  if(with_g_opt==false&&with_m_opt==false&&with_a_opt==false&&with_p_opt==false&&with_z_opt==false)
     {
       for(int i = 0; i < cell_lines; i++)
 	{
@@ -518,9 +524,10 @@ int main(int argc, char *argv[])
       print_spike_triggered_path_per_cell(prog_name,cells,num_cells,x_whl,y_whl, whl_lines,res, clu, res_lines, x_spike, y_spike, start_interval, end_interval, interval_lines, ms_per_sample, res_samples_per_whl_sample, time_ms_around_spike,res_sampling_rate);
       
     }
-
-
-
+  if(with_z_opt)
+    {// print the relative spike position used in the analysis for each cell
+      print_spike_triggered_spikes_per_cell(prog_name,cells,num_cells,x_whl,y_whl, whl_lines,res, clu, res_lines, x_spike, y_spike, start_interval, end_interval, interval_lines, ms_per_sample, res_samples_per_whl_sample, time_ms_around_spike,res_sampling_rate);
+    }
 
 
 

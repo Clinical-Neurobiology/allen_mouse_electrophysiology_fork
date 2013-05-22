@@ -1135,8 +1135,6 @@ int main(int argc, char *argv[])
 	  get_x_and_y_position_from_res(prog_name,
 					num_bins_x,
 					num_bins_y,
-					pixels_per_bin_x,
-					pixels_per_bin_y,
 					mid_window,
 					x_whl,
 					y_whl,

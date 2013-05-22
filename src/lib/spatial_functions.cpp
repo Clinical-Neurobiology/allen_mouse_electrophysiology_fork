@@ -24,8 +24,8 @@ bool is_map_empty(int size,
 void map_size(double *x_whl,
 	      double *y_whl,
 	      int whl_lines,
-	      int pixels_per_bin_x,
-	      int pixels_per_bin_y,
+	      double pixels_per_bin_x,
+	      double pixels_per_bin_y,
 	      bool with_x_opt,
 	      bool with_y_opt,
 	      int x_bins_opt,
@@ -38,8 +38,8 @@ void map_size(double *x_whl,
   // get the largest x and y values in whl data
   double max_x = 0;
   double max_y = 0;
-  int pixels_x;
-  int pixels_y;
+  double pixels_x;
+  double pixels_y;
   for (int i =0; i < whl_lines; i++)
     {
       if(x_whl[i] > max_x)
@@ -51,8 +51,8 @@ void map_size(double *x_whl,
 	  max_y = y_whl[i];
 	}
     }
-  pixels_x = (int)(max_x+1);
-  pixels_y = (int)(max_y+1);
+  pixels_x = max_x+1;
+  pixels_y = max_y+1;
   
   // depending on whether the user gaves values via program's -x and -y options
   if (with_x_opt==true)
@@ -61,7 +61,7 @@ void map_size(double *x_whl,
     }
   else
     {
-      num_bins_x=pixels_x/pixels_per_bin_x + 1; // +1 is in case of residual
+      num_bins_x=(int)(pixels_x/pixels_per_bin_x) + 1; // +1 is in case of residual
     }
   if (with_y_opt==true)
     {
@@ -69,7 +69,7 @@ void map_size(double *x_whl,
     }
   else
     {  
-      num_bins_y = pixels_y/pixels_per_bin_y + 1; // if someone change the setup
+      num_bins_y =(int)(pixels_y/pixels_per_bin_y) + 1; // if someone change the setup
     }
   // total size of the map
   total_bins = num_bins_x*num_bins_y;
@@ -78,8 +78,8 @@ void map_size(double *x_whl,
 void map_size_autocorrelation(double *x_whl,
 			      double *y_whl,
 			      int whl_lines,
-			      int pixels_per_bin_x,
-			      int pixels_per_bin_y,
+			      double pixels_per_bin_x,
+			      double pixels_per_bin_y,
 			      int& num_bins_x,
 			      int& num_bins_y,
 			      int& total_bins)
@@ -92,8 +92,8 @@ void map_size_autocorrelation(double *x_whl,
   */
   double max_x = 0;
   double max_y = 0;
-  int pixels_x;
-  int pixels_y;
+  double pixels_x;
+  double pixels_y;
   for (int i =0; i < whl_lines; i++)
     {
       if(x_whl[i] > max_x)
@@ -105,10 +105,10 @@ void map_size_autocorrelation(double *x_whl,
 	  max_y = y_whl[i];
 	}
     }
-  pixels_x = (int)(max_x+1);
-  pixels_y = (int)(max_y+1);
-  num_bins_x=(pixels_x/pixels_per_bin_x + 1)*2;   // +1 is in case of residual, *2 because it is for spatial autocorrelation and not map
-  num_bins_y=(pixels_y/pixels_per_bin_y + 1)*2; // if someone change the setup
+  pixels_x = max_x+1;
+  pixels_y = max_y+1;
+  num_bins_x=((int)(pixels_x/pixels_per_bin_x + 1))*2;   // +1 is in case of residual, *2 because it is for spatial autocorrelation and not map
+  num_bins_y=((int)(pixels_y/pixels_per_bin_y + 1))*2; // if someone change the setup
   // total size of the map
   total_bins = num_bins_x*num_bins_y;
   
@@ -123,7 +123,7 @@ void map_size_autocorrelation(double *x_whl,
 
 void map_size(double *x_whl,
 	      int whl_lines,
-	      int pixels_per_bin_x,
+	      double pixels_per_bin_x,
 	      bool with_x_opt,
 	      int x_bins_opt,
 	      int& num_bins_x,
@@ -132,7 +132,7 @@ void map_size(double *x_whl,
   // for 1d data
   // get the largest x values in whl data
   double max_x = 0;
-  int pixels_x;
+  double pixels_x;
   for (int i =0; i < whl_lines; i++)
     {
       if(x_whl[i] > max_x)
@@ -140,7 +140,7 @@ void map_size(double *x_whl,
 	  max_x = x_whl[i];
 	}
     }
-  pixels_x = (int)(max_x+1);
+  pixels_x = max_x+1;
   
   // depending on whether the user gaves values via program's -x  option
   if (with_x_opt==true)
@@ -149,23 +149,11 @@ void map_size(double *x_whl,
     }
   else
     {
-      num_bins_x=pixels_x/pixels_per_bin_x + 1; // +1 is in case of residual
+      num_bins_x=(int)(pixels_x/pixels_per_bin_x) + 1; // +1 is in case of residual
     }
   // total size of the map
   total_bins = num_bins_x;
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 int get_num_spikes_one_cell(string prog_name,
@@ -246,8 +234,8 @@ int get_index_from_x_and_y_bin(int x_bins,
 
 void get_x_and_y_position_from_index(int x_bins, // num of bins x
 				     int y_bins, // num of bins y
-				     int x_pixels_per_bin,
-				     int y_pixels_per_bin,
+				     double x_pixels_per_bin,
+				     double y_pixels_per_bin,
 				     int index,
 				     double& x_position,
 				     double& y_position)
@@ -255,14 +243,12 @@ void get_x_and_y_position_from_index(int x_bins, // num of bins x
   int x_bin, y_bin;
   x_bin=index/y_bins;
   y_bin=index%y_bins;
-  x_position=(x_bin*x_pixels_per_bin)+((double)x_pixels_per_bin/2);
-  y_position=(y_bin*y_pixels_per_bin)+((double)y_pixels_per_bin/2);
+  x_position=(x_bin*x_pixels_per_bin)+(x_pixels_per_bin/2);
+  y_position=(y_bin*y_pixels_per_bin)+(y_pixels_per_bin/2);
 }
 void get_x_and_y_position_from_res(string prog_name,
 				   int num_bins_x,
 				   int num_bins_y,
-				   int pixels_per_bin_x,
-				   int pixels_per_bin_y,
 				   int res,
 				   double *x_whl,
 				   double *y_whl,
@@ -309,8 +295,6 @@ void get_x_and_y_position_from_res(string prog_name,
       x_position = x_whl[whl_index];
       y_position = y_whl[whl_index];
     }
-  
-  
   // cope with the -1 in whl
   if (x_whl[whl_index] == -1.0 || x_whl[whl_index+1]==-1.0)
     {
@@ -322,8 +306,8 @@ void get_x_and_y_position_from_res(string prog_name,
 void mean_speed_map(string prog_name,
 		    int num_bins_x,
 		    int num_bins_y, 
-		    int pixels_per_bin_x,
-		    int pixels_per_bin_y,
+		    double pixels_per_bin_x,
+		    double pixels_per_bin_y,
 		    int  total_bins,
 		    double* x_whl,
 		    double* y_whl,
@@ -523,8 +507,8 @@ void mean_speed_map(string prog_name,
 
 void occupancy_map(int x_bins, // num of bins x
 		   int y_bins, // num of bins y
-		   int pixels_per_bin_x,
-		   int pixels_per_bin_y,
+		   double pixels_per_bin_x,
+		   double pixels_per_bin_y,
 		   double *x_whl, 
 		   double *y_whl,
 		   int whl_lines, // num lines in whl data
@@ -675,8 +659,8 @@ void occupancy_map(int x_bins, // num of bins x
 
 void spike_triggered_occupancy_map(int x_bins, // num of bins x
 				   int y_bins, // num of bins y
-				   int pixels_per_bin_x,
-				   int pixels_per_bin_y,
+				   double pixels_per_bin_x,
+				   double pixels_per_bin_y,
 				   double *x_whl, 
 				   double *y_whl,
 				   int whl_lines, // num lines in whl data
@@ -881,17 +865,12 @@ void print_spike_triggered_path_per_cell(string prog_name,int* cells,int num_cel
   /*****************************************************************************
      Print the paths used in the spike triggered occupancy maps
   ********************************************************************************/
-  int res_value_for_whl_sample; // time in res associated with a whl sample
-  int start_res_value; // starting time of a whl sample in res value
-  int end_res_value; // end time of a whl sample
-  int interval_index=0;
+
   int res_start_window; // start of window around the spike
   int res_end_window; // end of window around the spike
   int whl_index_start_window; // index in whl array of the start of window around the spike
   int whl_index_end_window; // index in whl array of the end of window around the spike
-  double relative_x_whl;
-  double relative_y_whl;
-  int path_count=0;
+    int path_count=0;
   int target_cell;
   for (int k = 0; k < num_cells;k++)
     {
@@ -931,17 +910,65 @@ void print_spike_triggered_path_per_cell(string prog_name,int* cells,int num_cel
 }
 
 
-
-
-
+void print_spike_triggered_spikes_per_cell(string prog_name,int* cells,int num_cells,double* x_whl,double* y_whl, int whl_lines,int* res, int* clu, int res_lines, double* x_spike, double* y_spike, int* start_interval, int* end_interval, int interval_lines, double ms_per_sample, int res_samples_per_whl_sample, int time_ms_around_spike,int res_sampling_rate)
+{
+  /***************************************************************************************
+     Print the relative position of the spikes  used in the spike triggered occupancy maps
+  ****************************************************************************************/
+  int res_start_window; // start of window around the spike
+  int res_end_window; // end of window around the spike
+  int path_count=0;
+  int target_cell;
+  int j;
+  for (int k = 0; k < num_cells;k++)
+    {
+      target_cell=cells[k];
+      path_count=0;
+      // loop for each valid spike of the target cell (x_spike and y_spike != -1)
+      for (int i = 0; i < res_lines; i++)
+	{
+	  if(clu[i]==target_cell&&res[i]!=-1&&x_spike[i]!=-1&&y_spike[i]!=-1)
+	    {
+	      // find the beginning and end of res values that we may add around the spike
+	      res_start_window=res[i]-(time_ms_around_spike*res_sampling_rate/1000);
+	      res_end_window=res[i]+(time_ms_around_spike*res_sampling_rate/1000);
+	      
+	      // check for spikes that occurred before
+	      j=i-1;
+	      while(res[j]>res_start_window&&j>=0)
+		{
+		  // if spike of the same cell and res and position are valid
+		  if(clu[j]==target_cell&&res[j]!=-1.0&&x_spike[j]!=-1.0&&y_spike[j]!=-1.0)
+		    {
+		      cout << target_cell << " " << path_count << " " << x_spike[j]-x_spike[i] << " " << y_spike[j]-y_spike[i] << '\n';
+		    }
+		  j--;
+		}
+	      
+	      // check for spikes that occurred after
+	      j=i+1;
+	      while(res[j]<res_end_window&&j<res_lines)
+		{
+		  // if spike of the same cell and res and position are valid
+		  if(clu[j]==target_cell&&res[j]!=-1.0&&x_spike[j]!=-1.0&&y_spike[j]!=-1.0)
+		    {
+		      cout << target_cell << " " << path_count << " " << x_spike[j]-x_spike[i] << " " << y_spike[j]-y_spike[i] << '\n';
+		    }
+		  j++;
+		}
+	      path_count++;
+	    }
+	}
+    }
+}
 
 
 
 
 void update_occupancy_map(int x_bins, // num of bins x
 			  int y_bins, // num of bins y
-			  int pixels_per_bin_x,
-			  int pixels_per_bin_y,
+			  double pixels_per_bin_x,
+			  double pixels_per_bin_y,
 			  double *x_whl, 
 			  double *y_whl,
 			  int whl_lines, // num lines in whl data
@@ -1027,7 +1054,7 @@ void update_occupancy_map(int x_bins, // num of bins x
 
 
 void occupancy_histogram(int x_bins, // num of bins x
-			 int pixels_per_bin_x,
+			 double pixels_per_bin_x,
 			 double *x_whl, 
 			 int whl_lines, // num lines in whl data
 			 double *map, // occupancy map
@@ -1552,8 +1579,8 @@ bool spike_position(string prog_name,
 
 void update_spike_count_map (int x_bins,
 			     int y_bins, 
-			     int pixels_per_bin_x,
-			     int pixels_per_bin_y,
+			     double pixels_per_bin_x,
+			     double pixels_per_bin_y,
 			     int* map,
 			     double *x_spike, 
 			     double *y_spike,
@@ -1667,8 +1694,8 @@ void get_limits_linear_field (int num_bins,
 
 void create_place_field( int x_bins,
 			 int y_bins, 
-			 int pixels_per_bin_x,
-			 int pixels_per_bin_y,
+			 double pixels_per_bin_x,
+			 double pixels_per_bin_y,
 			 double *x_spike, 
 			 double *y_spike,
 			 int *clu,
@@ -1729,8 +1756,8 @@ void create_place_field( int x_bins,
 
 void spike_triggered_place_map(int x_bins,
 			       int y_bins, 
-			       int pixels_per_bin_x, 
-			       int pixels_per_bin_y, 
+			       double pixels_per_bin_x, 
+			       double pixels_per_bin_y, 
 			       double *x_spike, 
 			       double *y_spike, 
 			       int* res, 
@@ -1845,8 +1872,8 @@ void spike_triggered_place_map(int x_bins,
 
 void create_place_field_phase_band( int x_bins,
 				    int y_bins, 
-				    int pixels_per_bin_x,
-				    int pixels_per_bin_y,
+				    double pixels_per_bin_x,
+				    double pixels_per_bin_y,
 				    double *x_spike, 
 				    double *y_spike,
 				    int *clu,
@@ -1911,7 +1938,7 @@ void create_place_field_phase_band( int x_bins,
 
 
 void create_place_field_linear( int x_bins,
-				int pixels_per_bin, 
+				double pixels_per_bin, 
 				double *x_spike, 
 				int *clu,
 				int res_lines,
@@ -1963,7 +1990,7 @@ void create_place_field_linear( int x_bins,
 }
 void create_spatio_temporal_map( int x_bins, // the number of bins for the position
 				 int y_bins, // the number of bins for the degree (total with repetition)
-				 int pixels_per_bin, // for the x axis
+				 double pixels_per_bin, // for the x axis
 				 int deg_per_bin, // for the y axis
 				 double *x_spike, 
 				 double *deg_spike,
@@ -2492,8 +2519,8 @@ bool map_rotate(string prog_name,
   int x;
   int y;
   double hypo;
-  int x_adjacent;
-  int y_opposite;
+  int x_adjacent=0;
+  int y_opposite=0;
   double old_angle;
   double new_angle; // deg
   double new_angle_radian; //radians
@@ -2535,7 +2562,6 @@ bool map_rotate(string prog_name,
 	}
       new_angle_radian=degree_to_radian(new_angle);
       
-         
       // now we need the angle from 0 to M_PI/2 (90 deg)
       while (new_angle_radian > M_PI/2)
 	{
@@ -2628,7 +2654,6 @@ bool detect_one_field( double* histo,
   int move;
   int move_backward;
   int move_forward;
-  int off_edges=0;
   int move_edges=0;
   max=find_max(num_bins,histo,max_index);
   if(max<threshold)
@@ -2643,7 +2668,6 @@ bool detect_one_field( double* histo,
       move_forward=0;
       move_backward=0;
       num_positive_bins=0;
-      off_edges=0;
       histo[max_index]=-1.0;
       // start from max and go backward to add bins to the field
       move=max_index-1;
@@ -3334,7 +3358,7 @@ bool grid_closest_peaks_to_middle(string prog_name,
 				  double *map,
 				  int x_bins,
 				  int y_bins,
-				  int pixels_per_bin,
+				  double pixels_per_bin,
 				  int num_fields_to_detect,
 				  int min_num_bins_fields,
 				  float threshold,
@@ -3355,7 +3379,7 @@ bool grid_closest_peaks_to_middle(string prog_name,
   double* distance_to_mid;
   double* radius_field;
   int* area_field;
-  int index;
+  int index=0;
   int num_valid_fields=0;
   int mid_x=x_bins/2;
   int mid_y=y_bins/2;
@@ -3437,7 +3461,7 @@ double grid_spacing(string prog_name,
 		    double *map,
 		    int x_bins,
 		    int y_bins,
-		    int pixels_per_bin,
+		    double pixels_per_bin,
 		    int num_fields_to_detect,
 		    int min_num_bins_fields,
 		    float threshold,
@@ -3497,7 +3521,7 @@ double grid_orientation(string prog_name,
 			double *map,
 			int x_bins,
 			int y_bins,
-			int pixels_per_bin,
+			double pixels_per_bin,
 			int num_fields_to_detect,
 			int min_num_bins_fields,
 			float threshold,
@@ -3514,8 +3538,8 @@ double grid_orientation(string prog_name,
   double* orientation;
   int num_fields = 7;
   double smallest_orientation=0;
-  int mid_x=x_bins*pixels_per_bin/2;
-  int mid_y=y_bins*pixels_per_bin/2;
+  int mid_x=(int)(x_bins*pixels_per_bin/2);
+  int mid_y=(int)(y_bins*pixels_per_bin/2);
   
   x_field = new double [num_fields];
   y_field = new double [num_fields];
@@ -3567,7 +3591,7 @@ bool grid_correlation_rotation(string prog_name,
 			       double* one_auto_map,
 			       int auto_num_bins_x,
 			       int auto_num_bins_y,
-			       int pixels_per_bin,
+			       double pixels_per_bin,
 			       int number_fields_to_detect, // min number of bins in fields
 			       int min_num_bins_per_field,
 			       double field_threshold, 
@@ -3689,16 +3713,16 @@ bool grid_correlation_rotation(string prog_name,
   return true;
 }
 bool print_rotated_maps_for_correlation(string prog_name,
-			       int target_cell,
-			       double* one_auto_map,
-			       int auto_num_bins_x,
-			       int auto_num_bins_y,
-			       int pixels_per_bin,
-			       int number_fields_to_detect, // min number of bins in fields
-			       int min_num_bins_per_field,
-			       double field_threshold, 
-			       int rotation_degrees,
-			       double invalid)
+					int target_cell,
+					double* one_auto_map,
+					int auto_num_bins_x,
+					int auto_num_bins_y,
+					double pixels_per_bin,
+					int number_fields_to_detect, // min number of bins in fields
+					int min_num_bins_per_field,
+					double field_threshold, 
+					int rotation_degrees,
+					double invalid)
 {
   // print all the rotated maps that would be used to do gridness score
   int num_fields = 7;
@@ -3828,7 +3852,7 @@ double gridness_score(string prog_name,
 		      double* one_auto_map,
 		      int auto_num_bins_x,
 		      int auto_num_bins_y,
-		      int pixels_per_bin,
+		      double pixels_per_bin,
 		      int number_fields_to_detect, // min number of bins in fields
 		      int min_num_bins_per_field,
 		      double field_threshold, 
@@ -3993,7 +4017,6 @@ double gridness_score(string prog_name,
   delete[] area_field;
   return ((corr_60+corr_120)/2) - ((corr_30+corr_90+corr_150)/3);
 }
-
 double gridness_score_all_place_map(string prog_name,
 				    double* one_place_map,
 				    int num_bins_x,
@@ -4002,13 +4025,7 @@ double gridness_score_all_place_map(string prog_name,
 {
   // function to calculate the gridness score
   int num_bins = num_bins_x*num_bins_y;
-  double* original_map;
   double* rotated_map;
-  int mid_x=num_bins_x/2;
-  int mid_y=num_bins_y/2;
-  int x;
-  int y;
-  int d;
   double corr_30;
   double corr_60;
   double corr_90;
@@ -4088,7 +4105,7 @@ bool print_map_for_gridness(string prog_name,
 			    double* one_auto_map,
 			    int auto_num_bins_x,
 			    int auto_num_bins_y,
-			    int pixels_per_bin,
+			    double pixels_per_bin,
 			    int number_fields_to_detect, // min number of bins in fields
 			    int min_num_bins_per_field,
 			    double field_threshold, 
@@ -4328,8 +4345,8 @@ double sparsity_score(string prog_name,
 int num_passes_in_field(double* one_field,
 			int num_x_bins,
 			int num_y_bins,
-			int pixels_per_bin_x,
-			int pixels_per_bin_y,
+			double pixels_per_bin_x,
+			double pixels_per_bin_y,
 			double* whl_x,
 			double* whl_y,
 			int whl_lines,
@@ -4402,8 +4419,8 @@ int num_passes_in_field(double* one_field,
 void pass_in_field_entry_exit_time(double* one_field,
 				   int num_x_bins,
 				   int num_y_bins,
-				   int pixels_per_bin_x,
-				   int pixels_per_bin_y,
+				   double pixels_per_bin_x,
+				   double pixels_per_bin_y,
 				   double* whl_x,
 				   double* whl_y,
 				   int whl_lines,
@@ -4486,8 +4503,8 @@ void pass_in_field_entry_exit_time(double* one_field,
 void create_place_firing_maps(string prog_name,
 			      int num_bins_x,
 			      int num_bins_y, 
-			      int pixels_per_bin_x,
-			      int pixels_per_bin_y,
+			      double pixels_per_bin_x,
+			      double pixels_per_bin_y,
 			      int total_bins,
 			      int* cells,
 			      int num_cells,
@@ -4572,8 +4589,8 @@ void create_place_firing_maps(string prog_name,
 void create_place_firing_maps_spike_triggered(string prog_name,
 					      int num_bins_x,
 					      int num_bins_y, 
-					      int pixels_per_bin_x,
-					      int pixels_per_bin_y,
+					      double pixels_per_bin_x,
+					      double pixels_per_bin_y,
 					      int total_bins,
 					      int* cells,
 					      int num_cells,
@@ -4690,8 +4707,8 @@ void create_place_firing_maps_spike_triggered(string prog_name,
 void create_place_cross_firing_maps_spike_triggered(string prog_name,
 						    int num_bins_x,
 						    int num_bins_y, 
-						    int pixels_per_bin_x,
-						    int pixels_per_bin_y,
+						    double pixels_per_bin_x,
+						    double pixels_per_bin_y,
 						    int total_bins,
 						    int* pair1,
 						    int* pair2,
