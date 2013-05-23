@@ -23,6 +23,7 @@ void run_klustasist(int num_cells,
   clu1=new int[num_pairs_print];
   clu2=new int[num_pairs_print];
   error= new double[num_pairs_print];
+
   // get the Lratio from K Harris
   klustasist(fet_columns,
 	     num_cells+1, 
@@ -552,7 +553,7 @@ void delete_dirty_clusters_without_clean_cross(int& num_cells,
   int* cross_num_spikes;
   int* auto_num_spikes;
   bool* clu_that_will_be_deleted;
-  int clu_id_to_merge_to;
+  int clu_id_to_merge_to=0;
   int num_merge;
 
   auto_histo = new int [auto_histo_size];
@@ -1346,7 +1347,7 @@ void delete_clusters_with_empty_auto_and_noisy(int & num_cells,
   int auto_histo_size=num_bins_histo*num_cells;
   double* auto_dirty_ratio;
   int* auto_num_spikes;
-  int clu_id_to_merge_to;
+  int clu_id_to_merge_to=0;
   int num_merge;
   int* clu1;
   int* clu2;

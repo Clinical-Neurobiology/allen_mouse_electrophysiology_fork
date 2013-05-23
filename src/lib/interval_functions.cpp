@@ -299,8 +299,7 @@ int num_intervals_after_reverse(string prog_name,
 				int end_of_last_interval)
 {
   int index=0;
-  int current_start;
-  int current_end;
+  int current_end=-1;
   if (! check_interval_chronology(prog_name,
 				  num_intervals,
 				  start,
@@ -313,35 +312,11 @@ int num_intervals_after_reverse(string prog_name,
     {
       if (start[i]>start_of_first_interval&&start[i]<end_of_last_interval)
 	{
-	  // then from start_of_first_interval or previous_end to start or end_of_last_interval
-	  if (i>0)
-	    {
-	      if(current_end>start_of_first_interval)
-		{
-		  current_start=current_end;
-		}
-	      else
-		{
-		  current_start=start_of_first_interval;
-		}
-	    }
-	  else
-	    { // first intervals
-	      current_start=start_of_first_interval;
-	    }
 	  current_end=start[i];
 	  index++;
 	}
       if(start[i]>=end_of_last_interval&&i>0&&end[i-1]<end_of_last_interval)
 	{
-	  if(current_end>start_of_first_interval)
-	    {
-	      current_start=current_end;
-	    }
-	  else
-	    {
-	      current_start=start_of_first_interval;
-	    }
 	  current_end=end_of_last_interval;
 	  index++;
 	  // exit the loop here
@@ -350,7 +325,6 @@ int num_intervals_after_reverse(string prog_name,
     }
   if (current_end < end_of_last_interval && end[num_intervals-1]<end_of_last_interval)
     {
-      current_start=end[num_intervals-1];
       current_end=end_of_last_interval;
       index++;
     }
@@ -701,7 +675,7 @@ bool make_phase_histograms_all_cells(string prog_name,
   int c_index=0;
   int to_start;
   int cycle_length;
-  double phase_spike;
+  double phase_spike=-1;
   int bin_to_add;
   int pixels_per_bin=deg_per_cycle*num_repetitions/bins_per_histo;
   int deg_per_part=deg_per_cycle/4;
@@ -1394,8 +1368,7 @@ bool set_res_outside_interval_to_minus_one(int interval_lines,
   return true;
 }
 
-
-bool are_spikes_within_intervals(int* res, int res_lines,int* start_interval_index,int* end_interval_index,int interval_lines,bool* spike_is_inside)
+void are_spikes_within_intervals(int* res, int res_lines,int* start_interval_index,int* end_interval_index,int interval_lines,bool* spike_is_inside)
 {
   // new function 01.06.2012, not tested
 
@@ -2003,4 +1976,5 @@ int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, i
 
   delete[] r;
   delete[] c;
+  return 0;
 }

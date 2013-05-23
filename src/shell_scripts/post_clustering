@@ -97,5 +97,3 @@ then
     echo "running glurd_physiological_identification_pyr_int on ca1 cells"
     glurd_physiological_identification_pyr_int $1 ca1 /data/projects/glurd/results/pyramidal_cells_feature_template  $max_distance_pyramidal_cells_ca1 $min_distance_interneurons_ca1
 fi
-
-
