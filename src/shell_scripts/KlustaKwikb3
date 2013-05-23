@@ -64,8 +64,8 @@ else
     for tet in `seq 1 $num_tetrodes`
     do
 	ip=`cat /tmp/ip.$$ | head -n $tet | tail -n 1` ## this uses a temporary file as KlustaKwikb2 will start removing ip from $ip_file
-	echo "$0 running ssh -l $user_id $ip nohup /software/electrophys/KlustaKwikb2 $session $tet `date`"
-	ssh -l $user_id $ip nohup /software/electrophys/bin/KlustaKwikb2 $session $tet &
+	echo "$0 running ssh -l $user_id $ip nohup KlustaKwikb2 $session $tet `date`"
+	ssh -l $user_id $ip nohup KlustaKwikb2 $session $tet &
 	sleep 20s ## too allow time to do reading operations via network
     done
 fi

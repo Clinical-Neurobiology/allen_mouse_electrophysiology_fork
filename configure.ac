@@ -1,11 +1,11 @@
 # Process this file with autoconf to produce a configure script.
 AC_PREREQ(2.62)
-AC_INIT([electrophys],[0.02])
-AC_COPYRIGHT([Copyright (C) 2012 Kevin Allen])
+AC_INIT([electrophys],[0.03])
+AC_COPYRIGHT([Copyright (C) 2013 Kevin Allen])
 AM_INIT_AUTOMAKE
 AC_CONFIG_SRCDIR([src/cpp_prog/firing_rate.cpp])
 AC_CONFIG_HEADERS([config.h]) 
-AC_DEFINE([PACKAGE_COPYRIGHT],["Copyright (C) 2012 Kevin Allen"],[Copyright for the package])
+AC_DEFINE([PACKAGE_COPYRIGHT],["Copyright (C) 2013 Kevin Allen"],[Copyright for the package])
 AC_PROG_CC
 AC_PROG_CXX
 AM_PROG_CC_STDC

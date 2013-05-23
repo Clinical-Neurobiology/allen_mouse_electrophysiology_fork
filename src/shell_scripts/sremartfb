@@ -1,0 +1,11 @@
+#! /bin/sh
+# script from Jozsef Csicsvari
+no=`cat $1.par.$2 | head -n 1 | tail -n 1 | cut -d " " -f 2` # num channels
+bl=`cat $1.par.$2 | head -n 5 | tail -n 1 | cut -d " " -f 1` # buffer lenght
+echo $no $bl
+/software/jozsef/sps/sremartf $1.clu.$2 $1.res.$2 $1.fet.$2 $1.spk.$2 $1.a.$2 $1.b.$2 $1.c.$2 $1.d.$2 $no $bl
+mv $1.a.$2 $1.clu.$2
+mv $1.b.$2 $1.res.$2
+mv $1.c.$2 $1.fet.$2
+mv $1.d.$2 $1.spk.$2
+

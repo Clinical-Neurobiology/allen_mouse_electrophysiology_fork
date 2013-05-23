@@ -1,5 +1,6 @@
 #include<stdio.h>
-int main(int *argc, char *argv[])
+#include<stdlib.h>
+int main(int argc, char *argv[])
 {
  
   FILE *fpr,*fpc,*fps,*fpf,*fpof,*fprw,*fpcw,*fpfw;
@@ -16,6 +17,7 @@ int main(int *argc, char *argv[])
   if (sscanf(argv[5],"%i",&spklen)!=1)
     {fprintf(stderr,"Parameter error nel\n");return(1);}
 
+  
   buff=(char*)malloc(spklen);
   if (buff==NULL)
    {fprintf(stderr,"File allocation error spklen %i\n",spklen);return(1);}

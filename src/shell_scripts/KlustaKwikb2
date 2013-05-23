@@ -128,9 +128,8 @@ echo "$0 just kill KlustaKwik1 $1 $2 first run `date`" >&2
 ### remove the artefacts, cluster with no refactory period
 echo "$0 removes artefacts on $1 $2 `date`" >&2
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
-/software/electrophys/bin/clustassist $1 $2 -a -w > $1.artefacts.$2 # will only modify the .clu. file
-/software/jozsef/sps/sremartfb $1 $2 # eliminate those spikes from the data
-
+clustassist $1 $2 -a -w > $1.artefacts.$2 # will only modify the .clu. file
+sremartfb $1 $2 # eliminate those spikes from the data
 
 
 ### run KlustaKwik1 for a second time
@@ -159,7 +158,7 @@ done
 echo "$0 KlustaKwik1 $1 $2 second over, doing automatic clustering `date`" >&2
 ### do the automatic clustering
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
-/software/electrophys/bin/clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
+clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
 
 ## add back current ip address to ip_file for further use
 echo "$0 $1 $2 returning $current_ip to $ip_file  and ends `date`" >&2
