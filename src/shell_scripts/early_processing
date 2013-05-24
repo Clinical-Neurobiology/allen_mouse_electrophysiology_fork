@@ -161,8 +161,13 @@ do
 	fi
     fi
 done
-
-## make sure there is no dat file of size 0
+#############################
+## make sure there is no dat file of size 0 ##
+#############################
+#################################################################
+### check if number of channel given in the par file makes sense relative to the size of the dat file ###
+#################################################################
+num_channels=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
 for ses in `cat $processing$session.par | grep "^[a-Z]" `
 do
     dat_file="$ses.dat"
@@ -179,6 +184,13 @@ do
     if [ ! -r $dat_file ]
     then
 	echo "$0,$1, no read permission on $dat_file, `date`">&2
+	exit 1
+    fi
+    dat_size=`wc -c $dat_file | cut -d " " -f 1`
+    rest=`echo $dat_size $num_channels | awk '{print $1%($2*2)}'`
+    if [ "$rest" != "0" ]
+    then
+	echo "$0,$1, $dat_file has a size that is not a multiple of $num_channels x 2, `date`">&2
 	exit 1
     fi
 done
@@ -215,10 +227,13 @@ then
     ln -s $bindata$mouse*notes .
 fi
 
+
+
+
 ################################################################
-### do the spike detection with smprocnew                    ###
-### check if there is a res file so that the program         ###
-### does not destroy clustered data without warning          ###
+### do the spike detection with smprocnew                                                                                       ###
+### check if there is a res file so that the program                                                                            ###
+### does not destroy clustered data without warning                                                                        ###
 ################################################################
 if [ -e $processing$session.res ]
 then

@@ -8,7 +8,7 @@ fi
 
 for file in $1.par
 do
-    if ! -e $file
+    if ! test -e $file
     then
 	echo "$0 needs $file">&2
 	exit 1
