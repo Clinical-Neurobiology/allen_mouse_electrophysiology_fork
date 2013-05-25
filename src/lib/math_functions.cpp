@@ -1741,6 +1741,34 @@ void shuffle_vector(double* data,
   // delete memory
   delete[] new_order;
 }
+
+void shift_vector_circular_boundry_conditions(double* data, int size, double* shifted_data)
+{
+  // get a number from -half_size to half_size
+  // unsigned int iseed = (unsigned int)time(NULL);
+  //  srand(iseed);
+  int shift=(rand()%size)-(size/2);
+  int index=0;
+  for(int i=0; i<size;i++)
+    {
+      if(i+shift<size&&i+shift>=0)
+	{
+	  index=i+shift;
+	}
+      if(i+shift>size)
+	{
+	  index=i+shift-size;
+	}
+      if(i+shift<0)
+	{
+	  index=size+i+shift;
+	}
+      shifted_data[index]=data[i];
+    }
+}
+
+
+
 double rayleigh_test(string prog_name, 
 		     double * array, // in radian
 		     int size)

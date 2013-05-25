@@ -99,6 +99,7 @@ void set_array_to_value (double* array, int array_size, double value);
 int set_random_true (bool* array, int array_size,int number_to_be_set_true);
 void shuffle_vector(double* data,int size);
 void shuffle_vector(double* data,int size,double* shuffled_data);
+void shift_vector_circular_boundry_conditions(double* data, int size, double* shifted_data);
 // statistical analysis circular data
 double rayleigh_test(string prog_name, double * array,int size);
 bool circ_stats_spikes(string prog_name,double* deg_spike,int* clu, int num_spikes, 

@@ -21,7 +21,7 @@
 
 
 ## set the path so that it can run our program
-PATH="$PATH:/software/kevin:/software/KlustaKwik:/software/jozsef/fproc:/software/jozsef/sps:/software/jozsef/anal:/software/electrophys/bin"
+PATH="$PATH:/software/kevin:/software/KlustaKwik:/software/jozsef/fproc:/software/jozsef/sps:/software/jozsef/anal"
 ## file with the session list
 session_list="/data/processing/sessions_to_early_process"
 ## file with output

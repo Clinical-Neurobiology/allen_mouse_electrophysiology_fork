@@ -28,10 +28,12 @@ int main(int argc, char *argv[])
   string prog_name=argv[0];
   bool with_i_opt=false; // flag
   bool with_s_opt=false;
+  bool with_S_opt=false;
   string interval_file_name;
+  int num_shufflings=100;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "i:s")) != -1)
+  while ((opt=getopt(argc, argv, "i:sS:")) != -1)
     {
       switch (opt)
 	{
@@ -44,6 +46,12 @@ int main(int argc, char *argv[])
 	case 's':
 	  {
 	    with_s_opt=true;
+	    break;
+ 	  }
+	case 'S':
+	  {
+	    with_S_opt=true;
+	    num_shufflings=atoi(optarg);
 	    break;
  	  }
 	default : 
@@ -64,6 +72,7 @@ int main(int argc, char *argv[])
       cerr << '\n';
       cerr <<"option -i, then give the name of a file containing intervals\n";
       cerr <<"option -s, then output the number of spikes considered in correlation for each cell\n";
+      cerr <<"option -S, output r value after shuffling the instantaneous firing rate windows\n";
       cerr <<"pair_file is a file with 2 id seperated by a space\n"
 	   <<"file_interval is a list of intervals with one interval per line, two integers seperated by space\n\n";
       cerr << "output: cell1_cell2 correlation_coefficient\n\n";
@@ -101,9 +110,9 @@ int main(int argc, char *argv[])
   int interval_lines = 0;
   int cell_lines;
   int num_cells;// from clu file
-  double* instantaneous_fr;
-  double* instantaneous_1;
-  double* instantaneous_2;
+  double* instantaneous_fr=NULL;
+  double* instantaneous_1=NULL;
+  double* instantaneous_2=NULL;
   double correlation_coefficient;
   int number_windows;
   int number_valid_windows;
@@ -260,9 +269,9 @@ int main(int argc, char *argv[])
        delete[] end_interval_index;
        return 0;
      }
+
  instantaneous_fr= new double [number_windows*cell_lines]; // cells x windows
  set_array_to_value (instantaneous_fr, number_windows*cell_lines,0.0);
-
  
  number_spikes_per_cell_in_windows(prog_name,
 				   res,
@@ -277,21 +286,11 @@ int main(int argc, char *argv[])
 				   end_interval_index,
 				   interval_lines,
 				   number_valid_windows);
-
-
+ 
+ 
  // cerr << "number valid windows: " << number_valid_windows << '\n';
- /*
- number_spikes_per_cell_in_windows(prog_name,
-				   res,
-				   clu,
-				   res_lines,
-				   window_size_res,
-				   cells,
-				   cell_lines,
-				   instantaneous_fr,
-				   number_windows*cell_lines);
- */
- if(with_s_opt==false)
+ 
+ if(with_s_opt==false&&with_S_opt==false)
    { // print the correlation between ifr
      for (int i = 0 ; i < pair_lines; i++)
        {
@@ -311,7 +310,7 @@ int main(int argc, char *argv[])
 	 cout << clu1[i] << " " << clu2[i] << " " << correlation_coefficient << '\n';
        }
    }
- if(with_s_opt==true)
+ if(with_s_opt)
    { // print the number of spikes considered in the correlation
      for (int i = 0 ; i < pair_lines; i++)
        {
@@ -330,7 +329,40 @@ int main(int argc, char *argv[])
 	 cout << clu1[i] << " " << clu2[i] << " " << sum(number_valid_windows,instantaneous_1) << " " << sum(number_valid_windows,instantaneous_2) << '\n';
        }
    }
-
+ if(with_S_opt)
+   { // print the r value after shifting the instantaneous firing rate values by a 
+     // random amount for each cell individually
+     unsigned int iseed = (unsigned int)time(NULL);
+     srand(iseed);
+     double* shu_fr_1= new double[number_valid_windows];
+     double* shu_fr_2= new double[number_valid_windows];
+     for(int i = 0; i < num_shufflings; i++)
+       {
+	 for (int i = 0 ; i < pair_lines; i++)
+	   {
+	     // get the address of pointer to instantaneous_fr
+	     for (int j = 0; j < cell_lines; j++)
+	       {
+		 if (cells[j]==clu1[i])
+		   {
+		     instantaneous_1=instantaneous_fr + (j*number_windows);
+		   }
+		 if (cells[j]==clu2[i])
+		   {
+		     instantaneous_2=instantaneous_fr + (j*number_windows);
+		   }
+	       }
+	     
+	     shift_vector_circular_boundry_conditions(instantaneous_1,number_valid_windows,shu_fr_1);
+	     shift_vector_circular_boundry_conditions(instantaneous_2,number_valid_windows,shu_fr_2);
+	     correlation_coefficient=correlation (prog_name, shu_fr_1,shu_fr_2, number_valid_windows, -1);
+	     cout << clu1[i] << " " << clu2[i] << " " << correlation_coefficient << '\n';
+	   }
+       }
+     delete[] shu_fr_1;
+     delete[] shu_fr_2;
+   }
+ 
 
 
 
