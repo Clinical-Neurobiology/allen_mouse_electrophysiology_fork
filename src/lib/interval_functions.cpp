@@ -1268,15 +1268,22 @@ bool res_index_for_intervals(string prog_name,
 	    {
 	      if(res[j]> end[i])
 		{
-		  end_interval_index[i] = j-1;
-		  j = res_lines;
+		  if(res[j-1]<end[i]) // because res[j-1] could be equal to end[i]
+		    {
+		      end_interval_index[i] = j-1;
+		      j = res_lines;
+		    }
+		  else
+		    {
+		      end_interval_index[i]=j-2;
+		      j=res_lines;
+		    }
 		}
 	    }
 	}
     }
   else // that is chronology between and within interval is assumed, speed up the loop
     {
-      cerr << "chrono assumed\n";
       for(int i = 0; i < interval_lines; i++)
 	{ 
 	  start_interval_index[i]=0;
