@@ -263,6 +263,7 @@ bool res_index_for_one_interval(string prog_name, int start, int end, int res_li
 bool res_index_for_intervals(string prog_name, int& interval_lines, int* start, int* end, int res_lines, int* res, int* start_interval_index,int* end_interval_index);
 bool window_inside_interval(int interval_lines,int* start_interval, int* end_interval,int start_window,  int end_window);
 bool set_res_outside_interval_to_minus_one(int interval_lines, int* start_interval_index,int* end_interval_index,int res_lines,int* res);
+bool set_res_not_inside_interval_to_minus_one(int interval_lines, int* start_interval_index,int* end_interval_index,int res_lines,int* res);
 void are_spikes_within_intervals(int* res, int res_lines,int* start_interval_index,int* end_interval_index,int interval_lines,bool* spike_is_inside);
 bool get_mean_phase_in_position_bands(string prog_name,int target_cell,int* clu,double* phase, double* x_spike,int array_size, int num_field_divisions, double* results, double num_pixels_per_division);
 bool get_vector_length_in_position_bands(string prog_name,int target_cell,int* clu,double* phase, double* x_spike,int array_size, int num_field_divisions, double* results, double num_pixels_per_division);

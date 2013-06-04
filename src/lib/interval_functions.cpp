@@ -1276,6 +1276,7 @@ bool res_index_for_intervals(string prog_name,
     }
   else // that is chronology between and within interval is assumed, speed up the loop
     {
+      cerr << "chrono assumed\n";
       for(int i = 0; i < interval_lines; i++)
 	{ 
 	  start_interval_index[i]=0;
@@ -1302,8 +1303,16 @@ bool res_index_for_intervals(string prog_name,
 	    {
 	      if(res[j]> end[i])
 		{
-		  end_interval_index[i] = j-1;
-		  j = res_lines;
+		  if(res[j-1]<end[i]) // because res[j-1] could be equal to end[i]
+		    {
+		      end_interval_index[i] = j-1;
+		      j = res_lines;
+		    }
+		  else
+		    {
+		      end_interval_index[i]=j-2;
+		      j=res_lines;
+		    }
 		}
 	    }
 	}
@@ -1367,6 +1376,46 @@ bool set_res_outside_interval_to_minus_one(int interval_lines,
     }
   return true;
 }
+
+bool set_res_not_inside_interval_to_minus_one(int interval_lines,
+					      int* start_interval_index,
+					      int* end_interval_index,
+					      int res_lines,
+					      int* res)
+{
+  /*set the value in the res array to -1 if not inside the interval */
+  // values at start_interval_index and end_interval_index are not inside and set to -1
+
+  for(int i =0; i < interval_lines; i++)
+    {
+      if (i==0)// first interval, remove what was before the start, including that equals to the start because not inside
+	{
+	  for (int j = 0; j <= start_interval_index[i]; j++)
+	    {
+	      res[j]=-1;
+	    }
+	}
+      else // not first interval, remove from end of previous to start of current interval
+	{
+	  // end_interval_index[i-1], is the first res value after the previous interval
+	  for (int j = end_interval_index[i-1]; j <= start_interval_index[i]; j++)
+	    {
+	      res[j]=-1;
+	    }
+	}
+      if(i==interval_lines-1) // last interval, remove all after
+	{
+	  for (int j = end_interval_index[i]; j < res_lines; j++)
+	    {
+	      res[j]=-1;
+	    }
+	}
+    }
+  return true;
+}
+
+
+
 
 void are_spikes_within_intervals(int* res, int res_lines,int* start_interval_index,int* end_interval_index,int interval_lines,bool* spike_is_inside)
 {

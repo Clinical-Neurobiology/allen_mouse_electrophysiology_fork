@@ -890,6 +890,7 @@ int cross_correlation_events(string prog_name,
 		{
 		  time_diff = res[j] - events[inter];
 		  index = (int)(time_diff/interval+histo_size/2);
+		  cout << cells[i] << " " << res_mod[j] << " " <<start_events[inter] << " "   << events[inter] << " " << end_events[inter] << " " << time_diff << " " << index << "\n";
 		  assert (index >= 0 && index < histo_size);
 		  one_histo[index]++;
 		}
