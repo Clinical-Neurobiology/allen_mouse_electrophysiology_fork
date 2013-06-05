@@ -1266,18 +1266,10 @@ bool res_index_for_intervals(string prog_name,
 	    }
 	  for(int j=start_interval_index[i]; j < res_lines; j++)
 	    {
-	      if(res[j]> end[i])
+	      if(res[j]>= end[i])
 		{
-		  if(res[j-1]<end[i]) // because res[j-1] could be equal to end[i]
-		    {
-		      end_interval_index[i] = j-1;
-		      j = res_lines;
-		    }
-		  else
-		    {
-		      end_interval_index[i]=j-2;
-		      j=res_lines;
-		    }
+		  end_interval_index[i] = j-1;
+		  j = res_lines;
 		}
 	    }
 	}
@@ -1308,18 +1300,10 @@ bool res_index_for_intervals(string prog_name,
 	  // find the end index
 	  for(int j= pre_end_index; j < res_lines; j++)
 	    {
-	      if(res[j]> end[i])
+	      if(res[j]>=end[i])
 		{
-		  if(res[j-1]<end[i]) // because res[j-1] could be equal to end[i]
-		    {
-		      end_interval_index[i] = j-1;
-		      j = res_lines;
-		    }
-		  else
-		    {
-		      end_interval_index[i]=j-2;
-		      j=res_lines;
-		    }
+		  end_interval_index[i] = j-1;
+		  j = res_lines;
 		}
 	    }
 	}
