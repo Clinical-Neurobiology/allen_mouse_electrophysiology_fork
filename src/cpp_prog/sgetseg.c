@@ -8,7 +8,6 @@
 
 /* sgetseg2.. debugged end of file spike deletion bug from sgetseg.c */
 /* 2000 Apr 5 */
-
 // read the res and fil and output to spk file
 #define MXSAMPL 10000000L /*maximum sample to examine */
 #define BUFF 1024*16
@@ -21,15 +20,13 @@ int main(int argc, char *argv[])
   // parameter, res, fil, spk files
   FILE *file_pointer_configuration,*file_pointer_res,*file_pointer_spike,*file_pointer_filtered_data;
   char finame[100],foname[100],fdname[100];
-  int chno,chpr,chind[MAX_CH],i,j,k;
+  int chno,chpr,chind[MAX_CH],i,j;
   long int dtpos;
-  int bflen,bfback,df1,df2,pk1,pk2,pk3,tm1,tm2,tm3,tm0,pk0;
-  int p2p,maxp2p,chmp2p,tmmp2p1,tmmp2p2,tmmp2p3,noin,tmskip,minamp;
-  long int pkpos,pkpospr;
+  int bflen,bfback;
+  int noin;
   short *bft,*bfo;
   int *bf[MAX_CH];
   
-  pkpos=pkpospr=0L;
   if (argc==1) file_pointer_configuration=stdin ; 
   else file_pointer_configuration=fopen(argv[1],"r");
   if (file_pointer_configuration==NULL)

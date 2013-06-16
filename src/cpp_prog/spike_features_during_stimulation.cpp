@@ -107,8 +107,6 @@ int main(int argc, char *argv[])
   int* start_interval_index;
   int* end_interval_index;
   int interval_lines;
-  int num_wires;
-  int fetures_per_wire;
   
   /////////////////////////////////////////////
  //////////////// read the res file//////////

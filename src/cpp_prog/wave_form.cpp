@@ -27,9 +27,9 @@ int main(int argc, char *argv[])
   int num_arg_needed=6; // required
   int non_opt_arguments; // given by the user
   char *prog_name=argv[0];
-  double low_band_pass;
-  double high_band_pass;
-  double divider_mv; // to divide the data points to get mv instead of arbitrary scale
+  double low_band_pass=0;
+  double high_band_pass=0;
+  double divider_mv=1; // to divide the data points to get mv instead of arbitrary scale
   string interval_file_name;
   bool with_i_opt=false; // flag to give a file with intervals to work on
   bool with_n_opt=false; // flag to normalized the mean to 0
@@ -515,8 +515,8 @@ int main(int argc, char *argv[])
 	  double max;
 	  double peak_from_baseline_pre;
 	  double peak_from_baseline_post;
-	  int index_peak_from_baseline_pre;
-	  int index_peak_from_baseline_post;
+	  int index_peak_from_baseline_pre=0;
+	  int index_peak_from_baseline_post=0;
 	  double ms_peak_from_baseline_pre_to_trough;
 	  double ms_peak_from_baseline_post_to_trough;
 

@@ -17,9 +17,9 @@ int main(int argc, char *argv[])
 
   FILE *fpc,*fpi,*fpo,*fpd;
   char finame[100],foname[100],fdname[100];
-  int chno,chpr,chind[MAX_CH],i,j,maxv,ptm,midx;
+  int chno,chpr,chind[MAX_CH],i,j,maxv,ptm,midx=0;
   long int dtpos,pkpos,pkpospr;
-  int bflen,bfback,noin,reftm,maxpr;
+  int bflen,bfback,noin,reftm,maxpr=0;
   int *bf[MAX_CH],nbit;
   short *bft;
 

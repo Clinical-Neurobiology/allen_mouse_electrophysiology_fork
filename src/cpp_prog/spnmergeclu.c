@@ -9,12 +9,12 @@ int main(int argc, char *argv[])
   FILE *fptm[MAX_FL],*fpcl[MAX_FL],*fpoc,*fpot;
   FILE *fpc;
   char inps[100];
-  long tm[MAX_FL],mint;
+  long tm[MAX_FL],mint=0;
   int fl[MAX_FL];
   int clu[MAX_FL];
   int clno[MAX_CL];
   int clid[MAX_FL][MAX_CL],po;
-  int flend,minid;
+  int flend,minid=0;
   char fifl;
 
 

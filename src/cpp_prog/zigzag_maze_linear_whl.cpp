@@ -136,10 +136,10 @@ int main(int argc, char *argv[])
  double dot;
  double len_sq;
  double param; 
- int index_small;
- double small_dist;
- double point_x;
- double point_y;
+ int index_small=0;
+ double small_dist=0;
+ double point_x=0;
+ double point_y=0;
  
  
  for (int i = 0; i < num_vectors; i++)

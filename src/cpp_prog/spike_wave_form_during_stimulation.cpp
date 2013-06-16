@@ -49,25 +49,19 @@ int main(int argc, char *argv[])
   int num_shufflings=500; // to get the probability
   string interval_file_name;
   bool with_w_opt=false; // print spike wave form
-  bool with_n_opt=false; // flag to normalized the mean to 0
   bool with_i_opt=false; // to normalized from 0 to 1
   bool with_l_opt=false; // lower limit of band pass filtering
   bool with_h_opt=false; // higher limit of band pass filtering
   bool with_f_opt=false; // use many files instead of one
   bool with_d_opt=false; // divide the ouput by a number to get mv scale
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "wnml:h:fi:d:s:")) != -1)
+  while ((opt=getopt(argc, argv, "wml:h:fi:d:s:")) != -1)
     {
       switch (opt)
 	{
 	case 'w': // print spike wave form
 	  {
 	    with_w_opt=true;
-	    break;
-	  }
-	case 'n': // normalized histo mean = 0
-	  {
-	    with_n_opt=true;
 	    break;
 	  }
 	case 'l': // to do filtering
@@ -200,7 +194,6 @@ int main(int argc, char *argv[])
   double mean_difference_shuffle;
   double sd_shuffle;
   srand((unsigned)time(0));
-  
 
   // check for the validity of the arguments given
 

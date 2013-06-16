@@ -130,7 +130,7 @@ int main(int argc, char *argv[])
       cerr << prog_name << ": time_post should be equal or larger than 0\n";
       return 1;
     }
-  double samples_per_ms; 
+  double samples_per_ms=-1; 
   if (with_s_opt)
     {
       if (sampling_rate<=0)

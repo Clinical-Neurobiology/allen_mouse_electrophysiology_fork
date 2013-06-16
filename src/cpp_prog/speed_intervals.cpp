@@ -35,7 +35,7 @@ int main(int argc, char *argv[])
   string prog_name=argv[0];
   int num_arg_needed=6;
   int non_opt_arguments; // given by the user
-  int smooth;
+  int smooth=0;
   int opt; // to get the option
   while ((opt=getopt(argc, argv, "s:")) != -1)
     {
@@ -87,11 +87,11 @@ int main(int argc, char *argv[])
   int look_back_max =4; // for speed in whl file
   int look_ahead_max =4; // for speed in whl file
   int max_minus_one_before_out=10;
-  int minus_one;
-  int start_int;
-  int end_int;
-  bool was_in;
-  bool jj;
+  int minus_one=0;
+  int start_int=-1;
+  int end_int=-1;
+  bool was_in=false;
+  bool jj=false;
 
  // read whl file 
  if(! file_length(prog_name,whl_file_name,whl_lines))

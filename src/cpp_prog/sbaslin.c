@@ -34,7 +34,6 @@ int main(int argc, char *argv[])
   int noin;
   int bitn;
   double sz1,sz2,no,std;
-  double val=pow(2.,2);
   if (argc==1) fpc=stdin ; 
   else fpc=fopen(argv[1],"r");
   
@@ -43,7 +42,6 @@ int main(int argc, char *argv[])
       return(1); }
   
   fscanf(fpc,"%s",fdname);
-  val=strcmp(fdname,"-");
   if (!strcmp(fdname,"-")) fpd=stdin;
   else fpd=fopen(fdname,"rb");
   if (fpd==NULL)

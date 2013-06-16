@@ -37,9 +37,9 @@ int main(int argc, char *argv[])
   string res_file_name;
   int num_arg_needed=3;
   int non_opt_arguments; // given by the user
-  int smooth;
-  double lower_speed;
-  double higher_speed;
+  int smooth=0;
+  double lower_speed=0;
+  double higher_speed=500;
   int res_samples_per_whl_sample=512;
   int opt; // to get the option
   while ((opt=getopt(argc, argv, "ds:fl:h:r:p:")) != -1)
@@ -123,12 +123,12 @@ int main(int argc, char *argv[])
   sscanf(argv[optind+1], "%f", &px_per_cm);
   int res_sampling_rate;
   sscanf(argv[optind+2], "%d", &res_sampling_rate); // in hz
-  double* x_whl;
-  double* y_whl;
-  double* hd;
-  double* speed;
-  int* res;
-  double* res_speed;
+  double* x_whl=NULL;
+  double* y_whl=NULL;
+  double* hd=NULL;
+  double* speed=NULL;
+  int* res=NULL;
+  double* res_speed=NULL;
   int res_lines;
   int whl_lines=0;
   int look_back_max =4; // for speed in whl file

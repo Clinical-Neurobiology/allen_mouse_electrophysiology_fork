@@ -60,7 +60,7 @@ void find_one_peak(int chno,int *ptmout,int peakp,int peakgit,int *avb[],int *pt
 void find_valleys(int chno,int inosm,int ptm,int tmbefsp,int tmaftsp,
 	     int *val1,int *val2,int *tmv,int *avb[])
 {
-  int i,j,pm1,pm2,tma,tmb;
+  int i,j,pm1,pm2,tma=0,tmb=0;
   pm1=pm2=avb[0][ptm];
   for(i=0;i<chno;i++) {
     for(j=ptm-tmbefsp;j<ptm;j++) {
@@ -272,7 +272,7 @@ void create_eimatrix(int chno,int eism,int prno)
 
 void create_std(int chno,int ftno,int ftype,int prno,int eism,float me[],
 	   float st[],float ***prm,float **prm1,FILE *fpsout) {
-  float szf1,szf2;
+  float szf1=0,szf2=0;
   int i,j,k,ii;
   for(i=0;i<ftno;i++) {
     if ((ftype==1)||(ftype==2)) {
@@ -377,7 +377,7 @@ int main(int argc, char ** argv) {
   int peakp,peakgit,ptm;
   int tmbefsp,tmaftsp,p1,p2,p3;
   int pt1[MAX_CHANNO],pt2[MAX_CHANNO],pt3[MAX_CHANNO],ptp1[MAX_CHANNO],ptp2[MAX_CHANNO];
-  int prno,eisk,eis_kk;
+  int prno,eisk=0,eis_kk;
   int num_obj=0,eism;
   int ptv,val1,val2,pow1,tmv;
   float szei;
@@ -675,8 +675,7 @@ int optimized_value0(int num_sampl,int *sampl,int h)
 {
   /* assumes even num_sampl */
   int i,it;
-  double sz1,ns,sina,t;
-  ns = num_sampl; /* make it double! */
+  double sz1,sina,t;
   
   t = Time_table[h];
   it = iTime_table[h];

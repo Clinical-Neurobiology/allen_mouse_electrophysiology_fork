@@ -27,7 +27,6 @@ Purpose:make prediction of the animal location based
         The option -r allows you to give intervals of res time for 
         which the reconstruction is done
 
-
 Compile:g++ -Wall -g -o spatial_reconstruction spatial_reconstruction.cpp ../../lib/libelectro.a
 Author:Kevin Allen
 Dated:22.12.2008
@@ -72,10 +71,10 @@ int main(int argc, char *argv[])
   double proportion_shitted_maps_for_simulation = .20;
   int maximum_possible_x_shift_bin=0;
 
-  int x_bins_opt;
-  int y_bins_opt;
+  int x_bins_opt=1;
+  int y_bins_opt=1;
   int min_num_spikes_prediction=0; 
-  int step_forward_ms_opt;
+  int step_forward_ms_opt=0;
   int opt; // to get the option
   while ((opt=getopt(argc, argv, "c:f:i:o:x:y:t:r:m:p:b:zsP:X:Y:M")) != -1)
     {
@@ -305,7 +304,7 @@ int main(int argc, char *argv[])
   double* occ_probability_map; // occupancy map in probability
   double* p_n_x;
   double* reconstruction_probability_map; // probability for each spatial location
-  double* sum_reconstruction_probability_map;
+  double* sum_reconstruction_probability_map=NULL;
   double* one_place_field; // firing rate map
   bool* empty_map; // if there is at least a spike in the map = true
   int num_max_prob_not_zero=0;
@@ -330,9 +329,8 @@ int main(int argc, char *argv[])
 
   ///// for shift map simulation
   int num_shifted_cells;
-  bool* is_shifted; // true or false depending on whether a cell should be shifted
-  int* num_x_bins_shift_per_cell; // should be positive or negative
-  int* num_y_bins_shift_per_cell; // should be positive or negative
+  bool* is_shifted=NULL; // true or false depending on whether a cell should be shifted
+  int* num_x_bins_shift_per_cell=NULL; // should be positive or negative
 
 
   // check the validity of the arguments

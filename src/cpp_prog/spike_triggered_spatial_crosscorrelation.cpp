@@ -192,7 +192,7 @@ int main(int argc, char *argv[])
   double* one_occ_map;
   double* one_place_map;
   double* all_place_maps;
-  double* all_auto_maps;
+  double* all_auto_maps=NULL;
   double* one_auto_map;
   int target_cell1; // clu no
   int target_cell2;

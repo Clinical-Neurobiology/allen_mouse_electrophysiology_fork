@@ -29,7 +29,6 @@ int main(int argc, char *argv[])
   string prog_name=argv[0];
   bool with_c_opt=false; // flag
   bool with_i_opt=false; 
-  bool with_m_opt=false;
   string cell_file_name;
   string interval_file_name;
   int max_spikes_per_event=10;
@@ -47,7 +46,6 @@ int main(int argc, char *argv[])
 	  }
 	case  'm': // cell list
 	  {
-	    with_m_opt=true;
 	    max_spikes_per_event=atoi(optarg);
 	    break;
 	  }

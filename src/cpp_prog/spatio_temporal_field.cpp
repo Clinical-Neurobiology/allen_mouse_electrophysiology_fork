@@ -42,16 +42,15 @@ int main(int argc, char *argv[])
   bool with_e_opt=false;
   bool with_x_opt=false;
   bool with_p_opt=false;
-  bool with_t_opt=false;
   bool with_n_opt=false;
   bool with_k_opt=false;
   string interval_file_name; //interval file name
-  double smoothing_factor_opt;
-  int deg_per_bin_opt;
-  int repetitions;
+  double smoothing_factor_opt=1;
+  int deg_per_bin_opt=10;
+  int repetitions=1;
   int num_field_divisions=4;
-  int num_bins_x;
-  int num_bins_phase_histo;
+  int num_bins_x=1;
+  int num_bins_phase_histo=1;
   int res_sampling_rate=20000; // in hz
   int opt; // to get the option
   // gnu getopt function to get the options 
@@ -85,7 +84,6 @@ int main(int argc, char *argv[])
 	  }
 	case  't':
 	  {
-	    with_t_opt=true;
 	    res_sampling_rate=atoi(optarg);
 	    break;
 	  }
@@ -248,11 +246,11 @@ int main(int argc, char *argv[])
   double* end_pf; // end place field
   double* x_spike;
   double* deg_spike;
-  int* cycle_1;
-  int* cycle_2;
-  int* cycle_3;
-  int* cycle_4;
-  int* cycle_5;
+  int* cycle_1=NULL;
+  int* cycle_2=NULL;
+  int* cycle_3=NULL;
+  int* cycle_4=NULL;
+  int* cycle_5=NULL;
   int cycle_file_num_columns;
   int* start_interval; // store the values from the interval file
   int* end_interval;
