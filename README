@@ -1,15 +1,17 @@
 Copyright (C) 2013 Kevin Allen
 
-This file is part of electro_prog
+This file is part of allen_mouse_electrophysiology
 
-electro_prog is free software: you can redistribute it and/or modify
+allen_mouse_electrophysiology is free software: 
+you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
 the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
 
-If you are using electro_prog for research purposes and get to publish the data, please be kind enough to refer to it.
+Make sure you have the following package installed
 
-You might have to install fftw-devel package
 yum install fftw-devel
+yum install autoconf
+yum install automake
 
 To install: ./autogen.sh;./configure; make; su -; make install

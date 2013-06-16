@@ -1,6 +1,6 @@
 # Process this file with autoconf to produce a configure script.
 AC_PREREQ(2.62)
-AC_INIT([electrophys],[0.03])
+AC_INIT([allen_mouse_electrophysiology],[0.03])
 AC_COPYRIGHT([Copyright (C) 2013 Kevin Allen])
 AM_INIT_AUTOMAKE
 AC_CONFIG_SRCDIR([src/cpp_prog/firing_rate.cpp])
