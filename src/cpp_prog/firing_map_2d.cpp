@@ -60,7 +60,7 @@ int main(int argc, char *argv[])
   int min_bins_in_field=10; 
   int res_sampling_rate=20000; // in Hz
   int res_samples_per_whl_sample=512; // relative to res sampling
-  int correlation_type=0;// correlation for map similarity 0 : all data but -1, 1 removes bins when both cells are at -1
+  string pair_file_name;// correlation for map similarity 0 : all data but -1, 1 removes bins when both cells are at -1
   int number_pixels_with_O=1; // number of pixels outupt when using the -O option
   double pixels_per_cm=6;
   int opt; // to get the option
@@ -136,7 +136,7 @@ int main(int argc, char *argv[])
 	case 'r':
 	  {
 	    with_r_opt=true;
-	    correlation_type=atoi(optarg);
+	    pair_file_name=optarg;
 	    break;
 	  }
 	case 'a':
@@ -231,7 +231,7 @@ int main(int argc, char *argv[])
       cerr <<"option -b, to define min_number_bins_in_field, set to " << min_bins_in_field << " \n";
       cerr <<"option -d, print the map after field detection\n";
       cerr <<"option -m, print the info_score sparsity fr_at_peak standard_deviation for each map\n";
-      cerr <<"option -r, print the correlation between all possible pairs of maps, arg 0: all bins not at -1, arg 1: all bins not -1 or not both at < 0.01 \n";
+      cerr <<"option -r, print the correlation between a list of possible pairs of maps, arg file with list of cell pairs\n";
       cerr <<"option -a, print the crosscorrelation between all possible pairs of maps\n";
       cerr <<"option -s, then give the sampling rate of the res file\n";
       cerr <<"option -w, then give the number of res samples per whl sample\n";
@@ -295,11 +295,6 @@ int main(int argc, char *argv[])
       cerr <<prog_name <<": pixels_per_bin_y needs to be an double larger than 0\n";
       return(1);
     }
-  if ( correlation_type!=0 && correlation_type!=1)
-    {
-      cerr <<prog_name <<": correlation_type given with option -r should be 0 or 1\n";
-      return(1);
-    }
   if ( number_pixels_with_O < 1 && number_pixels_with_O != -1)
     {
       cerr << prog_name << ": number_pixels_with_O should be larger than 0 or set to -1\n";
@@ -349,7 +344,7 @@ int main(int argc, char *argv[])
   double* occ_map;
   double* one_place_map;
   double* all_place_maps;
-  int target_cell; // clu no
+  int target_cell=-1; // clu no
   
   int* border_map;
   int* border_x;
@@ -377,8 +372,8 @@ int main(int argc, char *argv[])
 
   // variables for the correlation between peaks
   int num_pairs;
-  int* p1;
-  int* p2;
+  int* p1=NULL;
+  int* p2=NULL;
   double* map_p1=NULL;
   double* map_p2=NULL;
   double r;
@@ -387,8 +382,7 @@ int main(int argc, char *argv[])
   int size_crosscorrelation_x;
   int size_crosscorrelation_y;
   int size_crosscorrelation_total;
-  double* valid_values_p1 = NULL; // for map correlation
-  double* valid_values_p2 = NULL;
+
 
   // variables for the map centered on the peak
   double* centered_map;
@@ -408,7 +402,7 @@ int main(int argc, char *argv[])
   int num_spikes;
 
   //variables to construct histogram of firing rate ranked according to firing rate
-  double* histo_ranked_fr;
+  double* histo_ranked_fr=NULL;
 
   // variables for shifting the res and clu values 
   int min_shift_ms=20000;
@@ -419,7 +413,6 @@ int main(int argc, char *argv[])
   double* peak_firing_rate;
   double* standard_deviation_score;
   int num_shufflings=100;
-  double critical_value=0.01;
   double* sparsity_shuffling;
   double* information_score_shuffling;
   double* peak_rate_shuffling;
@@ -575,6 +568,37 @@ int main(int argc, char *argv[])
 	  delete[] end_interval;
 	  return 1;
     }
+
+  if(with_r_opt)// read the pair file
+    {
+      if(! file_length(prog_name,pair_file_name, num_pairs))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] cells;
+	  delete[] x_whl;
+	  delete[] y_whl;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  return 1;
+	}
+      p1 = new int [num_pairs];
+      p2 = new int [num_pairs];
+      if(! read_two_columns_file(prog_name, pair_file_name, p1,p2, num_pairs))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] cells;
+	  delete[] x_whl;
+	  delete[] y_whl;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  delete[] p1;
+	  delete[] p2;
+	  return 1;
+	}
+    }
+
 
 
  ///////////////////////////////////////////////////
@@ -845,9 +869,7 @@ int main(int argc, char *argv[])
 	  cerr << "-R now completely implemented yet... not much left though\n";
 	  // get the probability for each score here
 	  // not done yet... will need to be implement when I have some time
-
 	  
-
 	  delete[] sparsity_shuffling;
 	  delete[] information_score_shuffling;
 	  delete[] peak_rate_shuffling;
@@ -855,13 +877,10 @@ int main(int argc, char *argv[])
 	  delete[] res_cp;
 	  delete[] clu_cp;
 	}
-
       delete[] info_score;
       delete[] spa_score;
       delete[] peak_firing_rate;
       delete[] standard_deviation_score;
-
-
     }
   if (with_f_opt==true) // do the field detection for the map and then output the data relative to fields
     {
@@ -946,15 +965,6 @@ int main(int argc, char *argv[])
     }
   if (with_r_opt == true) // get the correlation between all pairs of maps
     {
-      if (correlation_type==1)
-	{// we need to modify the data so we will copy them first in a different array
-	  valid_values_p1 = new double[total_bins];
-	  valid_values_p2 = new double[total_bins];
-	}
-      num_pairs=num_possible_pairs(cell_lines);
-      p1 = new int [num_pairs];
-      p2 = new int [num_pairs];
-      make_pairs(cell_lines,cells, p1, p2);
       map_p1=NULL;
       map_p2=NULL;
       for (int i = 0 ; i < num_pairs; i++)
@@ -970,33 +980,8 @@ int main(int argc, char *argv[])
 		  map_p2=all_place_maps + (j*total_bins);
 		}
 	    }
-	  if (correlation_type==0)
-	    { // do correlation excluding only bins at -1
-	      r=correlation(prog_name, map_p1, map_p2, total_bins, -1.0);
-	    }
-	  if(correlation_type==1)
-	    {// do correlation excluding bins with -1 and bins for which both cells are at 0
-	      for (int j = 0; j < total_bins; j++)
-		{
-		  if (map_p1[j]<0.01&&map_p2[j]<0.01)
-		    {
-		      valid_values_p1[j]=-1.0;
-		      valid_values_p2[j]=-1.0;
-		    }
-		  else
-		    {
-		      valid_values_p1[j]=map_p1[j];
-		      valid_values_p2[j]=map_p2[j];
-		    }
-		}
-	      r=correlation(prog_name, valid_values_p1, valid_values_p2, total_bins, -1.0);
-	    }
+	  r=correlation(prog_name, map_p1, map_p2, total_bins, -1.0); // not taking into account -1.0
 	  cout << p1[i] << " " << p2[i] << " " << r << '\n';
-	}
-      if(correlation_type==1)
-	{
-	  delete[] valid_values_p1;
-	  delete[] valid_values_p2;
 	}
       delete[] p1;
       delete[] p2;
