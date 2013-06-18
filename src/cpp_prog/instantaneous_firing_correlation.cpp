@@ -352,7 +352,6 @@ int main(int argc, char *argv[])
 		     instantaneous_2=instantaneous_fr + (j*number_windows);
 		   }
 	       }
-	     
 	     shift_vector_circular_boundry_conditions(instantaneous_1,number_valid_windows,shu_fr_1);
 	     shift_vector_circular_boundry_conditions(instantaneous_2,number_valid_windows,shu_fr_2);
 	     correlation_coefficient=correlation (prog_name, shu_fr_1,shu_fr_2, number_valid_windows, -1);
@@ -363,8 +362,6 @@ int main(int argc, char *argv[])
      delete[] shu_fr_2;
    }
  
-
-
 
 
   ////////////////// free memory /////////////////////////////

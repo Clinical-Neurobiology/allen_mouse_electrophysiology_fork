@@ -48,7 +48,9 @@ int main(int argc, char *argv[])
   bool with_R_opt=false;
   bool with_v_opt=false;
   bool with_W_opt=false;
+  bool with_U_opt=false;
   string prog_name=argv[0];
+  int num_shufflings=100;
   int num_arg_needed=6;
   int non_opt_arguments; // given by the user
   string cell_file_name; // list of cells
@@ -64,7 +66,7 @@ int main(int argc, char *argv[])
   int number_pixels_with_O=1; // number of pixels outupt when using the -O option
   double pixels_per_cm=6;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "ab:c:defi:jklmop:r:s:t:uv:w:x:y:zO:SRW")) != -1)
+  while ((opt=getopt(argc, argv, "ab:c:defi:jklmop:r:s:t:uv:w:x:y:zO:SRWU:")) != -1)
     {
       switch (opt)
 	{
@@ -169,6 +171,12 @@ int main(int argc, char *argv[])
 	    with_u_opt=true;
 	    break;
 	  }
+	case 'U':
+	  {
+	    with_U_opt=true;
+	    num_shufflings=atoi(optarg);
+	    break;
+	  }
 	case 'j':
 	  {
 	    with_j_opt=true;
@@ -231,7 +239,8 @@ int main(int argc, char *argv[])
       cerr <<"option -b, to define min_number_bins_in_field, set to " << min_bins_in_field << " \n";
       cerr <<"option -d, print the map after field detection\n";
       cerr <<"option -m, print the info_score sparsity fr_at_peak standard_deviation for each map\n";
-      cerr <<"option -r, print the correlation between a list of possible pairs of maps, arg file with list of cell pairs\n";
+      cerr <<"option -r, print the correlation between a list of pairs of maps, arg file with list of cell pairs\n";
+      cerr <<"option -U, print the correlation between a list of pairs after shifting spikes on path, does shuffling, should be used with -r but not -S\n"; 
       cerr <<"option -a, print the crosscorrelation between all possible pairs of maps\n";
       cerr <<"option -s, then give the sampling rate of the res file\n";
       cerr <<"option -w, then give the number of res samples per whl sample\n";
@@ -321,6 +330,21 @@ int main(int argc, char *argv[])
 	  return(1);
 	}
     }
+
+  if (with_U_opt)
+    {
+      if(with_r_opt==false)
+	{
+	  cerr << prog_name <<": option -U should be used with -r\n";
+	  return(1);
+	}
+      if(with_S_opt==true)
+	{
+	  cerr << prog_name <<": option -U should not be used with -S\n";
+	  return(1);
+	}
+    }
+  
   
   // pointers to array for the data of the files
   int* res;
@@ -412,7 +436,6 @@ int main(int argc, char *argv[])
   double* spa_score;
   double* peak_firing_rate;
   double* standard_deviation_score;
-  int num_shufflings=100;
   double* sparsity_shuffling;
   double* information_score_shuffling;
   double* peak_rate_shuffling;
@@ -668,7 +691,7 @@ int main(int argc, char *argv[])
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
   ///      the rest depends on the options given by user               /////////
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
-  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false&&with_v_opt==false) // print the place maps
+  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false&&with_v_opt==false&&with_U_opt==false) // print the place maps
     {
       for(int i = 0; i < cell_lines; i++)
 	{
@@ -967,25 +990,94 @@ int main(int argc, char *argv[])
     {
       map_p1=NULL;
       map_p2=NULL;
-      for (int i = 0 ; i < num_pairs; i++)
+      if(with_U_opt==false) // no shuffling
 	{
-	  for (int j = 0; j < cell_lines; j++)
+	  for (int i = 0 ; i < num_pairs; i++)
 	    {
-	      if (cells[j]==p1[i])
+	      for (int j = 0; j < cell_lines; j++)
 		{
-		  map_p1=all_place_maps + (j*total_bins);
+		  if (cells[j]==p1[i])
+		    {
+		      map_p1=all_place_maps + (j*total_bins);
+		    }
+		  if (cells[j]==p2[i])
+		    {
+		      map_p2=all_place_maps + (j*total_bins);
+		    }
 		}
-	      if (cells[j]==p2[i])
+	      r=correlation(prog_name, map_p1, map_p2, total_bins, -1.0); // not taking into account -1.0
+	      cout << p1[i] << " " << p2[i] << " " << r << '\n';
+	    }
+	}
+      else // do some shuffling and print the correlation between maps
+	{ // note that the firing association in time between the pairs of cells are preserved
+	  srand((unsigned)time(0));
+	  res_cp = new int[res_lines];
+	  clu_cp = new int[clu_lines];
+	  // make a backup of the res and clu arrays
+	  for (int i = 0; i < res_lines; i++)
+	    {
+	      res_cp[i]=res[i];
+	      clu_cp[i]=clu[i];
+	    }
+	  for(int shuf = 0; shuf < num_shufflings;shuf++)
+	    {
+	      // start with the original clu and res arrays
+	      for (int i = 0; i < res_lines; i++)
 		{
-		  map_p2=all_place_maps + (j*total_bins);
+		  res[i]=res_cp[i];
+		  clu[i]=clu_cp[i];
+		}
+	      // this will change res and clu arrays
+	      shift_spike_train(res, clu,res_lines, res_sampling_rate, min_shift_ms);
+	      create_place_firing_maps(prog_name,
+				       num_bins_x,
+				       num_bins_y, 
+				       pixels_per_bin_x,
+				       pixels_per_bin_y,
+				       total_bins,
+				       cells,
+				       num_cells,
+				       x_whl,
+				       y_whl,
+				       whl_lines,
+				       res,
+				       clu,
+				       res_lines,
+				       x_spike,
+				       y_spike,
+				       start_interval,
+				       end_interval,
+				       interval_lines,
+				       occ_map,
+				       all_place_maps,
+				       ms_per_sample,
+				       res_samples_per_whl_sample,
+				       smoothing_factor);
+	      
+	      for (int i = 0 ; i < num_pairs; i++)
+		{
+		  for (int j = 0; j < cell_lines; j++)
+		    {
+		      if (cells[j]==p1[i])
+			{
+			  map_p1=all_place_maps + (j*total_bins);
+			}
+		      if (cells[j]==p2[i])
+			{
+			  map_p2=all_place_maps + (j*total_bins);
+			}
+		    }
+		  r=correlation(prog_name, map_p1, map_p2, total_bins, -1.0); // not taking into account -1.0
+		  cout << p1[i] << " " << p2[i] << " " << r << '\n';
 		}
 	    }
-	  r=correlation(prog_name, map_p1, map_p2, total_bins, -1.0); // not taking into account -1.0
-	  cout << p1[i] << " " << p2[i] << " " << r << '\n';
 	}
       delete[] p1;
       delete[] p2;
     }
+
+
   if (with_o_opt == true) // get the field overlap
     {
       num_pairs=num_possible_pairs(cell_lines);
