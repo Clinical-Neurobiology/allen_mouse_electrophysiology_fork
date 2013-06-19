@@ -95,6 +95,7 @@ int main(int argc, char *argv[])
 	  }
 	case 'S':
 	  {
+	    with_S_opt=true;
 	    num_shufflings=atoi(optarg);
 	    break;
 	  }
@@ -182,7 +183,7 @@ int main(int argc, char *argv[])
       cerr << prog_name << ": -g can't be used with -m\n";
       return(1);
     }
-  if(with_S_opt)
+  if(with_S_opt==true)
     {
       if(with_g_opt==false&&with_m_opt==false)
 	{
