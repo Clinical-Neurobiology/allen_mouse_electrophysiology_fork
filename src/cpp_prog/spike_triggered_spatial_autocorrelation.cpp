@@ -35,6 +35,7 @@ int main(int argc, char *argv[])
   bool with_a_opt=false;
   bool with_p_opt=false;
   bool with_z_opt=false;
+  bool with_S_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
@@ -43,8 +44,9 @@ int main(int argc, char *argv[])
   int res_sampling_rate=20000; // in Hz
   int res_samples_per_whl_sample=512; // relative to res sampling
   double field_threshold=0.2;
+  int num_shufflings=100;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:ag:ms:pz")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:ag:ms:pzS:")) != -1)
     {
       switch (opt)
 	{
@@ -91,7 +93,11 @@ int main(int argc, char *argv[])
 	    res_sampling_rate=atoi(optarg);
 	    break;
 	  }
-
+	case 'S':
+	  {
+	    num_shufflings=atoi(optarg);
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -118,6 +124,7 @@ int main(int argc, char *argv[])
       cerr <<"option -s, give the sampling rate\n";
       cerr <<"option -p, print the relative paths used in the analysis\n";
       cerr <<"option -z, print the relative spike position used in the analysis\n"; 
+      cerr <<"option -S, do shufflings, use with -g or -m but not -a, -p or -z\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
       cerr << "you gave:\n";
@@ -175,6 +182,30 @@ int main(int argc, char *argv[])
       cerr << prog_name << ": -g can't be used with -m\n";
       return(1);
     }
+  if(with_S_opt)
+    {
+      if(with_g_opt==false&&with_m_opt==false)
+	{
+	  cerr <<prog_name << ": -S should be used with -g or -m\n";
+	  return(1);
+	}
+      if(with_a_opt==true)
+	{
+	  cerr << prog_name << ": -S can't be used with -a\n";
+	  return(1);
+	}
+      if(with_p_opt==true)
+	{
+	  cerr << prog_name << ": -S can't be used with -p\n";
+	  return(1);
+	}
+      if(with_z_opt==true)
+	{
+	  cerr << prog_name << ": -S can't be used with -z\n";
+	  return(1);
+	}
+    }
+
     
   // pointers to array for the data of the files
   int* res;
@@ -193,6 +224,12 @@ int main(int argc, char *argv[])
   int whl_lines = 0;
   int cell_lines = 0;
   int interval_lines = 0;
+
+  // for shufflings
+  int min_shift_ms=20000; // for shifting spikes on path
+  int* res_cp;
+  int* clu_cp;
+
   
   // pointers to arrays to store the different maps
   double* all_occ_maps;
@@ -404,8 +441,6 @@ int main(int argc, char *argv[])
 					   time_ms_around_spike,
 					   res_sampling_rate);
     
-
-  
   if(with_g_opt==false&&with_m_opt==false&&with_a_opt==false&&with_p_opt==false&&with_z_opt==false)
     {
       for(int i = 0; i < cell_lines; i++)
@@ -450,7 +485,7 @@ int main(int argc, char *argv[])
 					     20); // min of bins to get a r value
 	}
     }
-
+  
   if(with_a_opt)
     {
       for(int i = 0; i < cell_lines; i++)
@@ -475,22 +510,104 @@ int main(int argc, char *argv[])
 
   if(with_g_opt)
     {
-      for(int i = 0; i < cell_lines; i++)
-       {       
-	 // print the grid score
-	 one_auto_map = all_auto_maps + (i*auto_total_bins);
-	 target_cell = cells[i];
-	 cout << target_cell << " " << gridness_score(prog_name,
-						      one_auto_map,
-						      auto_num_bins_x,
-						      auto_num_bins_y,
-						      pixels_per_bin_x,
-						      40, //number_fields_to_detect,
-						      10, //min_num_bins_per_field,
-						      field_threshold, 
-						      2, //rotation_degrees, not used
-						      -2.) << '\n';
-       }
+      if(with_S_opt==false)
+	{ // no shuffling, just print the grid score
+	  for(int i = 0; i < cell_lines; i++)
+	    {       
+	      // print the grid score
+	      one_auto_map = all_auto_maps + (i*auto_total_bins);
+	      target_cell = cells[i];
+	      cout << target_cell << " " << gridness_score(prog_name,
+							   one_auto_map,
+							   auto_num_bins_x,
+							   auto_num_bins_y,
+							   pixels_per_bin_x,
+							   40, //number_fields_to_detect,
+							   10, //min_num_bins_per_field,
+							   field_threshold, 
+							   2, //rotation_degrees, not used
+							   -2.) << '\n';
+	    }
+	}
+      if(with_S_opt==true)
+	{ // do shufflings
+	  srand((unsigned)time(0));
+	  res_cp = new int[res_lines];
+	  clu_cp = new int[res_lines];
+	  // make a backup of the res and clu arrays
+	  for (int i = 0; i < res_lines; i++)
+	    {
+	      res_cp[i]=res[i];
+	      clu_cp[i]=clu[i];
+	    }
+	  for(int shuf = 0; shuf < num_shufflings;shuf++)
+	    {
+	      // start with the original clu and res arrays
+	      for (int i = 0; i < res_lines; i++)
+		{
+		  res[i]=res_cp[i];
+		  clu[i]=clu_cp[i];
+		}
+	      // this will change res and clu arrays
+	      shift_spike_train(res, clu,res_lines, res_sampling_rate, min_shift_ms);
+	      // recalculate the spike-triggered firing map
+	      create_place_firing_maps_spike_triggered(prog_name,
+						       num_bins_x,
+						       num_bins_y, 
+						       pixels_per_bin_x,
+						       pixels_per_bin_y,
+						       total_bins,
+						       cells,
+						       num_cells,
+						       x_whl,
+						       y_whl,
+						       whl_lines,
+						       res,
+						       clu,
+						       res_lines,
+						       x_spike,
+						       y_spike,
+						       start_interval,
+						       end_interval,
+						       interval_lines,
+						       all_occ_maps, // array to be filled
+						       all_place_maps, // array to be filled
+						       ms_per_sample,
+						       res_samples_per_whl_sample,
+						       smoothing_factor,
+						       time_ms_around_spike,
+						       res_sampling_rate);
+	      
+	      // recreate the spatial autocorrelation map, and print grid score for each cell
+	      for(int i = 0; i < cell_lines; i++)
+		{       
+		  // use a pointer to place give the address for each cell
+		  one_auto_map = all_auto_maps + (i*auto_total_bins);
+		  // use a pointer to place give the address for each cell
+		  one_place_map = all_place_maps + (i*total_bins);
+		  // make the spatial autocorrelation map
+		  create_spatial_autocorrelation_map(prog_name,
+						     one_place_map, 
+						     one_auto_map,
+						     num_bins_x,
+						     num_bins_y,
+						     auto_num_bins_x,
+						     auto_num_bins_y,
+						     20); // min of bins to get a r value
+		  target_cell = cells[i];
+		  cout << target_cell << " " << gridness_score(prog_name,
+							       one_auto_map,
+							       auto_num_bins_x,
+							       auto_num_bins_y,
+							       pixels_per_bin_x,
+							       40, //number_fields_to_detect,
+							       10, //min_num_bins_per_field,
+							       field_threshold, 
+							       2, //rotation_degrees, not used
+							       -2.) << '\n';
+		}
+	    }
+	}
     }
   
   if (with_m_opt) // print clu sparsity fr_at_peak for each map

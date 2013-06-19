@@ -1013,7 +1013,7 @@ int main(int argc, char *argv[])
 	{ // note that the firing association in time between the pairs of cells are preserved
 	  srand((unsigned)time(0));
 	  res_cp = new int[res_lines];
-	  clu_cp = new int[clu_lines];
+	  clu_cp = new int[res_lines];
 	  // make a backup of the res and clu arrays
 	  for (int i = 0; i < res_lines; i++)
 	    {
