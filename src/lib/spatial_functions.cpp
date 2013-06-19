@@ -2385,10 +2385,7 @@ map.
 		    {
 		      index_1 = (x*y_bins_place_map) + y; // that is the index for the current bin in the place firing rate map
 		      index_2 = ((offset_x)*y_bins_place_map)+(offset_y); // that is the index in the offset bin relative to the current bin
-		      assert(index_1>=0 && index_1 < total_bins_place_map);
-		      assert(index_2>=0 && index_2 < total_bins_place_map);
-		      
-		      if (one_place[index_1]!=-1.0 && one_place[index_2]!=-1.0) // -1 is the invalid value in the place firing rate map, only take into account the data if not invalid value 
+		      if (one_place[index_1]!=-1.0 &&one_place[index_2]!=-1.0) // -1 is the invalid value in the place firing rate map, only take into account the data if not invalid value 
 			{
 			  // copy the value into 2 vectors for the correlation
 			  value_1_correlation[n]=one_place[index_1];
@@ -3861,6 +3858,7 @@ double gridness_score(string prog_name,
 {
   // function to calculate the gridness score
   int num_fields = 7;
+  int num_valid_fields;
   int num_bins = auto_num_bins_x*auto_num_bins_y;
   double* original_map;
   double* rotated_map;
@@ -3910,17 +3908,21 @@ double gridness_score(string prog_name,
 			       area_field,
 			       num_fields);
   
+  num_valid_fields=0;
+  for(int i =0; i < num_fields; i++)
+    {
+      if(x_field[i]!=-1)
+	{
+	  num_valid_fields++;
+	}
+    }
+
   // to make the ring that will be rotated
   min_radius=radius[0]/pixels_per_bin; 
-  if (min_radius >= auto_num_bins_x/4 || min_radius >= auto_num_bins_y/4)
+  if (min_radius >= auto_num_bins_x/4 || min_radius >= auto_num_bins_y/4) // this check needs to be relative to the largest distance of valid bin from center... see below.
     {
-      //      cerr << prog_name << " function gridness_score\n"
-      //	   << "radius of central field was as big as the map\n"
-      //	   << "set to half\n";
       min_radius=min_radius/2;
     }
-  
-
   max_radius=0;
   for (int i = 1 ; i < num_fields; i++)
     {
@@ -3932,6 +3934,18 @@ double gridness_score(string prog_name,
 	    }
 	}
     }
+
+  if(max_radius==0)
+    {
+      max_radius=auto_num_bins_x/4;
+    }
+  
+  if(max_radius<=min_radius)
+    {
+      cerr << "max_radius: " << max_radius << " min_radius: " << min_radius << '\n';
+      min_radius=max_radius/2;
+    }
+
   // set the value outside the ring to invalid
   for (int i = 0 ; i < num_bins ; i++)
     {

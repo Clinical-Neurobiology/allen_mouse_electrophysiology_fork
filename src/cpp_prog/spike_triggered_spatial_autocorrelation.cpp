@@ -36,6 +36,7 @@ int main(int argc, char *argv[])
   bool with_p_opt=false;
   bool with_z_opt=false;
   bool with_S_opt=false;
+  bool with_W_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
@@ -46,7 +47,7 @@ int main(int argc, char *argv[])
   double field_threshold=0.2;
   int num_shufflings=100;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:ag:ms:pzS:")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:ag:ms:pzS:W")) != -1)
     {
       switch (opt)
 	{
@@ -99,6 +100,11 @@ int main(int argc, char *argv[])
 	    num_shufflings=atoi(optarg);
 	    break;
 	  }
+	case 'W':
+	  {
+	    with_W_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -126,6 +132,7 @@ int main(int argc, char *argv[])
       cerr <<"option -p, print the relative paths used in the analysis\n";
       cerr <<"option -z, print the relative spike position used in the analysis\n"; 
       cerr <<"option -S, do shufflings, use with -g or -m but not -a, -p or -z\n";
+      cerr << "option -W, will set whl values so that the lowest valid value is 0\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
       cerr << "you gave:\n";
@@ -310,6 +317,12 @@ int main(int argc, char *argv[])
       delete[] y_whl;
       return 1;
     }
+  if(with_W_opt)
+    {// move data in whl file so that the smallest valid value is 0
+      normalize_min_to_0(prog_name,x_whl,whl_lines,-1.0);
+      normalize_min_to_0(prog_name,y_whl,whl_lines,-1.0);
+    }
+
   ////////////////////////////////////////////////////////////
   //////////////// read the cell list file if needed//////////
   ////////////////////////////////////////////////////////////
@@ -551,6 +564,7 @@ int main(int argc, char *argv[])
 		}
 	      // this will change res and clu arrays
 	      shift_spike_train(res, clu,res_lines, res_sampling_rate, min_shift_ms);
+	      
 	      // recalculate the spike-triggered firing map
 	      create_place_firing_maps_spike_triggered(prog_name,
 						       num_bins_x,
@@ -578,7 +592,7 @@ int main(int argc, char *argv[])
 						       smoothing_factor,
 						       time_ms_around_spike,
 						       res_sampling_rate);
-	      
+						       
 	      // recreate the spatial autocorrelation map, and print grid score for each cell
 	      for(int i = 0; i < cell_lines; i++)
 		{       
@@ -587,6 +601,7 @@ int main(int argc, char *argv[])
 		  // use a pointer to place give the address for each cell
 		  one_place_map = all_place_maps + (i*total_bins);
 		  // make the spatial autocorrelation map
+		  
 		  create_spatial_autocorrelation_map(prog_name,
 						     one_place_map, 
 						     one_auto_map,
@@ -606,6 +621,7 @@ int main(int argc, char *argv[])
 							       field_threshold, 
 							       2, //rotation_degrees, not used
 							       -2.) << '\n';
+		  
 		}
 	    }
 	}
