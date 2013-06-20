@@ -81,8 +81,6 @@ int main(int argc, char *argv[])
   bool with_s_opt=false;
   bool with_o_opt=false;
   bool with_a_opt=false;
-  bool with_r_opt=false;
-  bool with_f_opt=false;
   bool with_p_opt=false;
   bool with_g_opt=false;
   bool with_z_opt=false;
@@ -94,8 +92,8 @@ int main(int argc, char *argv[])
   int non_opt_arguments; // given by the user
   string cell_file_name; // list of cells
   string interval_file_name; // list of intervals
-  int x_bins_opt;
-  int y_bins_opt;
+  int x_bins_opt=-1; // will be overwritten if used
+  int y_bins_opt=-1;
   int rotation_degrees=2;
   int number_fields_to_detect=40;
   int number_shufflings=100;
@@ -157,13 +155,11 @@ int main(int argc, char *argv[])
 	  }
 	case 'r':
 	  {
-	    with_r_opt=true;
 	    rotation_degrees=atoi(optarg);
 	    break;
 	  }
 	case 'f':
 	  {
-	    with_f_opt=true;
 	    number_fields_to_detect=atoi(optarg);
 	    break;
 	  }
@@ -274,8 +270,6 @@ int main(int argc, char *argv[])
       return 1;
     }
   
-
-  
   int* res;
   int* clu;
   int* cells; // cell list
@@ -372,6 +366,11 @@ int main(int argc, char *argv[])
       delete[] y_whl;
       return 1;
     }
+  
+  // trick to make the firing maps and autocorrelations smaller
+  normalize_min_to_0(prog_name,x_whl,whl_lines,-1.0);
+  normalize_min_to_0(prog_name,y_whl,whl_lines,-1.0);
+  
   ////////////////////////////////////////////////////////////
   //////////////// read the cell list file if needed//////////
   ////////////////////////////////////////////////////////////
@@ -476,8 +475,7 @@ int main(int argc, char *argv[])
   auto_num_bins_x = (num_bins_x*2)+1; 
   auto_num_bins_y = (num_bins_y*2)+1; // if someone change the setup
   auto_total_bins = auto_num_bins_x * auto_num_bins_y;
-    
-
+  
 
   ////////////////////////////////////////////////////////
   /// assigned memory for the place firing maps        ///
@@ -514,9 +512,9 @@ int main(int argc, char *argv[])
 			   res_samples_per_whl_sample,
 			   smoothing_factor);
   
-  ////////////////////////////////////////////////////////////////////////////
-  ///                 create the spatial autocorrelation maps             ////
-  ////////////////////////////////////////////////////////////////////////////
+  ///////////////////////////////////////////////////////////////////////////////////////////
+  ///                 create the spatial autocorrelation maps   ////
+  //////////////////////////////////////////////////////////////////////////////////////////
   all_auto_map = new double[auto_total_bins * num_cells];
   for(int i = 0; i < cell_lines; i++)
     {       
@@ -535,10 +533,6 @@ int main(int argc, char *argv[])
 					 min_bins_for_autocorrelation);
     }
 
-
-
-
-
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   //// the autocorrelation is done so now do analysis depending on options ///
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -549,19 +543,14 @@ int main(int argc, char *argv[])
 	{       
 	  // use a pointer to place give the address for each cell
 	  one_auto_map = all_auto_map + (i*auto_total_bins);
-	  target_cell = cells[i];
-	  ///////////////////////////////////////////////////////////////////////////
-	  ////                print to std::cout                                 ////
-	  ///////////////////////////////////////////////////////////////////////////
-      	  for(int x = 0; x < auto_num_bins_x; x++)
+	  for(int x = 0; x < auto_num_bins_x; x++)
 	    {
 	      for(int y = 0; y < auto_num_bins_y; y++)
 		{
-		  cout << target_cell << ' '
+		  cout << cells[i] << ' '
 		       << x << ' ' 
 		       << y << ' ' 
-		       <<  all_auto_map[((x*auto_num_bins_y) + y)
-					+ (auto_total_bins * i)] << '\n'; 
+		       <<  one_auto_map[((x*auto_num_bins_y) + y)] << '\n'; 
 		}
 	    }
 	}
@@ -574,7 +563,6 @@ int main(int argc, char *argv[])
       for(int i = 0; i < cell_lines; i++)
 	{       
 	  one_auto_map = all_auto_map + (i*auto_total_bins);
-	  target_cell = cells[i];
 	  detect_and_remove_field(prog_name,
 				  one_auto_map,
 				  auto_num_bins_x,
@@ -587,11 +575,10 @@ int main(int argc, char *argv[])
 	    {
 	      for(int y = 0; y < auto_num_bins_y; y++)
 		{
-		  cout << target_cell << ' '
+		  cout << cells[i] << ' '
 		       << x << ' ' 
 		       << y << ' ' 
-		       <<  all_auto_map[((x*auto_num_bins_y) + y)
-					+ (auto_total_bins * i)] << '\n'; 
+		       <<  one_auto_map[((x*auto_num_bins_y) + y)] << '\n'; 
 		}
 	    }
 	}
@@ -616,7 +603,6 @@ int main(int argc, char *argv[])
 	{       
 	  // use a pointer to place give the address for each cell
 	  one_auto_map = all_auto_map + (i*auto_total_bins);
-	  target_cell = cells[i];
 	  grid_closest_peaks_to_middle(prog_name,
 				       one_auto_map,
 				       auto_num_bins_x,
@@ -635,14 +621,13 @@ int main(int argc, char *argv[])
 	  // print the properties of the six fields around the 
 	  for (int j = 1; j < num_fields_in_res; j++)
 	    {
-	      cout << target_cell << " " 
+	      cout << cells[i] << " " 
 		   << x_field_res[j] << " " 
 		   << y_field_res[j] << " " 
 		   << area_field_res[j] << " " 
 		   << radius_field_res[j] << " " 
 		   << distance_to_mid_res[j] << "\n";
-		}
-
+	    }
 	}
 
       delete[] x_field_res;
@@ -659,8 +644,7 @@ int main(int argc, char *argv[])
       for(int i = 0; i < cell_lines; i++)
 	{       
 	  one_auto_map = all_auto_map + (i*auto_total_bins);
-	  target_cell = cells[i];
-	  cout << target_cell << " " << grid_spacing(prog_name,
+	  cout << cells[i] << " " << grid_spacing(prog_name,
 						     one_auto_map,
 						     auto_num_bins_x,
 						     auto_num_bins_y,
@@ -680,17 +664,16 @@ int main(int argc, char *argv[])
 	{       
 	  // use a pointer to place give the address for each cell
 	  one_auto_map = all_auto_map + (i*auto_total_bins);
-	  target_cell = cells[i];
-	  cout << target_cell << " " << grid_orientation(prog_name,
-							 one_auto_map,
-							 auto_num_bins_x,
-							 auto_num_bins_y,
-							 pixels_per_bin,
-							 number_fields_to_detect, // min number of bins in fields
-							 min_num_bins_per_field,
-							 field_threshold, // threshold for field
-							 -2.)
-	       << '\n'; // invalid
+	  cout << cells[i] << " " << grid_orientation(prog_name,
+						      one_auto_map,
+						      auto_num_bins_x,
+						      auto_num_bins_y,
+						      pixels_per_bin,
+						      number_fields_to_detect, // min number of bins in fields
+						      min_num_bins_per_field,
+						      field_threshold, // threshold for field
+						      -2.) // invalid
+	       << '\n'; 
 	}
     }
 
@@ -761,17 +744,16 @@ int main(int argc, char *argv[])
        {       
 	 // print the grid score
 	 one_auto_map = all_auto_map + (i*auto_total_bins);
-	 target_cell = cells[i];
-	 cout << target_cell << " " << gridness_score(prog_name,
-						      one_auto_map,
-						      auto_num_bins_x,
-						      auto_num_bins_y,
-						      pixels_per_bin,
-						      number_fields_to_detect,
-						      min_num_bins_per_field,
-						      field_threshold, 
-						      rotation_degrees,
-						      -2.) << '\n';
+	 cout << cells[i] << " " << gridness_score(prog_name,
+						   one_auto_map,
+						   auto_num_bins_x,
+						   auto_num_bins_y,
+						   pixels_per_bin,
+						   number_fields_to_detect,
+						   min_num_bins_per_field,
+						   field_threshold, 
+						   rotation_degrees,
+						   -2.) << '\n';
        }
    }
  
@@ -787,69 +769,68 @@ int main(int argc, char *argv[])
 	 ori_res[i]=res[i];
 	 ori_clu[i]=clu[i];
        }
-      // print the grid score of cells after shifting the spikes on the path of the animal
-      for(int shift = 0; shift < number_shufflings;shift++)
-	{
-	  for (int i = 0; i < res_lines; i++)
-	    { // if that is not done, the min_shift_ms will not work properly
-	      res[i]=ori_res[i];
-	      clu[i]=ori_clu[i];
-	    }
-	  shift_spike_train(res, clu,res_lines, res_sampling_rate,min_shift_ms);
-	  create_place_firing_maps(prog_name,
-				   num_bins_x,
-				   num_bins_y, 
-				   pixels_per_bin,
-				   pixels_per_bin,
-				   total_bins,
-				   cells,
-				   num_cells,
-				   x_whl,
-				   y_whl,
-				   whl_lines,
-				   res,
-				   clu,
-				   res_lines,
-				   x_spike,
-				   y_spike,
-				   start_interval,
-				   end_interval,
-				   interval_lines,
-				   occ_map,
-				   all_place_fields,
-				   ms_per_sample,
-				   res_samples_per_whl_sample,
-				   smoothing_factor);
-	  for(int i = 0; i < cell_lines; i++)
-	    {
-	      // use a pointer to place give the address for each cell
-	      one_auto_map = all_auto_map + (i*auto_total_bins);
-	      // use a pointer to place give the address for each cell
-	      one_place_field = all_place_fields + (i*total_bins);
-	      // make the spatial autocorrelation map
-	      create_spatial_autocorrelation_map(prog_name,
-						 one_place_field, 
-						 one_auto_map,
-						 num_bins_x,
-						 num_bins_y,
-						 auto_num_bins_x,
-						 auto_num_bins_y,
-						 min_bins_for_autocorrelation);
-	      target_cell = cells[i];
-	      cout << target_cell << " " << gridness_score(prog_name,
-							   one_auto_map,
-							   auto_num_bins_x,
-							   auto_num_bins_y,
-							   pixels_per_bin,
-							   number_fields_to_detect,
-							   min_num_bins_per_field,
-							   field_threshold, 
-							   rotation_degrees,
-							   -2.) << '\n';
-	    }
-	}
-      delete[] ori_res;
-      delete[] ori_clu;
+     // print the grid score of cells after shifting the spikes on the path of the animal
+     for(int shift = 0; shift < number_shufflings;shift++)
+       {
+	 for (int i = 0; i < res_lines; i++)
+	   { // if that is not done, the min_shift_ms will not work properly
+	     res[i]=ori_res[i];
+	     clu[i]=ori_clu[i];
+	   }
+	 shift_spike_train(res, clu,res_lines, res_sampling_rate,min_shift_ms);
+	 create_place_firing_maps(prog_name,
+				  num_bins_x,
+				  num_bins_y, 
+				  pixels_per_bin,
+				  pixels_per_bin,
+				  total_bins,
+				  cells,
+				  num_cells,
+				  x_whl,
+				  y_whl,
+				  whl_lines,
+				  res,
+				  clu,
+				  res_lines,
+				  x_spike,
+				  y_spike,
+				  start_interval,
+				  end_interval,
+				  interval_lines,
+				  occ_map,
+				  all_place_fields,
+				  ms_per_sample,
+				  res_samples_per_whl_sample,
+				  smoothing_factor);
+	 for(int i = 0; i < cell_lines; i++)
+	   {
+	     // use a pointer to place give the address for each cell
+	     one_auto_map = all_auto_map + (i*auto_total_bins);
+	     // use a pointer to place give the address for each cell
+	     one_place_field = all_place_fields + (i*total_bins);
+	     // make the spatial autocorrelation map
+	     create_spatial_autocorrelation_map(prog_name,
+						one_place_field, 
+						one_auto_map,
+						num_bins_x,
+						num_bins_y,
+						auto_num_bins_x,
+						auto_num_bins_y,
+						min_bins_for_autocorrelation);
+	     cout << cells[i] << " " << gridness_score(prog_name,
+						       one_auto_map,
+						       auto_num_bins_x,
+						       auto_num_bins_y,
+						       pixels_per_bin,
+						       number_fields_to_detect,
+						       min_num_bins_per_field,
+						       field_threshold, 
+						       rotation_degrees,
+						       -2.) << '\n';
+	   }
+       }
+     delete[] ori_res;
+     delete[] ori_clu;
    }
  delete[] res;
  delete[] clu;
