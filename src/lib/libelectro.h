@@ -395,7 +395,7 @@ int identify_border_pixels_in_occupancy_map(double* occ_map, int num_bins_x, int
 int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
 int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
 int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_map,double* one_place_field, int num_x_bins_shift_per_cell);
-
+void shrink_map(double* map, int x_size, int y_size, double* smap, int& sx, int& sy, double invalid);
 #endif
 /***************************************************************************
 functions defined in clustassist_functions.cpp

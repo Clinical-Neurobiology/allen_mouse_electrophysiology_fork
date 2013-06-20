@@ -5304,7 +5304,47 @@ int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_m
     return 0;
 }
 
-
+void shrink_map(double* map, int x_size, int y_size, double* smap, int& sx, int& sy,double invalid)
+{
+  // smap is shrinked map, sx ans sy are size of x and y dimensions used in smap
+  // smap should be already allocated to the same size as map
+  /* from
+     XXXXXXXXX
+     XXXOOOXXX
+     XXXOOOXXX
+     XXXXXXXXXX
+     to
+     OOO
+     OOO
+  */
+  int minx=x_size;
+  int maxx = 0;
+  int miny=y_size;
+  int maxy= 0;
+  for(int x =0; x<x_size; x++)
+    for(int y=0;y<y_size;y++)
+      {
+	if(map[((x*y_size) + y)]!=invalid)
+	  {
+	    if(x<minx)minx=x;
+	    if(y<miny)miny=y;
+	    if(x>maxx)maxx=x;
+	    if(y>maxy)maxy=y;
+	  }
+      }
+  sx=maxx-minx;
+  sy=maxy-miny;
+  set_array_to_value (smap, sx*sy, invalid);
+  for(int x =0; x<x_size; x++)
+    for(int y=0;y<y_size;y++)
+      {
+	if(map[((x*y_size) + y)]!=invalid)
+	  {
+	    smap[(((x-minx)*sy) + (y-miny))]=map[((x*y_size) + y)];
+	  }
+      }
+  return;
+}
 
 
 /*
