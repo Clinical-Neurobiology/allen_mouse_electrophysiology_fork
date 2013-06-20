@@ -459,13 +459,11 @@ int main(int argc, char *argv[])
 					   res_sampling_rate);
     
   if(with_g_opt==false&&with_m_opt==false&&with_a_opt==false&&with_p_opt==false&&with_z_opt==false)
-    {
-      
+    {// print the firing rate map
       for(int i = 0; i < cell_lines; i++)
 	{
 	  target_cell = cells[i];
 	  one_place_map = all_place_maps + (i*total_bins);
-
 	  for(int x = 0; x < num_bins_x; x++)
 	    {
 	      for(int y = 0; y < num_bins_y; y++)
@@ -480,15 +478,14 @@ int main(int argc, char *argv[])
     }
 
   if(with_g_opt || with_a_opt)
-    {
+    { // allocate memory for autocorrelation
       auto_num_bins_x = (num_bins_x*2)+1; 
       auto_num_bins_y = (num_bins_y*2)+1;
       auto_total_bins = auto_num_bins_x * auto_num_bins_y;
       all_auto_maps = new double[auto_total_bins * cell_lines];
     }
-  
   if(with_a_opt)
-    {
+    { // print spatial autocorrelation
       for(int i = 0; i < cell_lines; i++)
 	{       
 	  // use a pointer to place give the address for each cell
@@ -519,41 +516,16 @@ int main(int argc, char *argv[])
 	    }
 	}
     }
-  
   if(with_g_opt)
-    {
+    { // print grid score
       if(with_S_opt==false)
-	{ // no shuffling, just print the grid score
+	{ // no shuffling
 	  for(int i = 0; i < cell_lines; i++)
 	    {       
 	      // use a pointer to place give the address for each cell
 	      one_auto_map = all_auto_maps + (i*auto_total_bins);
 	      // use a pointer to place give the address for each cell
 	      one_place_map = all_place_maps + (i*total_bins);
-	      /*
-	      // make the spatial autocorrelation map
-	      create_spatial_autocorrelation_map(prog_name,
-						 one_place_map, 
-						 one_auto_map,
-						 num_bins_x,
-						 num_bins_y,
-						 auto_num_bins_x,
-						 auto_num_bins_y,
-						 20); // min of bins to get a r value
-	      
-	      // use a pointer to place give the address for each cell
-	      cout << cells[i] << " " << gridness_score(prog_name,
-							one_auto_map,
-							auto_num_bins_x,
-							auto_num_bins_y,
-							pixels_per_bin_x,
-							40, //number_fields_to_detect,
-							10, //min_num_bins_per_field,
-							field_threshold, 
-							2, //rotation_degrees, not used
-							-2.) << '\n';
-	      */
-	      
 	      // move map within the array so it it as small as possible
 	      shrink_map(one_place_map,num_bins_x,num_bins_y,shrinked_map,sx, sy, -1);
 	      // make the spatial autocorrelation map
@@ -565,7 +537,6 @@ int main(int argc, char *argv[])
 						 (sx*2)+1,
 						 (sy*2)+1,
 						 20); // min of bins to get a r value
-	      
 	      // use a pointer to place give the address for each cell
 	      cout << cells[i] << " " << gridness_score(prog_name,
 							one_auto_map,
@@ -577,7 +548,6 @@ int main(int argc, char *argv[])
 							field_threshold, 
 							2, //rotation_degrees, not used
 							-2.) << '\n';
-	      
 	    }
 	}
       if(with_S_opt==true)
@@ -601,7 +571,6 @@ int main(int argc, char *argv[])
 		}
 	      // this will change res and clu arrays
 	      shift_spike_train(res, clu,res_lines, res_sampling_rate, min_shift_ms);
-	      
 	      // recalculate the spike-triggered firing map
 	      create_place_firing_maps_spike_triggered(prog_name,
 						       num_bins_x,
@@ -637,8 +606,6 @@ int main(int argc, char *argv[])
 		  one_auto_map = all_auto_maps + (i*auto_total_bins);
 		  // use a pointer to place give the address for each cell
 		  one_place_map = all_place_maps + (i*total_bins);
-		  
-		  
 		  // move map within the array so it it as small as possible
 		  shrink_map(one_place_map,num_bins_x,num_bins_y,shrinked_map,sx, sy, -1);
 		  // make the spatial autocorrelation map
@@ -650,7 +617,6 @@ int main(int argc, char *argv[])
 						     (sx*2)+1,
 						     (sy*2)+1,
 						     20); // min of bins to get a r value
-		  
 		  // use a pointer to place give the address for each cell
 		  cout << cells[i] << " " << gridness_score(prog_name,
 							    one_auto_map,
@@ -662,30 +628,6 @@ int main(int argc, char *argv[])
 							    field_threshold, 
 							    2, //rotation_degrees, not used
 							    -2.) << '\n';
-		  
-		  /*		  
-		  		  create_spatial_autocorrelation_map(prog_name,
-						     one_place_map, 
-						     one_auto_map,
-						     num_bins_x,
-						     num_bins_y,
-						     auto_num_bins_x,
-						     auto_num_bins_y,
-						     20); // min of bins to get a r value
-		  target_cell = cells[i];
-		  
-		  cout << target_cell << " " << gridness_score(prog_name,
-							       one_auto_map,
-							       auto_num_bins_x,
-							       auto_num_bins_y,
-							       pixels_per_bin_x,
-							       40, //number_fields_to_detect,
-							       10, //min_num_bins_per_field,
-							       field_threshold, 
-							       2, //rotation_degrees, not used
-							       -2.) << '\n';
-		  
-		  */
 		}
 	    }
 	  delete[] res_cp;
@@ -693,8 +635,8 @@ int main(int argc, char *argv[])
 	}
     }
   
-  if (with_m_opt) // print clu sparsity fr_at_peak for each map
-    {
+  if (with_m_opt) 
+    {// print clu sparsity fr_at_peak for each map
       // info score not used because it would need a spike_triggered position values
       spa_score = new double [cell_lines];
       peak_firing_rate = new double [cell_lines];
@@ -718,22 +660,18 @@ int main(int argc, char *argv[])
       delete[] spa_score;
       delete[] peak_firing_rate;
     }
-
   if (with_p_opt)
     {// print the relative paths used in the analysis for each cell
       print_spike_triggered_path_per_cell(prog_name,cells,num_cells,x_whl,y_whl, whl_lines,res, clu, res_lines, x_spike, y_spike, start_interval, end_interval, interval_lines, ms_per_sample, res_samples_per_whl_sample, time_ms_around_spike,res_sampling_rate);
-      
     }
   if(with_z_opt)
     {// print the relative spike position used in the analysis for each cell
       print_spike_triggered_spikes_per_cell(prog_name,cells,num_cells,x_whl,y_whl, whl_lines,res, clu, res_lines, x_spike, y_spike, start_interval, end_interval, interval_lines, ms_per_sample, res_samples_per_whl_sample, time_ms_around_spike,res_sampling_rate);
     }
-
   if(with_a_opt|| with_g_opt)
     {
       delete[] all_auto_maps;
     }
-  
   delete[] res;
   delete[] clu;
   delete[] x_whl;
