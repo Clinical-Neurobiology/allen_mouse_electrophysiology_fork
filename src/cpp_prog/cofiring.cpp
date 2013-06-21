@@ -27,10 +27,11 @@ int main(int argc, char *argv[])
   bool with_p_opt=false;
   bool with_s_opt=false;
   bool with_f_opt=false;
+  bool with_e_opt=false;
   string interval_file_name;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "i:psaf")) != -1)
+  while ((opt=getopt(argc, argv, "i:psafe")) != -1)
     {
       switch (opt)
 	{
@@ -60,6 +61,12 @@ int main(int argc, char *argv[])
 	    with_f_opt=true;
 	    break;
 	  }
+	case 'e': // print all cofiring events
+	  {
+	    with_e_opt=true;
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -82,6 +89,7 @@ int main(int argc, char *argv[])
       cerr <<"Option -p, probability that spikes from cell 1 are acompagned with spikes from cell 2\n";
       cerr <<"Option -s, probability that spikes from cell 1 or cell 2 are with a spike from the other cell\n";
       cerr <<"Option -f, print the cofiring rate instead of cofiring count\n";
+      cerr <<"Option -e, print all cofiring events of all pairs\n";
       cerr <<"file_pair_list is a list of clu ids with two integer per line, seperated by space\n"
 	   <<"file_interval is a list of intervals with one interval per line, two integers seperated by space\n\n";
       cerr << "output: cell1 cell2 num_cofiring\n\n";
@@ -250,11 +258,11 @@ int main(int argc, char *argv[])
        }
    }
 
- for (int i = 0; i < pair_lines; i++)
+ if (with_p_opt==false&&with_s_opt==false&&with_a_opt==false&&with_e_opt==false)  
    {
-     if (with_p_opt==false&&with_s_opt==false&&with_a_opt==false)  
+     if(with_f_opt==false)
        {
-	 if(with_f_opt==false)
+	 for (int i = 0; i < pair_lines; i++)
 	   {
 	     cout << cell1[i] 
 		  << " " << cell2[i] << " "  
@@ -270,8 +278,11 @@ int main(int argc, char *argv[])
 			      interval_lines)
 		  << '\n';
 	   }
-	 else
-	   {	     
+       }
+     else
+       {	     
+	 for (int i = 0; i < pair_lines; i++)
+	   {
 	     cout << cell1[i] 
 		  << " " << cell2[i] << " "  
 		  << cofiring(prog_name,
@@ -287,9 +298,12 @@ int main(int argc, char *argv[])
 		  << '\n';
 	   }
        }
-     if (with_a_opt==true)
+   }
+ if (with_a_opt==true)
+   {
+     if(with_f_opt==false)
        {
-	 if(with_f_opt==false)
+	 for (int i = 0; i < pair_lines; i++)
 	   {
 	     cout << cell1[i] 
 		  << " " << cell2[i] << " "  
@@ -305,7 +319,10 @@ int main(int argc, char *argv[])
 				   interval_lines)
 		  << '\n';
 	   }
-	 else
+       }
+     else
+       {
+	 for (int i = 0; i < pair_lines; i++)
 	   {
 	     cout << cell1[i] 
 		  << " " << cell2[i] << " "  
@@ -322,9 +339,11 @@ int main(int argc, char *argv[])
 		  << '\n';
 	   }
        }
-     if (with_p_opt==true)
+   }
+ if (with_p_opt==true)
+   {
+     for (int i = 0; i < pair_lines; i++)
        {
-
 	 cout << cell1[i] 
 	      << " " << cell2[i] << " "  
 	      << cofiring_probability(prog_name,
@@ -339,7 +358,10 @@ int main(int argc, char *argv[])
 				      interval_lines)
 	      << '\n';
        }
-     if (with_s_opt==true)
+   }
+ if (with_s_opt==true)
+   {
+     for (int i = 0; i < pair_lines; i++)
        {
 	 cout << cell1[i] 
 	      << " " << cell2[i] << " "  
@@ -356,6 +378,30 @@ int main(int argc, char *argv[])
 	      << '\n';
        }
    }
+ if(with_e_opt)
+   {
+     for (int i = 0; i < pair_lines; i++)
+       {
+	 // time output is in ms. And it is relative to the time in the intervals
+	 // not to the res value
+	 print_cofiring_events(prog_name,
+			       cell1[i],
+			       cell2[i],
+			       res,
+			       clu,
+			       res_lines,
+			       window_size_res,
+			       start_interval,
+			       end_interval,
+			       start_interval_index,
+			       end_interval_index,
+			       interval_lines,
+			       res_sampling_rate);
+       }
+   }
+ 
+ 
+
  ////////////////// free memory /////////////////////////////
  delete[] res;
  delete[] clu;

@@ -284,6 +284,7 @@ void normalization_histogram(int *histo,double *normalized_histo,int histo_size)
 void normalization_histogram(double *histo,double *normalized_histo,int histo_size);
 void normalization_histogram(double *histo,int histo_size);
 double cofiring(string prog_name,int clu1,int clu2,int* res,int* clu, int res_lines,int window_size,int *start_interval_index,int* end_interval_index,int interval_lines);
+void print_cofiring_events(string prog_name,int clu1,int clu2,int* res,int* clu, int res_lines,int window_size,int* start_interval,int* end_interval,int *start_interval_index,int* end_interval_index,int interval_lines,int sampling_rate);
 double anti_cofiring(string prog_name,int clu1,int clu2,int* res,int* clu,int res_lines, int window_size,int *start_interval_index, int* end_interval_index, int interval_lines);
 double cofiring_probability(string prog_name,int clu1,int clu2,int* res,int* clu,int res_lines,int window_size,int *start_interval_index,int* end_interval_index,int interval_lines);
 double cofiring_probability_both_cells(string prog_name, int clu1,int clu2, int* res, int* clu, int res_lines, int window_size, int *start_interval_index, int* end_interval_index, int interval_lines);

@@ -122,6 +122,51 @@ double cofiring(string prog_name,
     }
   return cofiring;
 }
+void print_cofiring_events(string prog_name,int clu1,int clu2,int* res,int* clu, int res_lines,int window_size,int* start_interval, int* end_interval,int *start_interval_index,int* end_interval_index,int interval_lines,int sampling_rate)
+{
+  /* print each cofiring event between two cells 
+     time is in ms and consider only the valid time in the intervals
+   */
+  
+  int past_valid_time_res=0;
+  int half_window=window_size/2;
+  for(int inter = 0; inter < interval_lines; inter++) ///every interval 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes in int
+	{
+	  // if cell1[i] fires
+	  if (clu[j] == clu1)
+	    {
+	      // check if there is a spike from cell2[i] in the window_size_res
+	      // check backwark, within the interval and within the time window_size_res
+	      for (int k = j-1; (k >= start_interval_index[inter]) && (res[k] > res[j] - half_window); k--)
+		{
+		  if (clu[k] == clu2)
+		    { // print the time that is mid point between the two spikes
+		      cout << clu1 << " " << clu2 << " " << double(res[k]+(res[j]-res[k])/2 - start_interval[inter] + past_valid_time_res) /20.0 << '\n';
+		    }
+		}
+	      // check forward
+	      // check forward within the interval and within the time window_size_res
+	      for (int k = j+1; k < end_interval_index[inter] && (res[k] < res[j] + half_window); k++)
+		{
+		  if (clu[k] == clu2)
+		    {
+		      cout << clu1 << " " << clu2 << " " << double(res[j]+(res[k]-res[j])/2 - start_interval[inter] + past_valid_time_res) /20.0   << '\n';
+		    }
+		}
+	    }
+	}      
+      past_valid_time_res=past_valid_time_res+end_interval[inter]-start_interval[inter];
+    }
+  return;
+}
+
+
+
+
+
 double anti_cofiring(string prog_name,
 		     int clu1,
 		     int clu2,
