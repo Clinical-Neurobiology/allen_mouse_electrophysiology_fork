@@ -3942,7 +3942,7 @@ double gridness_score(string prog_name,
   
   if(max_radius<=min_radius)
     {
-      cerr << "max_radius: " << max_radius << " min_radius: " << min_radius << '\n';
+      cerr << "max_radius: " << max_radius << " min_radius: " << min_radius <<", min_radius adjusted to " << max_radius/2 << '\n';
       min_radius=max_radius/2;
     }
 
