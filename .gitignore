@@ -1,0 +1,7 @@
+Makefile
+Makefile.in
+config.*
+configure
+depcomp
+compile
+*~
