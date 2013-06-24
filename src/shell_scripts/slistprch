@@ -1,0 +1,6 @@
+#! /bin/sh
+nd=`cat $1 | head -n 1 | tail -n 1 | cut -d " " -f  2`
+for i in `seq 1 $nd`
+do
+echo `cat $1 | head -n 2 | tail -n 1 | cut -d " " -f $i`
+done

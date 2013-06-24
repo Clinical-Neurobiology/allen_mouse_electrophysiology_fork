@@ -68,6 +68,12 @@ then
     exit 1
 fi
 
+## if no ca1 tetrode, exit there
+if ! grep $brain_region $1.desel 
+then
+    echo "$0 , no $brain_region tetrode for ripple detection" >&2
+    exit 1
+fi
 
 ## reference channel without swr if possible, use as differential to remove artefacts
 ref_channel=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 2`
