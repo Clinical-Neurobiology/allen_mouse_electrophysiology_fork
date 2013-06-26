@@ -100,7 +100,7 @@ do
     fi
 done
 
-### set some parameters for KlustaKwik1
+### set some parameters for KlustaKwik
 elno=`cat $1.par.$2  | head -n 1 | cut -d " " -f 2`
 if [ $elno -lt 4 ]
 then
@@ -113,8 +113,8 @@ fi
 echo "$1 $2 $current_ip `date`" >> $running_file
 
 
-### run KlustaKwik1 for the first time and kill it, check if running 32 or 64 bit processor
-echo "$0 starting KlustaKwik1 $1 $2 first run `date`" >&2
+### run KlustaKwik for the first time and kill it, check if running 32 or 64 bit processor
+echo "$0 starting KlustaKwik $1 $2 first run `date`" >&2
 KlustaKwik $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$! # get pid of last process run with & 
 # wait 6 hours and then wait until there is a clu file
@@ -123,8 +123,8 @@ while [ ! -e $1.clu.$2 ] # if no clu file, check every 10 min until it is there
 do
     sleep 10m
 done
-kill $pid # stop KlustaKwik1
-echo "$0 just kill KlustaKwik1 $1 $2 first run `date`" >&2
+kill $pid # stop KlustaKwik
+echo "$0 just kill KlustaKwik $1 $2 first run `date`" >&2
 ### remove the artefacts, cluster with no refactory period
 echo "$0 removes artefacts on $1 $2 `date`" >&2
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
@@ -132,11 +132,11 @@ clustassist $1 $2 -a -w > $1.artefacts.$2 # will only modify the .clu. file
 sremartfb $1 $2 # eliminate those spikes from the data
 
 
-### run KlustaKwik1 for a second time
-echo "$0 starting KlustaKwik1 $1 $2 second run `date`" >&2
+### run KlustaKwik for a second time
+echo "$0 starting KlustaKwik $1 $2 second run `date`" >&2
 KlustaKwik $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
-## wait until KlustaKwik1 is done or has run 10 hours
+## wait until KlustaKwik is done or has run 10 hours
 time=0
 while true
 do
@@ -154,7 +154,7 @@ do
 	fi
     fi
 done
-echo "$0 KlustaKwik1 $1 $2 second over, doing automatic clustering `date`" >&2
+echo "$0 KlustaKwik $1 $2 second over, doing automatic clustering `date`" >&2
 ### do the automatic clustering
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
 clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
