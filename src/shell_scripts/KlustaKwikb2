@@ -115,7 +115,7 @@ echo "$1 $2 $current_ip `date`" >> $running_file
 
 ### run KlustaKwik1 for the first time and kill it, check if running 32 or 64 bit processor
 echo "$0 starting KlustaKwik1 $1 $2 first run `date`" >&2
-/software/KlustaKwik/KlustaKwik_64 $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
+KlustaKwik $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$! # get pid of last process run with & 
 # wait 6 hours and then wait until there is a clu file
 sleep $first_run_wait"h"
@@ -134,8 +134,7 @@ sremartfb $1 $2 # eliminate those spikes from the data
 
 ### run KlustaKwik1 for a second time
 echo "$0 starting KlustaKwik1 $1 $2 second run `date`" >&2
-/software/KlustaKwik/KlustaKwik_64 $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
-##/software/jozsef/sps/KlustaKwik1 $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &  # old line of code
+KlustaKwik $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
 ## wait until KlustaKwik1 is done or has run 10 hours
 time=0
