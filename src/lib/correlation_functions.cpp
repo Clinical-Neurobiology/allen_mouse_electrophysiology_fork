@@ -485,7 +485,6 @@ int number_valid_windows(string prog_name,
   return win;
 }
 
-
 bool  number_spikes_per_cell_in_windows(string prog_name,
 					int* res,
 					int* clu,
@@ -534,7 +533,6 @@ bool  number_spikes_per_cell_in_windows(string prog_name,
 	      end_interval_index[j]=end_interval_index[j]-1;
 	    }
 
-
 	  // as long as the beginning of the window is within the interval
 	  // warning: the end of window might be after the end of interval, 
 	  // but the spike occurring after the end of the interval won't be added
@@ -559,7 +557,88 @@ bool  number_spikes_per_cell_in_windows(string prog_name,
 	}
     }
   num_valid_windows=win;
+  return true;
+}
 
+bool  number_spikes_per_cell_in_windows(string prog_name,
+					int* res,
+					int* clu,
+					int res_lines,
+					int window_size_res,
+					int * cell_list,
+					int number_cells,
+					double* firing_rate_in_windows,
+					int firing_rate_in_windows_lines,
+					int* start_interval_index,
+					int* end_interval_index,
+					int interval_lines,
+					int& num_valid_windows,
+					int* res_time_per_window)
+{
+  // returns an array with the number of valid spikes in a array of time windows
+  // the function works only on the intervals given
+ 
+  // WARNING: the res value should not be set to -1 before using this function //
+ 
+  // tested for number of spike included against firing_rate -a.
+
+  int win=0;
+  int start_win, end_win, start_win_index,res_index;
+  int num_windows=firing_rate_in_windows_lines/number_cells;
+  double* pt;
+  int* pt_time;
+  set_array_to_value (firing_rate_in_windows,firing_rate_in_windows_lines,0);
+  set_array_to_value (res_time_per_window,firing_rate_in_windows_lines,-1);
+  
+  // we do it cell by cell
+  for (int i = 0; i < number_cells; i++)
+    {
+      // get a pointer to store fr of that cell
+      pt=firing_rate_in_windows+(i*num_windows);
+      pt_time=res_time_per_window+(i*num_windows);
+      win=0;
+
+      // loop for each interval
+      for (int j = 0; j < interval_lines;j++)
+	{
+	  
+	  // set the first window at the beginning of interval
+	  start_win_index=start_interval_index[j];
+	  start_win=res[start_interval_index[j]];
+	  end_win=start_win+window_size_res;
+
+	  if(end_interval_index[j]==res_lines)
+	    {
+	      end_interval_index[j]=end_interval_index[j]-1;
+	    }
+
+	  // as long as the beginning of the window is within the interval
+	  // warning: the end of window might be after the end of interval, 
+	  // but the spike occurring after the end of the interval won't be added
+	  while(start_win<res[end_interval_index[j]])
+	    {
+	      // get number of spikes that fall in window and interval
+	      res_index=start_win_index;
+	      while (res[res_index]<end_win&&res[res_index]<res[end_interval_index[j]])
+		{
+		  if(clu[res_index]==cell_list[i])
+		    {
+		      pt[win]++;
+		    }
+		  res_index++; //next res value
+		}
+	      
+	      pt_time[win]=start_win+(end_win-start_win)/2;
+
+	      // move to the next window
+	      start_win=end_win;
+	      end_win=start_win+window_size_res;
+	      start_win_index=res_index;
+	      win++;
+	    }
+	}
+    }
+  num_valid_windows=win;
   return true;
 }
 
