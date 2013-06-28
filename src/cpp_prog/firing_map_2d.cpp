@@ -253,7 +253,7 @@ int main(int argc, char *argv[])
       cerr <<"option -k, print border score, modified from Solstad 2008 in Science\n";
       cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins needed is given as arg, if -1 is given, will output all bins of the map\n";
       cerr << "option -S, will shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
-      cerr << "option -R, used with -m, will do shuffling after shifting spike train on path to test if info_score, sparsity adn peak_rate are above chance level (uses 1% of random distribution)\n";
+      cerr << "option -R, used with -m, will do shuffling after shifting spike train on path and print the output of -m\n";
       cerr << "option -v, give pixels per cm, will print the mean running speed in each pixel of the occupancy map\n";
       cerr << "option -x, give the maximum number of x bins to use in the map\n";
       cerr << "option -y, give the maximum number of y bins to use in the map\n";
@@ -777,35 +777,33 @@ int main(int argc, char *argv[])
     }
   if (with_m_opt==true) // print clu info_score sparsity fr_at_peak for each map
     {
-      info_score = new double [cell_lines];
-      spa_score = new double [cell_lines];
-      peak_firing_rate = new double [cell_lines];
-      standard_deviation_score = new double [cell_lines];
-      
-      for(int i = 0; i < cell_lines ; i++)
-	{
-	  target_cell = cells[i];
-	  // use a pointer to place give the address for each cell
-	  one_place_map=all_place_maps + (i*total_bins);
-	  info_score[i]=information_score (prog_name,
-					target_cell,
-					res, 
-					clu,
-					x_spike,
-					res_lines,
-					one_place_map,
-					occ_map,
-					total_bins);
-	  spa_score[i]=sparsity_score (prog_name,
-				    one_place_map,
-				    occ_map,
-				    total_bins);
-	  peak_firing_rate[i]=find_max(total_bins, one_place_map);
-	  standard_deviation_score[i]=standard_deviation(total_bins,one_place_map,-1.0);
-	}
-      
       if(with_R_opt==false)
 	{
+	  info_score = new double [cell_lines];
+	  spa_score = new double [cell_lines];
+	  peak_firing_rate = new double [cell_lines];
+	  standard_deviation_score = new double [cell_lines];
+	  for(int i = 0; i < cell_lines ; i++)
+	    {
+	      target_cell = cells[i];
+	      // use a pointer to place give the address for each cell
+	      one_place_map=all_place_maps + (i*total_bins);
+	      info_score[i]=information_score (prog_name,
+					       target_cell,
+					       res, 
+					       clu,
+					       x_spike,
+					       res_lines,
+					       one_place_map,
+					       occ_map,
+					       total_bins);
+	      spa_score[i]=sparsity_score (prog_name,
+					   one_place_map,
+					   occ_map,
+					   total_bins);
+	      peak_firing_rate[i]=find_max(total_bins, one_place_map);
+	      standard_deviation_score[i]=standard_deviation(total_bins,one_place_map,-1.0);
+	    }
 	  for(int i = 0; i < cell_lines ; i++)
 	    {
 	      target_cell = cells[i];
@@ -816,14 +814,19 @@ int main(int argc, char *argv[])
 		   << peak_firing_rate[i] << " " 
 		   << standard_deviation_score[i] << "\n";
 	    }
+	  delete[] info_score;
+	  delete[] spa_score;
+	  delete[] peak_firing_rate;
+	  delete[] standard_deviation_score;
 	}
       if(with_R_opt==true)
-	{// do some shuffling
+	{
+	  // do some shuffling
 	  srand((unsigned)time(0));
-	  sparsity_shuffling = new double[num_shufflings*cell_lines];
-	  information_score_shuffling = new double[num_shufflings*cell_lines];
-	  peak_rate_shuffling= new double[num_shufflings*cell_lines];
-	  standard_deviation_shuffling = new double[num_shufflings*cell_lines];
+	  sparsity_shuffling = new double[cell_lines];
+	  information_score_shuffling = new double[cell_lines];
+	  peak_rate_shuffling= new double[cell_lines];
+	  standard_deviation_shuffling = new double[cell_lines];
 	  res_cp = new int[res_lines];
 	  clu_cp = new int[clu_lines];
 	  
@@ -833,7 +836,7 @@ int main(int argc, char *argv[])
 	      res_cp[i]=res[i];
 	      clu_cp[i]=clu[i];
 	    }
-	  	  
+	  
 	  for(int shuf = 0; shuf < num_shufflings;shuf++)
 	    {
 	      // start with the original clu and res arrays
@@ -871,7 +874,7 @@ int main(int argc, char *argv[])
 	      for(int i = 0; i < cell_lines; i++)
 		{
 		  one_place_map=all_place_maps + (i *total_bins);
-		  information_score_shuffling[shuf*cell_lines+i]=information_score (prog_name,
+		  information_score_shuffling[i]=information_score (prog_name,
 								    target_cell,
 								    res, 
 								    clu,
@@ -880,19 +883,24 @@ int main(int argc, char *argv[])
 								    one_place_map,
 								    occ_map,
 								    total_bins);
-		  sparsity_shuffling[shuf*cell_lines+i]=sparsity_score (prog_name,
+		  sparsity_shuffling[i]=sparsity_score (prog_name,
 									one_place_map,
 									occ_map,
 									total_bins);
-		  peak_rate_shuffling[shuf*cell_lines+i]=find_max(total_bins, one_place_map);
-		  standard_deviation_shuffling[shuf*cell_lines+i]=standard_deviation(total_bins,one_place_map,-1.0);
+		  peak_rate_shuffling[i]=find_max(total_bins, one_place_map);
+		  standard_deviation_shuffling[i]=standard_deviation(total_bins,one_place_map,-1.0);
+		}
+	      for(int i = 0; i < cell_lines ; i++)
+		{
+		  target_cell = cells[i];
+		  cout << target_cell 
+		       << " " 
+		       << information_score_shuffling[i] << " "
+		       << sparsity_shuffling[i] << " "
+		       << peak_rate_shuffling[i] << " " 
+		       << standard_deviation_shuffling[i] << "\n";
 		}
 	    }
-	  
-	  cerr << "-R now completely implemented yet... not much left though\n";
-	  // get the probability for each score here
-	  // not done yet... will need to be implement when I have some time
-	  
 	  delete[] sparsity_shuffling;
 	  delete[] information_score_shuffling;
 	  delete[] peak_rate_shuffling;
@@ -900,10 +908,6 @@ int main(int argc, char *argv[])
 	  delete[] res_cp;
 	  delete[] clu_cp;
 	}
-      delete[] info_score;
-      delete[] spa_score;
-      delete[] peak_firing_rate;
-      delete[] standard_deviation_score;
     }
   if (with_f_opt==true) // do the field detection for the map and then output the data relative to fields
     {
