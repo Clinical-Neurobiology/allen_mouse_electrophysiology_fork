@@ -34,7 +34,7 @@ int main(int argc, char *argv[])
   int num_bins_distribution=10;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "i:s:d:m:M:b:")) != -1)
+  while ((opt=getopt(argc, argv, "i:s:dm:M:b:")) != -1)
     {
       switch (opt)
 	{
@@ -131,7 +131,7 @@ int main(int argc, char *argv[])
   int* ptri=NULL;
   int number_windows;
   int number_valid_windows;
-  double* density_distributions;
+  double* d_distribution;
 
   
   /////////////////////////////////////////////
@@ -323,16 +323,21 @@ int main(int argc, char *argv[])
    }
  if(with_d_opt)
    { //  calculate the density distribution of firing rate for each cell
-     density_distributions=new double [num_bins_distribution];
+     d_distribution=new double [num_bins_distribution];
+     double interval=(max_rate_distribution-min_rate_distribution)/num_bins_distribution;
      for (int i = 0; i < cell_lines; i++)
        {
 	 ptrd=instantaneous_fr+ (i*number_windows);
-	 //density_distribution(double data,	 
+	 density_distribution(prog_name,
+			      ptrd,number_valid_windows,
+			      d_distribution,num_bins_distribution,
+			      min_rate_distribution,max_rate_distribution);
+	 for(int j=0; j<num_bins_distribution;j++)
+	   {
+	     cout << cells[i] << " " << min_rate_distribution+(interval*j) << " " << d_distribution[j] << '\n';
+	   }
        }
-
-			  
-
-     delete[] density_distributions;
+     delete[] d_distribution;
    }
 
 

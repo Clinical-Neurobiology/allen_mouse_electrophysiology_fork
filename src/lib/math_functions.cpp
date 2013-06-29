@@ -882,6 +882,7 @@ void score_to_probability(string prog_name,
 	}
     }
 }
+
 void score_to_probability(string prog_name,
 			  double* array,
 			  int size)
@@ -915,7 +916,30 @@ void score_to_probability(string prog_name,
 	}
     }
 }
-
+void density_distribution(string prog_name, double* data, int data_size, double* dist, int dist_size, double min, double max)
+{
+  double interval=(max-min)/dist_size; // between dist bins
+  int num_events=0; // events in histograms
+  if(interval<=0)
+    {
+      cerr << prog_name << ", density_distribution(): interval equal or smaller than 0\n";
+      return;
+    }
+  set_array_to_value (dist,dist_size,0);  // set all value of dist to 0
+  for(int i=0; i<data_size;i++)
+    {
+      if(data[i]>=min&&data[i]<max)// check if value is within our dist
+	{
+	  num_events++;
+	  dist[(int)((data[i]-min)/interval)]++;
+	}
+    }
+  for(int i=0; i<dist_size;i++)
+    {
+      dist[i]=dist[i]/double(num_events);
+    }
+  return;
+}
 double correlation (string prog_name, short int* x, short int* y, int size, short int invalid)
 {
   /* return the r value of a linear correlation

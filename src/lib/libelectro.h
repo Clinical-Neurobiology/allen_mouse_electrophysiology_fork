@@ -66,7 +66,7 @@ void normalized_mean_0(int num_data, double* data);
 double linear_mean_clu(string prog_name, int clu_id, int* clu, double* data, int size, double invalid);
 void score_to_probability(string prog_name, double* array, double* result, int size);
 void score_to_probability(string prog_name, double* array, int size);
-
+void density_distribution(string prog_name, double* data, int data_size, double* dist, int dist_size, double min, double max);
 double correlation (string prog_name, short int* x, short int* y, int size, short int invalid);
 double correlation (string prog_name, double* x, double* y, int size, double invalid);
 double correlation (string prog_name, short int* x, double* y, int size);
