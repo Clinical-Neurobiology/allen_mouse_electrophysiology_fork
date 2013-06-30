@@ -111,7 +111,7 @@ http://www.fftw.org/fftw2_doc/fftw_2.html
 *****************************************************************************/
 int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, int sampling_rate,double* output_frequency, double* output_power)
 {
-  // output_frequency and output_power should have a size of num_samples/2+1
+  // output_frequency and output_power should have size of num_samples/2+1
   int i;
   if (num_samples <=0)
     {
@@ -137,7 +137,6 @@ int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, in
 	}	
       return -1; 
     }
-
   double frequency_steps=(double)(sampling_rate/2)/((double)num_samples/2+1); // Nyquist freq. 
   double normalization=1/(double)(num_samples*num_samples);
   double *in;
@@ -149,7 +148,6 @@ int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, in
   for (i = 0; i < num_samples; i++)
     in[i]=input_data[i];
   fftw_execute(fftw_plan_forward);
-  
   output_power[0]=normalization*(out[0]*out[0]);  /* DC component */
   for (i = 1; i < (num_samples+1)/2; ++i)  /* (k < num_samples/2 rounded up) */
     output_power[i]=normalization*(out[i]*out[i] + out[num_samples-i]*out[num_samples-i]);
@@ -160,8 +158,87 @@ int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, in
   fftw_destroy_plan(fftw_plan_forward);
   fftw_free(out);  
   fftw_free(in);
+  return(0);
 }
+int power_spectrum_fftw_2d(char* prog_name, double* input_data, int input_size_x, int input_size_y,int sampling_rate, double* output_power)
+{
+  // output_frequency and output_power should have a size of input_size_x*(input_size_y/2+1)??
+  int i;
+  if (input_size_x <=0)
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw_2d\n",prog_name);
+      fprintf(stderr,"input_size_x should be larger than 0\n");
+      return -1;
+    }
+  if (input_size_y <=0)
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw_2d\n",prog_name);
+      fprintf(stderr,"input_size_y should be larger than 0\n");
+      return -1;
+    }
+  if (sampling_rate <=0 || sampling_rate>=100000)
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw_2d\n",prog_name);
+      fprintf(stderr,"sampling_rate should be between 0 and 100000 Hz\n You gave %d\n",sampling_rate);
+      return -1;
+    }
+  
+  // the input should be padded to the next power of two 
+  // because many fft needs to be done and otherwise treated as period image
+  if (!(((input_size_x | (input_size_x - 1)) + 1) / 2 == input_size_x))
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw_2d\n",prog_name);
+      fprintf(stderr,"input_size_x should be a power of 2\nYou gave %d\n",input_size_x);
+      fprintf(stderr,"try one of the following values\n");
+      for (i = 10; i < 18; i++)
+	{
+	  fprintf(stderr,"%d\n",(int)pow((double)2,(double)i));
+	}	
+      return -1; 
+    }
+  if (!(((input_size_y | (input_size_y - 1)) + 1) / 2 == input_size_y))
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw_2d\n",prog_name);
+      fprintf(stderr,"input_size_x should be a power of 2\nYou gave %d\n",input_size_y);
+      fprintf(stderr,"try one of the following values\n");
+      for (i = 10; i < 18; i++)
+	{
+	  fprintf(stderr,"%d\n",(int)pow((double)2,(double)i));
+	}
+      return -1; 
+    }
 
+  int total_size=input_size_x*input_size_y;
+  double *in;
+  double *out; 
+  out= (double*) fftw_malloc(sizeof(double) * total_size);
+  in= (double*)  fftw_malloc(sizeof(double) * total_size);
+  fftw_plan fftw_plan_forward; // plan to do the fft
+  fftw_plan_forward=fftw_plan_r2r_2d(input_size_x,input_size_y,in,out,
+				     FFTW_R2HC,FFTW_R2HC,
+				     FFTW_MEASURE);
+  for (i = 0; i < total_size; i++)
+    in[i]=input_data[i];
+  fftw_execute(fftw_plan_forward);
+  
+  // need to reintroduce the normalization
+  /*
+  output_power[0]=(out[0]*out[0]);
+  for (i = 1; i < input_size_x*(input_size_y+1/2); ++i) 
+    output_power[i]=(out[i]*out[i] + out[total_size-i]*out[total_size-i]);
+  if (total_size % 2 == 0)
+    output_power[total_size/2]=(out[total_size/2]*out[total_size/2]); 
+  */
+
+
+  fftw_destroy_plan(fftw_plan_forward);
+  fftw_free(out);  
+  fftw_free(in);
+
+
+ 
+  return(0);
+}
 
 
 /****************************************************************************

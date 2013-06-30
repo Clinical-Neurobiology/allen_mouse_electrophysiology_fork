@@ -2,9 +2,6 @@
 Copyright (C) 2010 Kevin Allen
 firing_map_2d
 Purpose: - create the firing rate map of cells 
-         - print information concerning the fields in the firing maps
-         - (to be written) print the crosscorrelation between firing rate maps
-Compile:g++ -Wall -g -o firing_map_2d firing_map_2d.cpp ../../lib/libelectro.a
 Author:Kevin Allen
 Date:11.09.2008
 ***************************************************************/
@@ -257,7 +254,7 @@ int main(int argc, char *argv[])
       cerr << "option -v, give pixels per cm, will print the mean running speed in each pixel of the occupancy map\n";
       cerr << "option -x, give the maximum number of x bins to use in the map\n";
       cerr << "option -y, give the maximum number of y bins to use in the map\n";
-      cerr << "option -W, will set whl values so that the lowest valid value is 0\n";
+      cerr << "option -W, will not set whl values so that the lowest valid value is 0\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupancy outside the time intervals are removed.";
@@ -502,7 +499,7 @@ int main(int argc, char *argv[])
       delete[] y_whl;
       return 1;
     }
-  if(with_W_opt)
+  if(with_W_opt==false)// do this unless -W is given as argument
     {// move data in whl file so that the smallest valid value is 0
       normalize_min_to_0(prog_name,x_whl,whl_lines,-1.0);
       normalize_min_to_0(prog_name,y_whl,whl_lines,-1.0);
@@ -691,7 +688,7 @@ int main(int argc, char *argv[])
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
   ///      the rest depends on the options given by user               /////////
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
-  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false&&with_v_opt==false&&with_U_opt==false) // print the place maps
+  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false&&with_v_opt==false&&with_U_opt==false) // print the place maps by default
     {
       for(int i = 0; i < cell_lines; i++)
 	{

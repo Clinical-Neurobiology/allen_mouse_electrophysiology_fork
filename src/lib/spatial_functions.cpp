@@ -74,6 +74,50 @@ void map_size(double *x_whl,
   // total size of the map
   total_bins = num_bins_x*num_bins_y;
 }
+void map_size_power_2(double *x_whl,
+		      double *y_whl,
+		      int whl_lines,
+		      double pixels_per_bin_x,
+		      double pixels_per_bin_y,
+		      int& num_bins_x,
+		      int& num_bins_y,
+		      int& total_bins)
+{
+  // for 2d maps
+  double max_x = 0;
+  double max_y = 0;
+  double pixels_x;
+  double pixels_y;
+  for (int i =0; i < whl_lines; i++)
+    {
+      if(x_whl[i] > max_x)
+	{
+	  max_x = x_whl[i];
+	}
+      if(y_whl[i] > max_y)
+	{
+	  max_y = y_whl[i];
+	}
+    }
+  pixels_x = max_x+1;
+  pixels_y = max_y+1;
+  num_bins_x=(int)(pixels_x/pixels_per_bin_x) + 1; // +1 is in case of residual
+  num_bins_y =(int)(pixels_y/pixels_per_bin_y) + 1; // if someone change the setup
+  // find the smallest power of 2 that would be bigger than the min map
+  int i=1;
+  while ((int)pow((double)2,(double)i)<num_bins_x)
+    {
+      i++;
+    }
+  num_bins_x=(int)pow((double)2,(double)i);
+  i=1;
+  while ((int)pow((double)2,(double)i)<num_bins_y)
+    {
+      i++;
+    }
+  num_bins_y=(int)pow((double)2,(double)i);
+  total_bins = num_bins_x*num_bins_y;
+}
 
 void map_size_autocorrelation(double *x_whl,
 			      double *y_whl,

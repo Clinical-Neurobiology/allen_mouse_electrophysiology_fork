@@ -330,6 +330,7 @@ Functions defined in spatial_functions
 ******************************************************************/
 bool is_map_empty(int size, double* map);
 void map_size(double *x_whl, double *y_whl, int whl_lines, double pixels_per_bin_x, double pixels_per_bin_y, bool with_x_opt, bool with_y_opt,int x_bins_opt, int y_bins_opt, int& num_bins_x, int& num_bins_y, int& total_bins);
+void map_size_power_2(double *x_whl,double *y_whl,int whl_lines,double pixels_per_bin_x,double pixels_per_bin_y,int& num_bins_x,int& num_bins_y,int& total_bins);
 void map_size_autocorrelation(double *x_whl,double *y_whl,int whl_lines,double pixels_per_bin_x,double pixels_per_bin_y,int& num_bins_x,int& num_bins_y,int& total_bins);
 void map_size(double *x_whl, int whl_lines, double pixels_per_bin_x, bool with_x_opt, int x_bins_opt, int& num_bins_x, int& total_bins);
 int get_num_spikes_one_cell(string prog_name, int target_cell, int start_index, int end_index, int* res, int* clu, int  res_lines);
@@ -455,6 +456,7 @@ bool make_butterworth_filter(int sampling_rate,int filter_length,double* filter_
 int band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int num_samples, int filtered_signal_size, int sampling_rate,double lower_pass, double higher_pass);
 int dual_band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int num_samples, int filtered_signal_size, int sampling_rate, double lower_pass_1, double higher_pass_1, double lower_pass_2, double higher_pass_2);
 int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, int sampling_rate,double* output_frequency, double* output_power);
+int power_spectrum_fftw_2d(char* prog_name, double* input_data, int input_size_x, int input_size_y,int sampling_rate, double* output_power);
 
 int band_pass_filter_one_channel(string prog_name, short* channel_data, int num_samples, int m, int sampling_rate, double lower_pass, double higher_pass); // depreciated for nr3 reasons
 int dual_band_pass_filter_one_channel(string prog_name, short* channel_data, int num_samples, int m, int sampling_rate, double lower_pass_1, double higher_pass_1, double lower_pass_2, double higher_pass_2); // depreciated
