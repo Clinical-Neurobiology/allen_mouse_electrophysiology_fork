@@ -337,7 +337,6 @@ int main(int argc, char *argv[])
 
 	  /// for every pair find the cofiring events
 	  one_histo=histo + (data_point*i);
-	  cerr << "calculate histogram " << interval_lines << " " << start_interval_index[0] << " " << end_interval_index[0] << "\n";
 	  crosscorrelation(pair1[i], // cell of interest1
 			   pair2[i], // cell of interest2
 			   clu,  

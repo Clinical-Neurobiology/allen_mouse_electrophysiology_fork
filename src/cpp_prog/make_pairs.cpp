@@ -18,7 +18,6 @@ Date:07.09.2010
 #include <unistd.h> // gnu c library
 #include "libelectro.h"
 #include "../../config.h"
-
 using namespace std;
 /////////////////////////main function ///////////////////////
 int main(int argc, char *argv[])
@@ -28,10 +27,11 @@ int main(int argc, char *argv[])
   int non_opt_arguments; // given by the user
   string prog_name=argv[0];
   bool with_f_opt=false; // flag
-   string cell_file_name_2;
+  bool with_b_opt=false;
+  string cell_file_name_2;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "f:")) != -1)
+  while ((opt=getopt(argc, argv, "f:b")) != -1)
     {
       switch (opt)
 	{
@@ -39,6 +39,11 @@ int main(int argc, char *argv[])
 	  {
 	    with_f_opt=true;
 	    cell_file_name_2=optarg;
+	    break;
+	  }
+	case 'b':
+	  {
+	    with_b_opt=true;
 	    break;
 	  }
 	default : 
@@ -56,6 +61,7 @@ int main(int argc, char *argv[])
       cerr << prog_name
 	   << " [-f <file_cell_list_2>] file_cell_list_1\n";
       cerr <<"option -f, then give a second list of cells, the pairs will be made across files\n";
+      cerr <<"option -b, print reverse pairs also (1-2 and also 2-1)\n";
       cerr << "output: clu1 clu2\n";
       cerr << "number of pairs equals to num_cells*(num_cells-1)/2\n";
       cerr << "you gave:\n";
@@ -65,18 +71,17 @@ int main(int argc, char *argv[])
 	}
 	return (1);
     }
+
   // get the required, non-option arguments
   string cell_file_name_1 = argv[optind];
-
   // to get data form the files
   int* cell_1;
-  int* cell_2;
+  int* cell_2=NULL;
   int* p_1;
   int* p_2;
   int cell_lines_1=0;
   int cell_lines_2=0;
   int num_pairs=0;
-
   // read first file
   if(! file_length(prog_name,cell_file_name_1, cell_lines_1))
     {
@@ -104,7 +109,6 @@ int main(int argc, char *argv[])
 	  return 1;
 	}
     } 
-    
   if (with_f_opt==false)
     {
       num_pairs=num_possible_pairs(cell_lines_1);
@@ -123,7 +127,13 @@ int main(int argc, char *argv[])
     {
       cout << p_1[i] << " " << p_2[i] << '\n';
     }
-  
+  if(with_b_opt)
+    {
+      for (int i = 0 ; i < num_pairs; i++)
+	{
+	  cout << p_2[i] << " " << p_1[i] << '\n';
+	}
+    }
   delete[] cell_1;
   if(with_f_opt)
     {
