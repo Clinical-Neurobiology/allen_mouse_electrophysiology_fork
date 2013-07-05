@@ -27,6 +27,7 @@ int main(int argc, char *argv[])
   bool with_i_opt=false; // flag
   bool with_s_opt=false;
   bool with_d_opt=false;
+  bool with_S_opt=false;
   string interval_file_name;
   double smooth=0;
   double max_rate_distribution=100;
@@ -34,7 +35,7 @@ int main(int argc, char *argv[])
   int num_bins_distribution=10;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "i:s:dm:M:b:")) != -1)
+  while ((opt=getopt(argc, argv, "i:s:dm:M:b:S")) != -1)
     {
       switch (opt)
 	{
@@ -70,6 +71,11 @@ int main(int argc, char *argv[])
 	    num_bins_distribution=atoi(optarg);
 	    break;
  	  }
+	case 'S':
+	  {
+	    with_S_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -92,6 +98,7 @@ int main(int argc, char *argv[])
       cerr <<"option -m, set minimum rate in density distribution of instantaneous firing rate\n";
       cerr <<"option -M, set maximum rate in density distribution of instantaneous firing rate\n";
       cerr <<"option -b, set the number of bins in the density distribution of instantaneous firing rate\n";
+      cerr <<"option -S, work with number of spikes per window instead of firing rates\n";
       cerr <<"file_interval is a list of intervals with one interval per line, two integers seperated by space\n\n";
       cerr << "output: cell1 time_window_ms instantaneous_firing_rate\n\n";
       cerr << "you gave:\n";
@@ -290,13 +297,17 @@ int main(int argc, char *argv[])
 				   number_valid_windows,
 				   res_time_per_window);
  
- // change from spike count to firing rate
- for (int i = 0; i < cell_lines; i++)
-   {
-     ptrd=instantaneous_fr+ (i*number_windows);
-     for(int j =0; j < number_valid_windows; j++)
+ if(with_S_opt==false)
+   {// change from spike count to Hz
+     double to_hz=1000.0/window_size_ms;
+     cerr << to_hz << '\n';
+     for (int i = 0; i < cell_lines; i++)
        {
-	 ptrd[j]=ptrd[j]*(1000/(double)window_size_ms);
+	 ptrd=instantaneous_fr+ (i*number_windows);
+	 for(int j =0; j < number_valid_windows; j++)
+	   {
+	     ptrd[j]=ptrd[j]*to_hz;
+	   }
        }
    }
 
@@ -308,7 +319,6 @@ int main(int argc, char *argv[])
 	 smooth_double_gaussian(prog_name,ptrd, number_valid_windows,smooth, -999);
        }
    }
-
  if(with_d_opt==false)
    {
      for (int i = 0; i < cell_lines; i++)
@@ -317,7 +327,7 @@ int main(int argc, char *argv[])
 	 ptri=res_time_per_window+(i*number_windows);
 	 for(int j =0; j < number_valid_windows; j++)
 	   {
-	     cout << cells[i] << " " << (double)ptri[j]/res_sampling_rate << " " <<  ptrd[j] << '\n';
+	     cout << cells[i] << " " << (double)ptri[j]/(double)res_sampling_rate << " " <<  ptrd[j] << '\n';
 	   }
        }
    }

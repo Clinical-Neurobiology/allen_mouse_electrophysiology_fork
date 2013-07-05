@@ -1,0 +1,29 @@
+#! /bin/sh
+# GOAL: make a table for R
+#  
+
+if [ "$#" != "4" ]
+then
+    echo "$0 need sessions_file extension output_file_name header_string" >&2
+    exit 1
+fi
+ext=$2
+ofile=$3
+header=$4
+
+# # copy the results ko
+copy_session_files -r $1 $ext
+cd results
+nf_header=`echo $header | awk '{print NF}'`
+echo $header > $ofile
+cat *.$ext >> $ofile
+for file in `ls *.$ext`
+do
+    len=`cat $ofile | awk '{if(NF!='$nf_header')print $0}'`
+    if [ "$len" != "" ]
+    then
+	echo "Number of columns in $file is not the same as header file ($nf_header)"
+	head $file
+    fi
+done
+rm *.$ext
