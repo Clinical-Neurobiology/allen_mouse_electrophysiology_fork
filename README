@@ -15,3 +15,6 @@ yum install autoconf
 yum install automake
 
 To install: ./autogen.sh;./configure; make; su -; make install
+
+If you are using an old version of Gnu/Linux operating system, you 
+might need to install a more recent versions of autoconf and automake.
