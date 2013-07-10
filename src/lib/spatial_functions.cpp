@@ -4269,11 +4269,6 @@ bool print_map_for_gridness(string prog_name,
   return true;
 }
 double information_score(string prog_name,
-			 int clu_id,
-			 int* res,
-			 int* clu,
-			 double* x_spike,
-			 int res_lines,
 			 double* fr_map,
 			 double* occ_map,
 			 int map_size)
@@ -4284,44 +4279,38 @@ double information_score(string prog_name,
   double information_score=0;
   double total_occupancy=0;
   double* occupancy_probability;
-  int num_valid_spikes =0;
   double info_j;
   double info_h;
   double global_fr;
-
   occupancy_probability = new double[map_size];
-
-  // get a map with occupancy probability
+  // sum occupancy map to create occupancy probability
   for (int i = 0; i < map_size; i++)
     {
-      if (occ_map[i]==-1.0)
+      if (occ_map[i]!=-1.0)
 	{
-	  occupancy_probability[i]=-1.0;
-	}
-      else
-	{
-	  occupancy_probability[i]=occ_map[i];
-	  total_occupancy = total_occupancy + occ_map[i];
+	  total_occupancy += occ_map[i];
 	} 
     }
   for (int i = 0; i < map_size; i++)
     {
       if (occ_map[i] != -1.0)
 	{
-	  occupancy_probability[i] = occupancy_probability[i]/ total_occupancy;
+	  occupancy_probability[i] = occ_map[i]/ total_occupancy;
   	} 
     }
-  for (int i = 0; i < res_lines; i++)
-    {
-      if (clu[i]==clu_id && x_spike[i]!= -1.0)
-	{
-	  num_valid_spikes++;
-	}
-    }
-  global_fr = num_valid_spikes/total_occupancy*1000;
+  // calculate mean firing rate 
+  global_fr=0;
   for (int i = 0; i < map_size; i++)
     {
-      if(occupancy_probability[i] != -1.0 && fr_map[i] !=-1.0)
+      if (occ_map[i] != -1.0)
+	{
+	  global_fr+=fr_map[i]*occupancy_probability[i];
+	}
+    }
+  // information score formula
+  for (int i = 0; i < map_size; i++)
+    {
+      if(occ_map[i] != -1.0 && fr_map[i] !=-1.0)
 	{
 	  if (fr_map[i] == 0)
 	    {
@@ -4333,7 +4322,7 @@ double information_score(string prog_name,
 	      info_j = occupancy_probability[i]*fr_map[i]/global_fr;
 	      info_h = log2(fr_map[i]/global_fr);
 	    }
-	  information_score = information_score + (info_j*info_h);
+	  information_score += info_j*info_h;
 	}
     }
   delete[] occupancy_probability;

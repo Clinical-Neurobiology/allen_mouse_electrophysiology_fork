@@ -786,11 +786,6 @@ int main(int argc, char *argv[])
 	      // use a pointer to place give the address for each cell
 	      one_place_map=all_place_maps + (i*total_bins);
 	      info_score[i]=information_score (prog_name,
-					       target_cell,
-					       res, 
-					       clu,
-					       x_spike,
-					       res_lines,
 					       one_place_map,
 					       occ_map,
 					       total_bins);
@@ -872,11 +867,6 @@ int main(int argc, char *argv[])
 		{
 		  one_place_map=all_place_maps + (i *total_bins);
 		  information_score_shuffling[i]=information_score (prog_name,
-								    target_cell,
-								    res, 
-								    clu,
-								    x_spike,
-								    res_lines,
 								    one_place_map,
 								    occ_map,
 								    total_bins);

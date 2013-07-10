@@ -378,7 +378,7 @@ bool print_rotated_maps_for_correlation(string prog_name, int target_cell,double
 double gridness_score(string prog_name, double* one_auto_map,int auto_num_bins_x, int auto_num_bins_y, double pixels_per_bin, int number_fields_to_detect, int min_num_bins_per_field, double field_threshold, int rotation_degrees, double invalid);
 double gridness_score_all_place_map(string prog_name,double* one_place_map,int num_bins_x,int num_bins_y,double invalid);
 bool print_map_for_gridness(string prog_name, int target_cell, double* one_auto_map, int auto_num_bins_x, int auto_num_bins_y, double pixels_per_bin, int number_fields_to_detect, int min_num_bins_per_field, double field_threshold,  double invalid);
-double information_score(string prog_name,int clu_id,int* res, int* clu,double* x_spike,int res_lines,double* fr_map, double* occ_map, int map_size);
+double information_score(string prog_name, double* fr_map, double* occ_map, int map_size);
 double sparsity_score(string prog_name, double* fr_map, double* occ_map, int map_size);
 int num_passes_in_field(double* one_field,int num_x_bins,int num_y_bins,double pixels_per_bin_x,double pixels_per_bin_y,double* whl_x,double* whl_y,int whl_lines,int res_sampling_rate,int res_per_whl,int min_pass_duration_ms,int min_pass_exit_time_ms,double invalid);
 void pass_in_field_entry_exit_time(double* one_field, int num_x_bins, int num_y_bins, double pixels_per_bin_x, double pixels_per_bin_y, double* whl_x, double* whl_y, int whl_lines, int* entry, int* exit, int res_sampling_rate, int res_per_whl, int min_pass_duration_ms, int min_pass_exit_time_ms, double invalid);
