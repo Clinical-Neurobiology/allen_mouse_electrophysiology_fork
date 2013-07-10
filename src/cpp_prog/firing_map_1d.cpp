@@ -468,11 +468,6 @@ int main(int argc, char *argv[])
 	  cout << target_cell 
 	       << " " 
 	       << information_score (prog_name,
-				     target_cell,
-				     res,
-				     clu,
-				     x_spike,
-				     res_lines,
 				     one_place_field,
 				     occ_map,
 				     total_bins) << " "
