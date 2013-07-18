@@ -1,0 +1,36 @@
+#! /bin/sh
+######################################################
+####     program to `echo $name of program`      #####
+######################################################
+if [ $# != "1" ]
+    then
+    echo "$0 needs 1 arg which are filebase of recording day" >&2
+    exit 1
+fi
+
+## check that the files are there
+for file in $1.par
+do
+    if [ ! -e $file ] 
+    then
+	echo "$0 needs $file" >&2
+	exit 1
+    fi
+done
+
+
+micro_sec=`cat $1.par | head -n 2 | tail -n 1 | cut -d " " -f 1`
+if [ "$micro_sec" = "42" ]
+then
+    echo 24000
+fi
+if [ "$micro_sec" = "50" ]
+then
+    echo 20000
+fi
+if [ "$micro_sec" != "42" ] && [ "$micro_sec" != "50" ]
+then
+    echo "$0 found a weird sampling rate" >&2
+    echo "If I were you, I would check the second line, first column of the par file" >&2
+    exit
+fi
