@@ -13,7 +13,7 @@
 # as root do crontab -e
 # add
 # #mh hd dm my dw command
-# 0  * * *   /software/electrophys/early_processing_b
+# 0  * * *   /usr/local/bin/early_processing_b
 #
 # if doesn't run as root from the computer, read next line
 # make sure root from a remote computer can modify $summary_file and $status_file (chmod o+wr file)
@@ -21,7 +21,7 @@
 
 
 ## set the path so that it can run our program
-PATH="$PATH:/software/kevin:/software/KlustaKwik:/software/jozsef/fproc:/software/jozsef/sps:/software/jozsef/anal"
+PATH="$PATH:/software/kevin:/software/KlustaKwik:/software/jozsef/fproc:/software/jozsef/sps:/software/jozsef/anal:/software/electrophys/bin"
 ## file with the session list
 session_list="/data/processing/sessions_to_early_process"
 ## file with output
@@ -33,8 +33,30 @@ ip_file="/data/processing/early_processing_ip"
 drive_file="/data/processing/early_processing_drives"
 min_working_ip_per_process="6"
 user_id="kevin"
-current_ip=`/sbin/ifconfig  | grep 'inet addr:'| grep -v '127.0.0.1' | cut -d ":" -f 2 | awk '{ print $1}' | head -n 1 |  nslookup | grep name | awk '{print $NF}' | sed 's/.$//g'`
 local_log_file="/tmp/early_processing_log"
+
+
+### get the ip of that computer
+if [ -e /usr/sbin/ip ] 
+then
+    echo "$0 $1 $2, using /usr/sbin/ip to get ip`date`">&2
+    ip_num=`/usr/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
+elif [ -e /sbin/ip ]
+then
+    echo "$0 $1 $2, using /sbin/ip to get ip `date`">&2
+    ip_num=`/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
+else
+    echo "$0 $1 $2, using ifconfig to get ip `date`">&2
+    ip_num=`/sbin/ifconfig  | grep 'inet addr:'| grep -v '127.0.0.1' | cut -d: -f2 | awk '{ print $1}' | head -n 1`
+fi
+current_ip=`nslookup $ip_num | grep -v "^>"  | grep "name"  | awk '{print $NF}' | sed 's/.$//g'`
+echo "$0 ip_num: $ip_num current_ip: $current_ip">&2
+
+if [ -z "$current_ip" ] 
+then
+    echo "$0 Problem getting the ip address: $current_ip, `date`" >&2
+    exit 1
+fi
 
 
 #####################################
@@ -107,7 +129,6 @@ chown kevin $status_file
 chgrp data $status_file
 chmod g+wr $status_file
 chmod o+wr $status_file
-
 
 
 ######################################
