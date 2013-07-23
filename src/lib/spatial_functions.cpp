@@ -5091,7 +5091,7 @@ int identify_border_pixels_in_occupancy_map(double* occ_map, int num_bins_x, int
   
   while(find_border_starting_point(occ_map, num_bins_x, num_bins_y,border_map,border_x,border_y,num_bins_border))
     {
-      // recursive algorhythm! Inspired by conversation with Jozsef and Catherine in Vienna
+      //recursive algorhythm! Inspired by conversation with Jozsef and Catherine in Vienna
       find_an_adjacent_border_pixel(occ_map, num_bins_x, num_bins_y,border_map,border_x,border_y,num_bins_border);
     }
   return 0;
@@ -5104,7 +5104,6 @@ int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,i
 	{
 	  if (x!=0&&x!=num_bins_x-1&&y!=0&&y!=num_bins_y-1)
 	    {  
-	      
 	      // a starting point could be a valid pixel, with 3 non visited pixels on right, and none on the left, or reverse
 	      if((border_map[((x)*num_bins_y)+y]!=1 &&
 		  occ_map[((x)*num_bins_y)+y]!=-1 &&
@@ -5174,32 +5173,26 @@ int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,i
 
 int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border)
 {
-  // look for a pixels around the last added pixel that could be a border
+  // look for a pixels around the last added pixel that could be a border, in the 9 pixels around it
   for (int x = border_x[num_bins_border-1]-1;x<=border_x[num_bins_border-1]+1;x++)
     {
       for (int y = border_y[num_bins_border-1]-1;y<=border_y[num_bins_border-1]+1;y++)
 	{
-	
-	  if(((x>0 && x<num_bins_x-1 && border_map[((x)*num_bins_y)+y]!=1 && occ_map[((x)*num_bins_y)+y]!=-1) &&
-	     ((occ_map[((x-1)*num_bins_y)+y]==-1 ||
-	       occ_map[((x+1)*num_bins_y)+y]==-1) ||
-	      (occ_map[((x-1)*num_bins_y)+y]==-1 ||
-	       occ_map[((x+1)*num_bins_y)+y]==-1)))
-	     ||
-	     (y>0 && y<num_bins_x-1 && border_map[((x)*num_bins_y)+y]!=1 && occ_map[((x)*num_bins_y)+y]!=-1) &&
-	     (
-	      (occ_map[((x)*num_bins_y)+y-1]==-1 ||
-	       occ_map[((x)*num_bins_y)+y+1]==-1) ||
-	      (occ_map[((x)*num_bins_y)+y-1]==-1 ||
-	       occ_map[((x)*num_bins_y)+y+1]==-1))
-	     )
+	  if(
+	     ((x>0 && x<num_bins_x-1 && border_map[((x)*num_bins_y)+y]!=1 && occ_map[((x)*num_bins_y)+y]!=-1&&y<num_bins_y) // valid pixel not already border
+	      &&
+	      (occ_map[((x-1)*num_bins_y)+y]==-1 || occ_map[((x+1)*num_bins_y)+y]==-1))
+	     || 
+	     ((y>0 && y<num_bins_y-1 && border_map[((x)*num_bins_y)+y]!=1 && occ_map[((x)*num_bins_y)+y]!=-1&&x<num_bins_x) 
+	      &&
+	      (occ_map[(x*num_bins_y)+y-1]==-1 || occ_map[(x*num_bins_y)+y+1]==-1)))
 	    {
+	      assert((x*num_bins_y)+y< num_bins_x*num_bins_y);
 	      border_map[(x*num_bins_y)+y]=1;
 	      border_x[num_bins_border]=x;
 	      border_y[num_bins_border]=y;
 	      num_bins_border++;
-	      find_an_adjacent_border_pixel(occ_map,num_bins_x,num_bins_y,border_map,border_x,border_y,num_bins_border);
-	      // recursive search
+	      find_an_adjacent_border_pixel(occ_map,num_bins_x,num_bins_y,border_map,border_x,border_y,num_bins_border);// recursive search
 	      return 1;
 	    }
 	}
