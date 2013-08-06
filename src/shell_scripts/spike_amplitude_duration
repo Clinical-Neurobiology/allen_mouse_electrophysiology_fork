@@ -44,7 +44,7 @@ then
     exit 1
 fi
 seq 2 $num_cells > /tmp/clu_list.$$
-kev_clu_to_tetrode $1 /tmp/clu_list.$$ | cut -d " " -f 1 > /tmp/tetrode_list.$$
+clu_to_tetrode $1 /tmp/clu_list.$$ | cut -d " " -f 1 > /tmp/tetrode_list.$$
 if [ ! -s /tmp/tetrode_list.$$ ]
 then
     echo "$0, problem finding the clu number per tetrode">&2

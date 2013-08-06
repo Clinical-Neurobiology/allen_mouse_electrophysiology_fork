@@ -1,0 +1,48 @@
+#! /bin/sh
+######################################################
+####     program to `echo $name of program`      #####
+######################################################
+#Notes on the amplification of Axona and Alpha/Omega-kacq systems
+#
+#On Axona system, the test_rat gives 1kH waves of about 650 uV peak to peak. 
+#The factor to divide the .dat files from which gaves that amplitude is 13.107. This came from a formula given by Jim Donnet. I assume that this is correct 
+#
+#I have fed the signal from the test_rat into the Alpha-Omega amplifier (x1000) and recorded using kacq and a range of -5V to 5V. If I divide the data in the .dat files by 7, then I get a 1kH wave of the same amplitude as that of axona divided by 13.107.
+
+
+
+if [ $# != "1" ]
+    then
+    echo "$0 needs 1 arg which are filebase of recording day" >&2
+    exit 1
+fi
+
+## check that the files are there
+for file in $1.par
+do
+    if [ ! -e $file ] 
+    then
+	echo "$0 needs $file" >&2
+	exit 1
+    fi
+done
+
+micro_sec=`cat $1.par | head -n 2 | tail -n 1 | cut -d " " -f 1`
+if [ "$micro_sec" = "42" ]
+then
+    # (value * 1500000)/(gain*32768)
+    # we know that from Jim Donnet
+    echo 13.107
+fi
+if [ "$micro_sec" = "50" ]
+then
+    ## calculated from the test_rat with kacq recording system
+    ## use a factor so that kacq and axona have the same scale
+    echo 7.00
+fi
+if [ "$micro_sec" != "42" ] && [ "$micro_sec" != "50" ]
+then
+    echo "$0 found a weird sampling rate" >&2
+    echo "If I were you, I would check the second line, first column of the par file" >&2
+    exit
+fi

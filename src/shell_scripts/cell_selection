@@ -125,7 +125,7 @@ if [ "$cflag" = "" ] && [ "$rflag" = "" ]
 then ## select based on cell type and region
     num_cell_total=`cat $1.clu | head -n 1`
     seq 2 $num_cell_total > /var/tmp/list.$$
-    kev_clu_to_tetrode $1 /var/tmp/list.$$ | cut -d " " -f 1 > /var/tmp/tet.$$
+    clu_to_tetrode $1 /var/tmp/list.$$ | cut -d " " -f 1 > /var/tmp/tet.$$
     paste -d " " /var/tmp/tet.$$ /var/tmp/list.$$ $1.$xval  > /var/tmp/tet_clu_type.$$
     num_tetrodes_total=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
     seq 1 $num_tetrodes_total > /var/tmp/tetrode.$$
@@ -167,7 +167,7 @@ if [ "$rflag" = "1" ]
 then ## select based on region
     num_cell_total=`cat $1.clu | head -n 1`
     seq 2 $num_cell_total > /var/tmp/list.$$
-    kev_clu_to_tetrode $1 /var/tmp/list.$$ | cut -d " " -f 1 > /var/tmp/tet.$$
+    clu_to_tetrode $1 /var/tmp/list.$$ | cut -d " " -f 1 > /var/tmp/tet.$$
     paste -d " " /var/tmp/tet.$$ /var/tmp/list.$$ $1.$xval > /var/tmp/tet_clu_type.$$
     num_tetrodes_total=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
     seq 1 $num_tetrodes_total > /var/tmp/tetrode.$$
