@@ -19,9 +19,6 @@
 # make sure root from a remote computer can modify $summary_file and $status_file (chmod o+wr file)
 # if the summary file is not writable, then you will not see the error message in the summary file!!
 
-
-## set the path so that it can run our program
-PATH="$PATH:/software/kevin:/software/KlustaKwik:/software/jozsef/fproc:/software/jozsef/sps:/software/jozsef/anal:/software/electrophys/bin"
 ## file with the session list
 session_list="/data/processing/sessions_to_early_process"
 ## file with output
@@ -97,6 +94,19 @@ then
     exit 0
 fi
 
+#########################################################
+## drive on the current machine used to early_process ###
+#########################################################
+cat $drive_file | grep "^$current_ip " | cut -d " " -f 2 >> /tmp/local_drives.$$
+if [ ! -s /tmp/local_drives.$$ ] 
+then
+    echo "$0, $current_ip, no local drive found in $drive_file" >> $summary_file
+    exit 0
+fi
+echo "$0 $current_ip, local drive are:" >> $summary_file
+cat /tmp/local_drives.$$ | awk '{print "'$current_ip'",$1}'>> $summary_file
+
+
 #########################################
 ## check if we have enough ip addresses to run KlustaKwik      ###
 #########################################
@@ -130,13 +140,6 @@ chgrp data $status_file
 chmod g+wr $status_file
 chmod o+wr $status_file
 
-
-######################################
-## drive on the current machine used to early_process ###
-######################################
-cat $drive_file | grep "^$current_ip " | cut -d " " -f 2 >> /tmp/local_drives.$$
-echo "$0 $current_ip, local drive are:" >> $summary_file
-cat /tmp/local_drives.$$ >> $summary_file
 
 
 #####################################
