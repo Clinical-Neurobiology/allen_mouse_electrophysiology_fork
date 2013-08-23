@@ -77,8 +77,8 @@ do
 ##	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -v | awk '{print '$wire',$0}'
 ##	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -n -t > /tmp/wave.$wire.$$
     done  > /tmp/wire.data.$$
-    ## find the wire with highest amplitude
-    max_amplitude=`cat /tmp/wire.data.$$ | cut -d " " -f 2 | stats max`
+    ## find the wire with lowest amplitude
+    max_amplitude=`cat /tmp/wire.data.$$ | cut -d " " -f 2 | stats min`
     wire=`cat /tmp/wire.data.$$ | awk '{if ($2=='$max_amplitude') print $1}'`
     ## make a file with the wave form in the session directory
     mv /tmp/wave.$wire.$$ $1.wave_form.$clu
