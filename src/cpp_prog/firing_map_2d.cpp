@@ -1259,7 +1259,7 @@ int main(int argc, char *argv[])
       delete[] distance_spike;
     }
   
-  if(with_j_opt==true||with_k_opt==true)// border code
+  if(with_j_opt==true || with_k_opt==true)// border code
     {
       // 1 identify the borders in the occupancy map
       border_map = new int[total_bins]; // map
@@ -1289,6 +1289,7 @@ int main(int argc, char *argv[])
 		}
 	    }
 	}
+      
       if(with_k_opt)
 	{ // get the border score for each cell
 	  // for each valid pixel in occ_map, find the closest distance to a border pixel, get the largest closest distance

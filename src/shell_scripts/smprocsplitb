@@ -27,6 +27,3 @@ for j in `cat list_of_session_name`
 do
     spnmergeclub $j
 done
-
-
-
