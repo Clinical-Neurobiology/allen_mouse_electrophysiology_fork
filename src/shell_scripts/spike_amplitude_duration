@@ -30,9 +30,10 @@ high_filter=5000
 sampling_rate_res=`get_sampling_rate_dat $1`
 divisor_to_microvolt=`get_divisor_to_microvolt $1`
 ext=spike_amplitude_duration
-# also create $1.wave_form.$clu # for each cluster
 
-rm -f $1.$ext
+# also create $1.wave_form.$clu and $1.wave_form_all.$clu # for each cluster
+
+rm -f $1.$ext $1.wave_form_all.*
 
 ## get the list of dat files
 cat $1.par | grep ^[a-Z] | awk '{print $1".dat"}' > /tmp/dat_files.$$
@@ -68,20 +69,21 @@ do
     do
 	channel_no=`cat /tmp/tetrode_line.$$ | cut -d " " -f $((1+wire))`
 	## print wave form information (amplitude, duration)
-	echo 
 	## use bandpass filter to calculate the amplitude and duration of spike waveform
 	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -v | awk '{print '$wire',$0}'
 	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -t > /tmp/wave.$wire.$$
-
+	cat /tmp/wave.$wire.$$ | awk '{print '$wire',$0}' >> $1.wave_form_all.$clu
 	## don't use bandpass filter to show the spike waveform, but normalize so that mean is 0
-##	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -v | awk '{print '$wire',$0}'
-##	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -n -t > /tmp/wave.$wire.$$
+        ##wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -v | awk '{print '$wire',$0}'
+        ##wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -n -t > /tmp/wave.$wire.$$
     done  > /tmp/wire.data.$$
-    ## find the wire with lowest amplitude
+    
+    # find the wire with largest amplitude, from the wave_form -v calculation
     max_amplitude=`cat /tmp/wire.data.$$ | cut -d " " -f 2 | stats max`
     wire=`cat /tmp/wire.data.$$ | awk '{if ($2=='$max_amplitude') print $1}'`
-    ## make a file with the wave form in the session directory
+    ## make a file with the wave form on the wire with the largest amplitude
     mv /tmp/wave.$wire.$$ $1.wave_form.$clu
+    ## make a file with the wave form data on wire with largest amplitude
     cat /tmp/wire.data.$$ | grep "^$wire " | awk '{print $2,$3,$4,$5,$6,$7,$8,$9,$10}'
 done  > $1.$ext
 
