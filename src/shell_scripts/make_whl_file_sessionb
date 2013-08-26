@@ -48,8 +48,8 @@ echo "recording time: `echo $samples_in_dat | awk '{print $1/'$sampling_rate'}'`
 create_spots_file $1.trk > $1.spots
 
 ### check if some values are clearly out of range ###
-max_x=`cat $1.spots | cut -d " " -f 1 | awk '$0>x{x=$0};END{print x}'`
-max_y=`cat $1.spots | cut -d " " -f 2 | awk '$0>x{x=$0};END{print x}'`
+max_x=`cat $1.spots | awk 'BEGIN{x=0}{if($1>x)x=$1}END{print x}'`
+max_y=`cat $1.spots | awk 'BEGIN{x=0}{if($2>x)x=$2}END{print x}'`
 if [ "$max_x" -gt "1000" ]
 then
     echo "x value out of range in $1.spots" >&2
