@@ -1587,13 +1587,14 @@ void spike_rank_in_burst(int* clu, int* res, int res_lines, int* rank, int burst
     }
   return;
 }
-int jitter_first_spike_per_cell(string prog_name, int* cells,int cell_lines,int* clu, int* res,int res_lines,int* events,int events_lines,int event_duration_res,int* start_interval,int* end_interval, int interval_lines, double* jitter_first_spike, int* number_first_spikes, double* latency_first_spike)
+int jitter_first_spike_per_cell(string prog_name, int* cells,int cell_lines,int* clu, int* res,int res_lines,int* events,int events_lines,int event_duration_res,int* start_interval,int* end_interval, int interval_lines, double* jitter_first_spike, int* number_first_spikes, double* latency_first_spike,double* proportion_events_with_spike)
 {
 
   // assumes that events are chronologically arranged
 
   double* first_spike_time;
   int num_first_spikes;
+  int num_valid_events=0;
   bool* is_within;
   int last_res_index;
   first_spike_time = new double[events_lines];
@@ -1608,6 +1609,7 @@ int jitter_first_spike_per_cell(string prog_name, int* cells,int cell_lines,int*
 	  if(events[i]>=start_interval[j]&&events[i]<=end_interval[j])
 	    {
 	      is_within[i]=true;
+	      num_valid_events++;
 	    }
 	}
     }
@@ -1637,8 +1639,8 @@ int jitter_first_spike_per_cell(string prog_name, int* cells,int cell_lines,int*
       jitter_first_spike[i]=standard_deviation(num_first_spikes,first_spike_time,-1.0);
       latency_first_spike[i]=mean(num_first_spikes,first_spike_time,-1.0);
       number_first_spikes[i]=num_first_spikes;
+      proportion_events_with_spike[i]=(double)num_first_spikes/(double)num_valid_events;
     }
-  
   delete[] first_spike_time;
   delete[] is_within;
   return 0;

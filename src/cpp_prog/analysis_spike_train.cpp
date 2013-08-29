@@ -122,6 +122,7 @@ int main(int argc, char *argv[])
    double* jitter_first_spike;
    int* number_first_spikes;
    double* latency_first_spike;
+   double* proportion_events_with_spike;
   /////////////////////////////////////////////
   //////////////// read the res file//////////
   /////////////////////////////////////////////
@@ -284,6 +285,7 @@ int main(int argc, char *argv[])
   jitter_first_spike = new double[cell_lines];
   number_first_spikes = new int[cell_lines];
   latency_first_spike = new double[cell_lines];
+  proportion_events_with_spike = new double[cell_lines];
   if(jitter_first_spike_per_cell(prog_name,
 				 cells,
 				 cell_lines,
@@ -298,7 +300,8 @@ int main(int argc, char *argv[])
 				 interval_lines,
 				 jitter_first_spike,
 				 number_first_spikes,
-				 latency_first_spike)==1)
+				 latency_first_spike,
+				 proportion_events_with_spike)==1)
  	{
 	  cerr << prog_name << ": problem in jitter_first_spike_per_cell()\n";
 	  delete[] res;
@@ -312,12 +315,13 @@ int main(int argc, char *argv[])
 	  delete[] jitter_first_spike;
 	  delete[] number_first_spikes;
 	  delete[] latency_first_spike;
+	  delete[] proportion_events_with_spike;
 	  return 1;
  	}
 
   for(int i = 0 ; i < cell_lines;i++)
     {
-      cout << cells[i] << " " << latency_first_spike[i]/sampling_rate*1000 << " " << jitter_first_spike[i]/sampling_rate*1000 << " "  << number_first_spikes[i] << "\n";
+      cout << cells[i] << " " << latency_first_spike[i]/sampling_rate*1000 << " " << jitter_first_spike[i]/sampling_rate*1000 << " "  << number_first_spikes[i] << " " << proportion_events_with_spike[i] <<  "\n";
     }
 
    delete[] res;
@@ -331,5 +335,6 @@ int main(int argc, char *argv[])
    delete[] jitter_first_spike;
    delete[] number_first_spikes;
    delete[] latency_first_spike;
+   delete[] proportion_events_with_spike;
    return 0;
 }
