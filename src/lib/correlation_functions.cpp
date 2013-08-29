@@ -1587,3 +1587,59 @@ void spike_rank_in_burst(int* clu, int* res, int res_lines, int* rank, int burst
     }
   return;
 }
+int jitter_first_spike_per_cell(string prog_name, int* cells,int cell_lines,int* clu, int* res,int res_lines,int* events,int events_lines,int event_duration_res,int* start_interval,int* end_interval, int interval_lines, double* jitter_first_spike, int* number_first_spikes, double* latency_first_spike)
+{
+
+  // assumes that events are chronologically arranged
+
+  double* first_spike_time;
+  int num_first_spikes;
+  bool* is_within;
+  int last_res_index;
+  first_spike_time = new double[events_lines];
+  is_within = new bool[events_lines];
+
+  // check which events are within the interval
+  for(int i = 0; i < events_lines;i++)
+    {
+      is_within[i]=false;
+      for(int j=0; j < interval_lines; j++)
+	{
+	  if(events[i]>=start_interval[j]&&events[i]<=end_interval[j])
+	    {
+	      is_within[i]=true;
+	    }
+	}
+    }
+  
+  for(int i = 0; i < cell_lines; i++)
+    {
+      num_first_spikes=0;
+      last_res_index=0;
+      for(int j = 0; j < events_lines;j++)
+	{
+	  if(is_within[j]==true) // this event was within the interval
+	    {
+	      // check if there is a spike of the neuron in the event
+	      for(int k = last_res_index; k < res_lines; k++)
+		{
+		  if(clu[k]==cells[i]&&res[k]>events[j]&&res[k]<events[j]+event_duration_res)
+		    {
+		      first_spike_time[num_first_spikes]=res[k]-events[j];
+		      num_first_spikes++;
+		      last_res_index=k;
+		      k=res_lines;
+		    }
+		}
+	    }
+	}
+      
+      jitter_first_spike[i]=standard_deviation(num_first_spikes,first_spike_time,-1.0);
+      latency_first_spike[i]=mean(num_first_spikes,first_spike_time,-1.0);
+      number_first_spikes[i]=num_first_spikes;
+    }
+  
+  delete[] first_spike_time;
+  delete[] is_within;
+  return 0;
+}
