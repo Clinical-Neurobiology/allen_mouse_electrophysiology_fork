@@ -1029,6 +1029,113 @@ int cross_correlation_events(string prog_name,
   delete[] res_mod;
   return 0;
 }
+int cross_correlation_events_first_spike(string prog_name,
+					 int* cells,
+					 int cell_lines,
+					 int* clu,  
+					 int* res, 
+					 int res_lines,
+					 int* events,
+					 int events_lines,
+					 double* histo, // pointer to all histograms
+					 int histo_size, // one histo size
+					 int window_size, // size of the window_size in res value
+					 int* start_interval_index, 
+					 int* end_interval_index, 
+					 int interval_lines) 
+{
+  /* make crosscorrelation histograms for a list of cells, 
+     only use the first spike in each event
+     
+     in this function, the spikes in the first half of the events are not
+     considered
+
+*/
+
+  int* start_events_index;
+  int* end_events_index;
+  int* start_events;
+  int* end_events;
+  double* one_histo;
+  int* res_mod; // modified
+  int time_diff;
+  int index;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (max-min)/(double)histo_size; // bin_size
+  // get the res_index for beginning and end of the events windows
+  start_events = new int[events_lines];
+  end_events = new int[events_lines];
+  start_events_index = new int[events_lines];
+  end_events_index = new int[events_lines];
+  res_mod = new int[res_lines];
+  // copy res into res_mod
+  for (int i = 0; i < res_lines; i++)
+    {
+      res_mod[i]=res[i];
+    }
+
+  // set the res value outside the interval_index to -1 
+  // done so we dont care about these spikes outside intervals
+  if (set_res_outside_interval_to_minus_one(interval_lines, start_interval_index,end_interval_index,res_lines, res_mod)==false)
+    {
+      cerr << prog_name << "problem with set_res_outside_interval_to_minus_one() in cross_correlation_events\n";
+      return 1; 	
+    }
+  // calculate the beginning and end of event windows
+  for (int i = 0; i < events_lines; i++)
+    {
+      start_events[i]=events[i]; // changed so to consider only spike after the mid of interval
+      end_events[i]=events[i]+window_size/2;
+    }
+
+  // get the index for the event windows
+  if (res_index_for_intervals(prog_name, 
+			      events_lines,
+			      start_events,
+			      end_events, 
+			      res_lines, 
+			      res,
+			      start_events_index,
+			      end_events_index)==false)
+    {return 1;}
+
+  // set histo to 0
+  for (int i = 0; i < cell_lines; i++)
+    {
+      one_histo=histo+(histo_size*i);
+      for (int j = 0 ; j < histo_size; j++)
+	{
+	  one_histo[j]=0;
+	}
+    }
+  /// for each event
+  for(int inter = 0; inter < events_lines; inter++) 
+    {
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  one_histo=histo+(histo_size*i);
+	  for (int j = start_events_index[inter]; j <= end_events_index[inter]; j++) // for every spikes within events
+	    {
+	      // if cell of interest fires, and the res value is within intervals of interest (not -1)
+	      if (clu[j] == cells[i]&& res_mod[j]!=-1)
+		{
+		  time_diff = res[j] - events[inter];
+		  index = (int)(time_diff/interval+histo_size/2);
+		  assert (index >= 0 && index < histo_size);
+		  one_histo[index]++;
+		  j=end_events_index[inter]; // end the loop at first spike
+		}
+	    }
+	}
+    }
+  delete[] start_events_index;
+  delete[] end_events_index;
+  delete[] start_events;
+  delete[] end_events;
+  delete[] res_mod;
+  return 0;
+}
 int cross_correlation_events_firing_rate(string prog_name,
 					 int* cells,
 					 int cell_lines,

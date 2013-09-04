@@ -32,6 +32,7 @@ int main(int argc, char *argv[])
   bool with_s_opt=false;
   bool with_f_opt=false;
   bool with_i_opt=false; 
+  bool with_F_opt=false;
   bool with_m_opt=false;
   int sampling_rate=20000;
   double smooth=0;
@@ -40,7 +41,7 @@ int main(int argc, char *argv[])
   int opt; // to get the option
   
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "i:c:s:fm:")) != -1)
+  while ((opt=getopt(argc, argv, "i:c:s:fm:F")) != -1)
     {
       switch (opt)
 	{
@@ -65,6 +66,11 @@ int main(int argc, char *argv[])
 	case 'f':
 	  {
 	    with_f_opt=true;
+	    break;
+	  }
+	case 'F':
+	  {
+	    with_F_opt=true;
 	    break;
 	  }
 	case 'i':
@@ -94,6 +100,7 @@ int main(int argc, char *argv[])
       cerr <<"Option -m, then give the smoothing factor (standard deviation of kernel\n";
       cerr <<"Option -f, print the firing rate instead of count, need to be used with -s opt\n";
       cerr <<"Option -i, then give intervals of time to work with\n";
+      cerr <<"Option -F, only consider the first spike in each event\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr << "output: cellno time count\n\n";
       cerr << "you gave:\n";
@@ -338,9 +345,8 @@ int main(int argc, char *argv[])
   /////////////////////////////////////////////////
   /// for all the cells get the perievent graph ///
   /////////////////////////////////////////////////
-  if (with_f_opt==false)
+  if (with_f_opt==false&&with_F_opt==false)
     {
-
       if (cross_correlation_events(prog_name,
 				   cells,
 				   cell_lines,
@@ -364,8 +370,8 @@ int main(int argc, char *argv[])
 	  delete[] histo;
 	  return 1;
 	}
-	  }
-  if (with_f_opt==true)
+    }
+  if (with_f_opt==true&&with_F_opt==false)
     {
       if(cross_correlation_events_firing_rate(prog_name,
 					      cells,
@@ -394,6 +400,34 @@ int main(int argc, char *argv[])
 	  return 1;
 	} 
     }
+  if(with_F_opt)
+    { // only consider first spikes in the second half of time window
+      if(cross_correlation_events_first_spike(prog_name,
+				   cells,
+				   cell_lines,
+				   clu,  
+				   res,
+				   res_lines,
+				   events,
+				   events_lines,
+				   histo, // pointer to the histograms
+				   data_point, // histo_size(one_histo size)
+				   window_size_res,
+				   start_interval_index,
+				   end_interval_index,
+				   interval_lines)==1) // size of the window in res value
+	{
+	  cerr << prog_name << ": problem in cross_correlation_events()\n";
+	  delete[] res;
+	  delete[] clu;
+	  delete[] events;
+	  delete[] cells;
+	  delete[] histo;
+	  return 1;
+	}
+    }
+
+  
   for (int i = 0; i < cell_lines; i++)
     {
       one_histo=histo+(data_point*i);
