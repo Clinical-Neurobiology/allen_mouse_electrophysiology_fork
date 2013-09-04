@@ -310,6 +310,7 @@ void probability_crosscorrelation_rank(int clu_no1, int clu_no2, int* clu, int* 
 void spike_rank_in_burst(int* clu, int* res, int res_lines, int* rank, int burst_length_res_value);
 int get_num_spikes_in_histo(int num_bins, int* data); // depreciated (should use sum())
 int jitter_first_spike_per_cell(string prog_name, int* cells,int cell_lines,int* clu, int* res,int res_lines,int* events,int events_lines,int event_duration_res,int* start_interval,int* end_interval, int interval_lines, double* jitter_first_spike, int* number_first_spikes,double* latency_first_spike,double* proportion_events_with_spike);
+int jitter_first_spike_per_cell_random(string prog_name, int* cells,int cell_lines,int* clu, int* res,int res_lines,int* events,int events_lines,int event_duration_res,int* start_interval,int* end_interval, int interval_lines, double* jitter_first_spike, int* number_first_spikes,double* latency_first_spike,double* proportion_events_with_spike);
 
 /****************************************************************
 functions from postscript_functions.cpp

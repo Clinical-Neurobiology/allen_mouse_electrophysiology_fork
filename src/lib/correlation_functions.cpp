@@ -4,6 +4,7 @@ File containing functions to do auto or cros correlation
 #include <assert.h>
 #include <iostream>
 #include "libelectro.h"
+#include <stdlib.h>  
 using namespace std;
 void print_auto(int clu_no,
 		int*histo,
@@ -1589,9 +1590,8 @@ void spike_rank_in_burst(int* clu, int* res, int res_lines, int* rank, int burst
 }
 int jitter_first_spike_per_cell(string prog_name, int* cells,int cell_lines,int* clu, int* res,int res_lines,int* events,int events_lines,int event_duration_res,int* start_interval,int* end_interval, int interval_lines, double* jitter_first_spike, int* number_first_spikes, double* latency_first_spike,double* proportion_events_with_spike)
 {
-
   // assumes that events are chronologically arranged
-
+  // invalid res should be set to -1
   double* first_spike_time;
   int num_first_spikes;
   int num_valid_events=0;
@@ -1641,6 +1641,86 @@ int jitter_first_spike_per_cell(string prog_name, int* cells,int cell_lines,int*
       number_first_spikes[i]=num_first_spikes;
       proportion_events_with_spike[i]=(double)num_first_spikes/(double)num_valid_events;
     }
+  delete[] first_spike_time;
+  delete[] is_within;
+  return 0;
+}
+int jitter_first_spike_per_cell_random(string prog_name, int* cells,int cell_lines,int* clu, int* res,int res_lines,int* events,int events_lines,int event_duration_res,int* start_interval,int* end_interval, int interval_lines, double* jitter_first_spike, int* number_first_spikes, double* latency_first_spike,double* proportion_events_with_spike)
+{
+  // assumes that events are chronologically arranged
+  // invalide res should be set to -1
+  
+  /*
+    the spike time within the interval are reset to a 
+    random value within the same event to get 
+    values that would be obtain by chance if spikes 
+    occurred at random time points within the events
+   */
+
+  double* first_spike_time;
+  int num_first_spikes;
+  int num_valid_events=0;
+  bool* is_within;
+  int last_res_index;
+  int num_spikes_within_event;
+  int rand_time;
+  int min_rand_time;
+  first_spike_time = new double[events_lines];
+  is_within = new bool[events_lines];
+  // check which events are within the interval
+  for(int i = 0; i < events_lines;i++)
+    {
+      is_within[i]=false;
+      for(int j=0; j < interval_lines; j++)
+	{
+	  if(events[i]>=start_interval[j]&&events[i]<=end_interval[j])
+	    {
+	      is_within[i]=true;
+	      num_valid_events++;
+	    }
+	}
+    }
+  for(int i = 0; i < cell_lines; i++)
+    {
+      num_first_spikes=0;
+      last_res_index=0;
+      for(int j = 0; j < events_lines;j++)
+	{
+	  if(is_within[j]==true) // this event was within the interval
+	    {
+	      // check if there is a spike of the neuron in the event
+	      num_spikes_within_event=0;
+	      min_rand_time=event_duration_res;
+	      for(int k = last_res_index; k < res_lines; k++)
+		{
+		  if(clu[k]==cells[i]&&res[k]>events[j]&&res[k]<events[j]+event_duration_res)
+		    {
+		      num_spikes_within_event++;
+		      rand_time=rand()%(event_duration_res-1)+1; // equivalent range as real value, can't be 0 or event_duration_res 
+		      if(rand_time<min_rand_time)
+			{
+			  min_rand_time=rand_time;
+			}
+		    }
+		  if(res[k]>events[j]+event_duration_res)
+		    {
+		      last_res_index=k;
+		      k=res_lines; // to end to for loop asap, assuming res value are ordered
+		    }
+		}
+	      if(num_spikes_within_event>0)
+		{
+		  first_spike_time[num_first_spikes]=min_rand_time;
+		  num_first_spikes++;
+		}
+	    }
+	}
+      jitter_first_spike[i]=standard_deviation(num_first_spikes,first_spike_time,-1.0);
+      latency_first_spike[i]=mean(num_first_spikes,first_spike_time,-1.0);
+      number_first_spikes[i]=num_first_spikes;
+      proportion_events_with_spike[i]=(double)num_first_spikes/(double)num_valid_events;
+    }
+  
   delete[] first_spike_time;
   delete[] is_within;
   return 0;

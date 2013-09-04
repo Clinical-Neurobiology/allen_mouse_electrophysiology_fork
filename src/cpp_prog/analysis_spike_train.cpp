@@ -30,12 +30,13 @@ int main(int argc, char *argv[])
   string prog_name=argv[0];
   bool with_c_opt=false; // flag
   bool with_i_opt=false; 
+  bool with_R_opt=false;
   string cell_file_name;
   string interval_file_name;
   int opt; // to get the option
   
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "i:c:")) != -1)
+  while ((opt=getopt(argc, argv, "i:c:R")) != -1)
     {
       switch (opt)
 	{
@@ -49,6 +50,11 @@ int main(int argc, char *argv[])
 	  {
 	    with_i_opt=true;
 	    interval_file_name=optarg;
+	    break;
+ 	  }
+	case 'R':
+	  {
+	    with_R_opt=true;
 	    break;
  	  }
 	default : 
@@ -69,8 +75,9 @@ int main(int argc, char *argv[])
       cerr << '\n';
       cerr <<"Option -c, then give the name of a file containing a list of cells\n";
       cerr <<"Option -i, then give intervals of time to work with\n";
+      cerr <<"Option -R, will reset spikes within the event to random time values\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
-      cerr << "output: cellno jitter_first_spike_sd\n\n";
+      cerr << "output: cellno latency_first_spike_ms jitter_first_spike_ms number_first_spikes proportion_events_with_spike\n";
       cerr << "you gave:\n";
       for (int i = 0; i < argc; i++)
 	{
@@ -286,22 +293,24 @@ int main(int argc, char *argv[])
   number_first_spikes = new int[cell_lines];
   latency_first_spike = new double[cell_lines];
   proportion_events_with_spike = new double[cell_lines];
-  if(jitter_first_spike_per_cell(prog_name,
-				 cells,
-				 cell_lines,
-				 clu,  
-				 res,
-				 res_lines,
-				 events,
-				 events_lines,
-				 event_duration_res,
-				 start_interval,
-				 end_interval,
-				 interval_lines,
-				 jitter_first_spike,
-				 number_first_spikes,
-				 latency_first_spike,
-				 proportion_events_with_spike)==1)
+  if(with_R_opt==false)
+    {
+      if(jitter_first_spike_per_cell(prog_name,
+				     cells,
+				     cell_lines,
+				     clu,  
+				     res,
+				     res_lines,
+				     events,
+				     events_lines,
+				     event_duration_res,
+				     start_interval,
+				     end_interval,
+				     interval_lines,
+				     jitter_first_spike,
+				     number_first_spikes,
+				     latency_first_spike,
+				     proportion_events_with_spike)==1)
  	{
 	  cerr << prog_name << ": problem in jitter_first_spike_per_cell()\n";
 	  delete[] res;
@@ -318,7 +327,45 @@ int main(int argc, char *argv[])
 	  delete[] proportion_events_with_spike;
 	  return 1;
  	}
+    }
+  if(with_R_opt==true)
+    {
+      if(jitter_first_spike_per_cell_random(prog_name,
+				     cells,
+				     cell_lines,
+				     clu,  
+				     res,
+				     res_lines,
+				     events,
+				     events_lines,
+				     event_duration_res,
+				     start_interval,
+				     end_interval,
+				     interval_lines,
+				     jitter_first_spike,
+				     number_first_spikes,
+				     latency_first_spike,
+				     proportion_events_with_spike)==1)
+ 	{
+	  cerr << prog_name << ": problem in jitter_first_spike_per_cell_random()\n";
+	  delete[] res;
+	  delete[] clu;
+	  delete[] events;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  delete[] start_interval_index;
+	  delete[] end_interval_index;
+	  delete[] jitter_first_spike;
+	  delete[] number_first_spikes;
+	  delete[] latency_first_spike;
+	  delete[] proportion_events_with_spike;
+	  return 1;
+ 	}
+    }
 
+
+  // print the output
   for(int i = 0 ; i < cell_lines;i++)
     {
       cout << cells[i] << " " << latency_first_spike[i]/sampling_rate*1000 << " " << jitter_first_spike[i]/sampling_rate*1000 << " "  << number_first_spikes[i] << " " << proportion_events_with_spike[i] <<  "\n";
