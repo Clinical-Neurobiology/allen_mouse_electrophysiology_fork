@@ -2673,6 +2673,288 @@ bool map_rotate(string prog_name,
   return true;
 }
 
+int get_number_fields_1d(string prog_name,
+			 double* one_map_pointer,
+			 int map_size, 
+			 int min_bins_in_field,
+			 double percent_threshold_field,
+			 double min_peak_field)
+{
+  double max_fr;
+  double* map_copy;
+  double threshold_hz;
+  int min_x_field,max_x_field, peak_location;
+  double peak_field;
+  double num_fields=0;
+
+  // make a copy of the original map
+  if(map_size<=0)
+    {
+      cerr << prog_name << " in get_number_fields_1d: map_size <0\n";
+      return -1;
+    }
+  map_copy = new double[map_size];
+  for(int i = 0; i < map_size; i++)
+    map_copy[i]=one_map_pointer[i];
+  
+  //get the peak firing rate in the map
+  max_fr=find_max(map_size,map_copy);
+  while(max_fr>=min_peak_field)
+    {
+      threshold_hz = max_fr*percent_threshold_field/100;
+      detect_one_field(map_copy,
+  		       map_size,
+  		       min_bins_in_field,
+  		       threshold_hz,
+  		       min_peak_field, // to set border of field to -1 if higher than possible peak
+  		       min_x_field,
+  		       max_x_field,
+  		       peak_location,
+  		       peak_field,
+  		       -1.0);
+      if (min_x_field != -1)
+  	{
+  	  num_fields++;
+  	}
+      max_fr=find_max(map_size,map_copy);
+    }
+  delete[] map_copy;
+  return num_fields;
+}
+bool get_data_fields_1d(string prog_name, double* one_map_pointer, int map_size, int min_bins_in_field, double percent_threshold_field, double min_peak_field, double* low_field_limit,double* high_field_limit,double* peak_fr_field,double* field_peak_x,int num_fields, double* x_whl, int whl_lines,double pixels_per_bin_x, int* res, int* clu, int res_lines, int target_cell, int res_samples_per_whl_sample,double ms_per_sample, int* start_interval, int* end_interval,int interval_lines)
+{
+  double max_fr;
+  double* map_copy;
+  double threshold_hz;
+  int min_x_field,max_x_field, peak_location;
+  double peak_field;
+  int n_fields=0;
+  int bin_margin_in_field_detection=12;
+  int max_x = 100; // for each cell is rescaled for map
+  int num_bins_field = 20;
+  int pixels_per_bin_field = max_x/num_bins_field;
+  double* one_field;
+  double* all_fields;
+  double* x_whl_field;
+  double* x_spike;
+  double* occ_map_field;
+  // make a copy of the original map
+  if(map_size<=0)
+    {
+      cerr << prog_name << " in get_data_fields_1d: map_size <0\n";
+      return false;
+    }
+  if(num_fields<=0)
+    {
+      cerr << prog_name << " in get_data_fields_1d: num_fields<=0\n";
+      return false;
+    }
+
+  map_copy = new double[map_size];
+  for(int i = 0; i < map_size; i++)
+    map_copy[i]=one_map_pointer[i];
+
+  max_fr=find_max(map_size,map_copy);
+  while(max_fr>=min_peak_field)
+    {
+      threshold_hz = max_fr*percent_threshold_field/100;
+      detect_one_field(map_copy,
+		       map_size,
+		       min_bins_in_field,
+		       threshold_hz,
+		       min_peak_field, 
+		       min_x_field,
+		       max_x_field,
+		       peak_location,
+		       peak_field,
+		       -1.0);
+      if (min_x_field != -1) // a field was detected
+	{
+	  // get the limit with a bin of margin so that we can look at the field with higher resolution
+	  if (min_x_field> bin_margin_in_field_detection)
+	    { 
+	      low_field_limit[n_fields]= (min_x_field- bin_margin_in_field_detection)*pixels_per_bin_x; // put a margin of 1 bins
+	    }
+	  else
+	    { 
+	      low_field_limit[n_fields]= 0;
+	    }
+	  if ( max_x_field < map_size- bin_margin_in_field_detection-1)
+	    {
+	      high_field_limit[n_fields]=(max_x_field+ bin_margin_in_field_detection)*pixels_per_bin_x; // put a margin of 1 bins
+	    }
+	  else
+	    {
+	      high_field_limit[n_fields]=(map_size-1)*pixels_per_bin_x;
+	    }
+	  peak_fr_field[n_fields]=peak_field;
+	  field_peak_x[n_fields]=(peak_location*pixels_per_bin_x)+pixels_per_bin_x/2; // mid of the bin
+	  n_fields++;
+	  if(n_fields>num_fields)
+	    {
+	      cerr << prog_name << " in get_data_fields_1d: too many fields detected\n";
+	      return false;
+	    }
+	}
+      max_fr=find_max(map_size,map_copy);
+    }
+
+  if(n_fields!=num_fields)
+    {
+      cerr << prog_name << " in get_data_fields_1d: number of observed fields is not what was expected\n";
+      return false;
+    }
+
+
+  // step 2, 
+  // now we have the limit of each field, make a histogram only with the data from the field
+  // and a small margin of  "bin_margin_in_field_detection" bins before and after when possible
+  
+  all_fields = new double [num_fields*num_bins_field];
+  x_whl_field = new double [whl_lines];
+  x_spike = new double [res_lines];
+  occ_map_field= new double[num_bins_field];
+  for (int i = 0; i < num_fields; i++)
+    {
+      one_field = all_fields + (i*num_bins_field);
+      // keep only field values and scale to 0-100
+      for (int j = 0; j < whl_lines; j++)
+	{
+	  if (x_whl[j]>low_field_limit[i]&&x_whl[j]<high_field_limit[i])
+	    {x_whl_field[j]=(x_whl[j]-low_field_limit[i])/(high_field_limit[i]-low_field_limit[i])*max_x;}
+	  else
+	    { x_whl_field[j]=-1;}
+	}
+      // reset the spike position, to the new whl file value
+      spike_position(prog_name,
+		     x_whl_field,
+		     whl_lines,
+		     res,
+		     res_lines,
+		     x_spike,
+		     res_samples_per_whl_sample,
+		     start_interval,
+		     end_interval,
+		     interval_lines);
+      
+
+      // make an occupancy map in the field
+      occupancy_histogram(num_bins_field, // num of bins x
+			  pixels_per_bin_field,
+			  x_whl_field, 
+			  whl_lines, // num lines in whl data
+			  occ_map_field, // occupancy map
+			  ms_per_sample, // ms per sample for whl data
+			  start_interval, // starts of the intervals in res value
+			  end_interval, // ends of intervals in res value
+			  interval_lines, // number of intervals
+			  res_samples_per_whl_sample,
+			  1); // because no repetition on the position axis
+
+      // smooth occupancy map
+      smooth_double_gaussian(prog_name,occ_map_field, num_bins_field,2,-1.0);
+	     
+      create_place_field_linear(num_bins_field,
+				pixels_per_bin_field,
+				x_spike, 
+				clu,
+				res_lines,
+				target_cell,
+				occ_map_field,
+				one_field,
+				1);
+      /// smooth the field
+      smooth_double_gaussian(prog_name,one_field, num_bins_field,2,-1.0);
+
+      //      cerr << "from get info fonction\n";
+      //      for(int j = 0; j < num_bins_field;j++)
+      //{
+      //  cout << target_cell << " " << j << " " << one_field[j] << '\n';
+      //}
+	     
+      // now we have zoomed on the specific field and can set the limit of field precisely
+      get_limits_linear_field (num_bins_field,
+			       one_field,
+			       min_x_field,
+			       peak_location,
+			       max_x_field,
+			       peak_field,
+			       percent_threshold_field);
+
+
+      // update the data on that field based on the zoomed-in approach
+      // cerr << "Fields limit before zoom: " << low_field_limit[i] << " " << high_field_limit[i] << '\n';
+      low_field_limit[i]=low_field_limit[i]+((high_field_limit[i]-low_field_limit[i])/num_bins_field)*min_x_field;
+      high_field_limit[i]=low_field_limit[i]+((high_field_limit[i]-low_field_limit[i])/num_bins_field)*max_x_field; 
+      peak_fr_field[i]=peak_field;
+      field_peak_x[i]=low_field_limit[i]+((high_field_limit[i]-low_field_limit[i])/num_bins_field)*peak_location;
+      // cerr << "Fields limit after zoom: " << low_field_limit[i] << " " << high_field_limit[i] << '\n';
+    }
+  delete[] x_whl_field;
+  delete[] occ_map_field;
+  delete[] all_fields;
+  delete[] map_copy;
+  return true;
+}
+bool make_field_firing_map_1d(string prog_name, double low_field_limit, double high_field_limit,double *x_whl, int whl_lines,double* map, int num_bins_field,int* res,int* clu, int res_lines, int target_cell, int res_samples_per_whl_sample,double ms_per_sample,int* start_interval,int* end_interval, int interval_lines)
+{
+  double* x_whl_field;
+  double* x_spike;
+  double* occ_map;
+  int max_x = 100; // rescale the pixels in the map
+  int pixels_per_bin_field = max_x/num_bins_field;
+  x_whl_field = new double [whl_lines];
+  x_spike = new double [res_lines];
+  occ_map= new double[num_bins_field];
+  //  cerr << "field limits: " << low_field_limit << " " << high_field_limit << '\n';
+  // keep only field values and scale to 0-100
+  for (int j = 0; j < whl_lines; j++)
+    {
+      if (x_whl[j]>low_field_limit&&x_whl[j]<high_field_limit)
+	{x_whl_field[j]=(x_whl[j]-low_field_limit)/(high_field_limit-low_field_limit)*max_x;}
+      else
+	{ x_whl_field[j]=-1;}
+    }
+  //  cerr << "max in x_whl_field: " << find_max(whl_lines,x_whl_field) << "\n";
+  
+  // reset the spike position, to the new whl file value
+  spike_position(prog_name,
+		 x_whl_field,
+		 whl_lines,
+		 res,
+		 res_lines,
+		 x_spike,
+		 res_samples_per_whl_sample,
+		 start_interval,
+		 end_interval,
+		 interval_lines);
+    // make an occupancy map in the field
+  occupancy_histogram(num_bins_field, // num of bins x
+		      pixels_per_bin_field,
+		      x_whl_field, 
+		      whl_lines, // num lines in whl data
+		      occ_map, // occupancy map
+		      ms_per_sample, // ms per sample for whl data
+		      start_interval, // starts of the intervals in res value
+		      end_interval, // ends of intervals in res value
+		      interval_lines, // number of intervals
+		      res_samples_per_whl_sample,
+		      1); // because no repetition on the position axis
+
+  // smooth occupancy map
+  smooth_double_gaussian(prog_name,occ_map,num_bins_field,2,-1.0);
+
+  //  cerr << "target cell: " << target_cell << "\n";
+  create_place_field_linear(num_bins_field, pixels_per_bin_field, x_spike, clu, res_lines, target_cell, occ_map, map,1);
+  
+  /// smooth the field
+  smooth_double_gaussian(prog_name,map, num_bins_field,2,-1.0);
+  
+  return true;
+}
+
+
+
 bool detect_one_field( double* histo,
 		       int num_bins,
 		       int min_num_bins_fields,
