@@ -706,15 +706,15 @@ int main(int argc, char *argv[])
 
 		     for(int k =0; k < num_bins_field; k++)
 		       {
-			 cout << cells[i] << "_d_"<< j << " "  << k << " " << d_one_field[k] << "\n";
+			 cout << cells[i] << "_" << j << " d "  << k << " " << d_one_field[k] << "\n";
 		       }
 		     for(int k =0; k < num_bins_field; k++)
 		       {
-			 cout << cells[i] << "_c1_" << j << " "  << k << " " << c1_one_field[k] << "\n";
+			 cout << cells[i] << "_" << j << " c1 " << k << " " << c1_one_field[k] << "\n";
 		       }
 		     for(int k =0; k < num_bins_field; k++)
 		       {
-			 cout << cells[i] << "_c2_" << j << " " << k << " " << c2_one_field[k] << "\n";
+			 cout << cells[i] << "_" << j << " c2 " << k << " " << c2_one_field[k] << "\n";
 		       }
 		     
 		   }
