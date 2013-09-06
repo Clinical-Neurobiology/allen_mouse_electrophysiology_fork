@@ -73,6 +73,7 @@ int main(int argc, char *argv[])
 	   << " [-c <file_cell_list>] [-i <interval_list>] resfile clufile events event_duration_ms sampling_rate\n";
       cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu events 40 20000" << '\n';
       cerr << '\n';
+      cerr <<"events is a file containing the beginning of each event in res value\n";
       cerr <<"Option -c, then give the name of a file containing a list of cells\n";
       cerr <<"Option -i, then give intervals of time to work with\n";
       cerr <<"Option -R, will reset spikes within the event to random time values\n";
