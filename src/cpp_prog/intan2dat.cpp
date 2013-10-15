@@ -50,15 +50,11 @@ int main (int argc, char *argv[])
       return(1);
     }
   
-
-
   /////////////////////////////////////////////
   ///////////////////////////////////////////
   // variables from arguments
   string intan_file_name= argv[optind];
   string dat_file_name= argv[optind+1];
-  
-  int pointer_file_position=0;
 
 
   //////////////////////////
@@ -66,6 +62,12 @@ int main (int argc, char *argv[])
   //////////////////////////
   ifstream intan_file;
   off_t intan_file_size; // off_t supports files > than 2 Gb
+  unsigned int magic_number;
+  float sampling_rate;
+  unsigned int slength;
+  short int number_temperature_sensors;
+  short int number_signal_groups;
+
   intan_file.open(intan_file_name.c_str(), std::ios::in | std::ios::binary);
    if (intan_file.fail())
      {
@@ -86,7 +88,6 @@ int main (int argc, char *argv[])
   // start to read the header ///
   ///////////////////////////////
   // read the magic number uint32, should always be 0xC6912702
-  unsigned int magic_number;
   intan_file.read((char*)&magic_number, sizeof(unsigned int));
   if (intan_file.fail())
     {
@@ -103,7 +104,6 @@ int main (int argc, char *argv[])
   intan_file.seekg(8);
 
   // read sampling rate
-  float sampling_rate;
   intan_file.read((char*)&sampling_rate, sizeof(float));
   if (intan_file.fail())
     {
@@ -119,7 +119,6 @@ int main (int argc, char *argv[])
 
   // move forward to Qstring Note1
   intan_file.seekg(48);
-  unsigned int slength;
   intan_file.read((char*)&slength, sizeof(unsigned int));
   if (intan_file.fail())
     {
@@ -144,10 +143,15 @@ int main (int argc, char *argv[])
     }
   
   // jump the temperature sensor
-  intan_file.seekg(intan_file.tellg()+2);
+  intan_file.read((char*)&number_temperature_sensors, sizeof(short int));
+  if(intan_file.fail())
+    {
+      cerr << prog_name << ": Unable to read number of temperature sensors in " << intan_file_name << '\n';
+      return(1);
+    }
+  cout << "Number of temperature sensors:" << number_temperature_sensors << '\n';
 
   // read number of signal groups
-  short int number_signal_groups;
   intan_file.read((char*)&number_signal_groups, sizeof(short int));
   if(intan_file.fail())
     {
@@ -166,20 +170,21 @@ int main (int argc, char *argv[])
       cerr << prog_name << ": Number of signal groups is > 6\n";
       return(1);
     }
-  
+
+  // arrays to get data for each of the signal groups, 6 is the maximum we can have
   string signal_group_names[6];
   string signal_group_prefix[6];
   short int signal_group_enabled[6];
   short int signal_group_number_channels[6];
   short int signal_group_number_amplifier_channels[6];
+  // 2d arrays for each channel of each signal group, max channels is 36
   string custom_channel_names[6][36];
   string native_channel_names[6][36];
   short int native_channel_order[6][36];
   short int custom_channel_order[6][36];
   short int signal_type[6][36];
   short int signal_enabled[6][36];
-
-
+  // 2d arrays for each channel of each signal group, I don't care about them
   short int cc[6][36];
   short int bs[6][36];
   short int ssvtm[6][36];
@@ -188,7 +193,7 @@ int main (int argc, char *argv[])
   short int ssdep[6][36];
   float eim[6][36];
   float eip[6][36];
-
+  // variable to convert Qstring to c++ string
   char achar;
   
 
@@ -317,21 +322,11 @@ int main (int argc, char *argv[])
 	      
 	      intan_file.read((char*)&eip[i][j],sizeof(float));
 	      cout << "eip: " << eip[i][j] <<  '\n';
-	      	      	      
 	    }
 	}
     } 
 
-
-  //  intan_file.seekg(intan_file);
-  //intan_file.read((char*)&slength, sizeof(unsigned int));
-
-
-  //sum_string_length=+slength;
-  
-
-
-  //  cout << slength << '\n';
+  // now we are at the beginning of the Rhd2000DataBlock
   
 
   
