@@ -62,6 +62,7 @@ int main (int argc, char *argv[])
   //////////////////////////
   ifstream intan_file;
   off_t intan_file_size; // off_t supports files > than 2 Gb
+  ofstream dat_file;
   unsigned int magic_number;
   float sampling_rate;
   unsigned int slength;
@@ -326,178 +327,129 @@ int main (int argc, char *argv[])
 	}
     } 
 
-  // now we are at the beginning of the Rhd2000DataBlock
+
+  off_t intan_header_size = intan_file.tellg();
+
+
+  // get the number of channels for all the different types
+  //0 == amplifier channel
+  //1 == auxiliary input channel
+  //2 == supply voltage channel
+  //3 == usb board adc input channel
+  //4 == usb digital input channel
+  int number_amplifier_channels=0;
+  int number_auxiliary_input_channels=0;
+  int number_supply_voltage_channels=0;
+  int number_usb_board_adc_input_channels=0;
+  int number_usb_digital_input_channels=0;
+  
+  for (int i = 0; i < number_signal_groups; i++)
+    {
+      for(int j = 0; j < signal_group_number_channels[i]; j++)
+	{
+	  if(signal_enabled[i][j]==1)
+	    {
+	      if(signal_type[i][j]==0)number_amplifier_channels++;
+	      if(signal_type[i][j]==1)number_auxiliary_input_channels++;
+	      if(signal_type[i][j]==2)number_supply_voltage_channels++;
+	      if(signal_type[i][j]==3)number_usb_board_adc_input_channels++;
+	      if(signal_type[i][j]==4)number_usb_digital_input_channels++;
+	    }
+	}
+    }
+  
+  cout << "number amplifier channels: " << number_amplifier_channels << '\n';
+  cout << "number auxiliary input channels: " << number_auxiliary_input_channels << '\n';
+  cout << "number supply voltage channels: " << number_supply_voltage_channels << '\n';
+  cout << "number usb board adc input channels: " << number_usb_board_adc_input_channels << '\n';
+  cout << "number usb digital_input_channels: " << number_usb_digital_input_channels << '\n';
+  cout << "number of temperature sensors: " << number_temperature_sensors << '\n';
+  int num_packets_per_read_operation=100;
+  int intan_num_samples_amplifier_per_packet=60;
+  int intan_num_samples_auxiliary_input_per_packet=15;
+  
+  int* time_stamps = new int [intan_num_samples_amplifier_per_packet];
+  short unsigned int* electrode_voltage = new short unsigned int [intan_num_samples_amplifier_per_packet*number_amplifier_channels];
+  short unsigned int* auxiliary_input_voltage  = new short unsigned int[intan_num_samples_auxiliary_input_per_packet*number_auxiliary_input_channels];
+  short unsigned int* supply_voltage = new short unsigned int[number_supply_voltage_channels];
+  short int* temperature_sensor_reading = new short int[number_temperature_sensors];
+  short unsigned int* board_adc_input_voltage = new short unsigned int[intan_num_samples_amplifier_per_packet*number_usb_board_adc_input_channels];
+  short unsigned int* board_digital_input_voltage = new short unsigned int[intan_num_samples_amplifier_per_packet*number_usb_digital_input_channels];
+  short int* data_out = new short int[intan_num_samples_amplifier_per_packet*number_amplifier_channels];
+
+  int data_block_size = intan_num_samples_amplifier_per_packet * 8 +
+    intan_num_samples_amplifier_per_packet*number_amplifier_channels * 4 +
+    intan_num_samples_auxiliary_input_per_packet*number_auxiliary_input_channels * 4 +
+    number_supply_voltage_channels *4 +
+    number_temperature_sensors * 4 +
+    intan_num_samples_amplifier_per_packet*number_usb_board_adc_input_channels *4 +
+    intan_num_samples_amplifier_per_packet*number_usb_digital_input_channels * 4;
+
+  off_t intan_data_size = intan_file_size - intan_header_size;
+  int number_data_blocks_in_file = intan_data_size/data_block_size;
+
+  if(intan_data_size % data_block_size!=0)
+    {
+      cerr << prog_name << ": the intan data size can't be divided by data block size\n";
+      delete[] time_stamps; 
+      delete[] electrode_voltage; 
+      delete[] auxiliary_input_voltage; 
+      delete[] supply_voltage; 
+      delete[] temperature_sensor_reading; 
+      delete[] board_adc_input_voltage; 
+      delete[] board_digital_input_voltage; 
+      delete[] data_out;
+      return(1);
+    }
   
 
+  cout << "header size: " << intan_header_size << '\n';
+  cout << "data block size: " << data_block_size << '\n';
+  cout << "data size: " << intan_data_size << '\n';
+  cout << "number of data blocks in file: " << number_data_blocks_in_file << '\n';
+  cout << "recording time: " << number_data_blocks_in_file * intan_num_samples_amplifier_per_packet / sampling_rate << " sec\n";
+
+  // open the dat file to store the data
+  dat_file.open(dat_file_name.c_str(), std::ios::out | std::ios::binary);
+  if (dat_file.fail())
+    {
+      cerr << prog_name << ": Unable to open " << dat_file_name << '\n';
+      return(1);
+    }
   
+  for (int i = 0; i < number_data_blocks_in_file ; i++)
+    {
+      intan_file.read((char*)time_stamps,sizeof(int)*intan_num_samples_amplifier_per_packet);
+      intan_file.read((char*)electrode_voltage,sizeof(short unsigned int)*intan_num_samples_amplifier_per_packet*number_amplifier_channels);
+      intan_file.read((char*)auxiliary_input_voltage,sizeof(short unsigned int)*intan_num_samples_auxiliary_input_per_packet*number_auxiliary_input_channels);
+      intan_file.read((char*)supply_voltage,sizeof(short unsigned int)*number_supply_voltage_channels);
+      intan_file.read((char*)temperature_sensor_reading,sizeof(short unsigned int)*number_temperature_sensors);
+      intan_file.read((char*)board_adc_input_voltage,sizeof(short unsigned int)*intan_num_samples_amplifier_per_packet*number_usb_board_adc_input_channels);
+      intan_file.read((char*)board_digital_input_voltage,sizeof(short unsigned int)*intan_num_samples_amplifier_per_packet*number_usb_digital_input_channels);
+      if(intan_file.fail())
+	{
+	  cerr << prog_name << ": problem reading the data from " << intan_file_name << '\n';
+	  return(1);
+	}
+      
+      // transpose the data from intan to dat format
+      for (int j=0; j < intan_num_samples_amplifier_per_packet; j++)
+	for (int k=0; k < number_amplifier_channels; k++)
+	  {
+	    data_out[number_amplifier_channels*j+k]=electrode_voltage[intan_num_samples_amplifier_per_packet*k+j]-32768; // time_stamps[j];
+	  }
+      dat_file.write((char*)data_out,sizeof(short int)* intan_num_samples_amplifier_per_packet*number_amplifier_channels);
+    }
 
-
+  intan_file.close();
+  dat_file.close();
+  delete[] time_stamps; 
+  delete[] electrode_voltage; 
+  delete[] auxiliary_input_voltage; 
+  delete[] supply_voltage; 
+  delete[] temperature_sensor_reading; 
+  delete[] board_adc_input_voltage; 
+  delete[] board_digital_input_voltage; 
+  delete[] data_out;
   return (0);
-  
- //  const int intan_num_channels_per_packet = 64;
- //  const int intan_num_samples_per_packet = 3;
- //  const int tracking_when_not_0 = 30000;  
- //  int num_packets_per_read_operation=1000; // larger than that it crashes
- //  int intan_packet_size;
-
- //  // structure to read the intan data
- //  struct intan_packet {
- //    // header
- //    char ID[4]; //4 bytes ID, in char is "ADU1" or "ADU2"
- //    int packet_number;//// 4 bytes packet number, 
- //    short int digital_input; //2 bytes for the synchr signal
- //    char sync_inputs[2]; // 2 bytes for sync inputs
- //    char position_data[20]; // 20 bytes of position data if intan tracking works
- //    // data
- //    short int data[intan_num_channels_per_packet*intan_num_samples_per_packet];
- //    // padding at the end
- //    char padding[16];
- //  } a_packet [num_packets_per_read_operation];
-  
- //  intan_packet_size=sizeof(intan_packet);
- //  // to remap the channel because the order is swapped in intan file
- //  int remap[64]={
- //    32,33,34,35, 36,37,38,39, 0,1,2,3, 4,5,6,7,
- //    40,41,42,43, 44,45,46,47, 8,9,10,11, 12,13,14,15,
- //    48,49,50,51, 52,53,54,55, 16,17,18,19, 20,21,22,23,
- //    56,57,58,59, 60,61,62,63, 24,25,26,27, 28,29,30,31};
-  
- //  // variable to perform the read/write file operations 
- //  int read_size_bytes = intan_packet_size * num_packets_per_read_operation;
- //  int print_size_per_packet_byte = (channel_lines+1) * intan_num_samples_per_packet * sizeof(short int); // +1 is for the tracking signal
- //  int print_size_bytes = print_size_per_packet_byte * num_packets_per_read_operation;
- //  off_t intan_file_size; // off_t supports files > than 2 Gb
- //  int num_packets_in_file;
- //  int num_full_read_operations;
- //  int num_of_remaining_packets;
- //  ifstream intan_file;
- //  ofstream dat_file;
- //  short int* dat_data; // to store the data for dat file
- //  long int predicted_dat_file_size;
- //  int dat_index;
- //  int intan_data_index;
- //  if (channel_lines > intan_num_channels_per_packet || channel_lines < 1)
- //    {
- //      cerr << prog_name << ": number of channels should be from 1 to " 
- // 	   <<  intan_num_channels_per_packet << " but was " << channel_lines << "\n";
- //      return(1);
- //    }
- //  for (int i = 0; i < channel_lines; i++)
- //    {
- //      if (channel[i]< 0|| channel[i] >= intan_num_channels_per_packet)
- // 	{
- // 	  cerr << "there is a channel out of range\n" << channel[i] << '\n'
- // 	       << "should be between 0 and 63\n"
- // 	       << prog_name << '\n';
- // 	  return 1;
- // 	}
- //    }
- //  if (channel_lines > intan_num_channels_per_packet)
- //    {
- //      cerr << "You are printing twice the same channel in the data file.\n";
- //      cerr << "Check " << channel_file_name << " file\n";
- //      cerr << prog_name << '\n';
- //    }
- //  if (with_c_opt)
- //    {
- //      if(number_samples_to_keep%intan_num_samples_per_packet!=0)
- // 	{
- // 	  cerr << prog_name <<": number_samples_to_keep should be a multiple of " << intan_num_samples_per_packet << ".\n";
- // 	  return 1;
- // 	}
- //    }
-
-
-
- //  // open intan file
- //  intan_file.open(intan_file_name.c_str(), std::ios::in | std::ios::binary);
- //  if (intan_file.fail())
- //    {
- //      cerr << prog_name << ": Unable to open " << intan_file_name << '\n';
- //      return(1);
- //    }
- //  // get the size of the intan file
- //  intan_file.seekg(0, ios::end);
- //  intan_file_size = intan_file.tellg();
- //  intan_file.seekg(0,ios::beg);
- //  // check that size of file is a multiple of packet size
- //  if(with_c_opt==0) // do not check if the -c option is used
- //    {
- //      if (intan_file_size%intan_packet_size != 0)
- // 	{
- // 	  cerr << prog_name << ": The file size " << intan_file_size << " can't be divided by/n"
- // 	       << "the packet size " << intan_packet_size << '\n';
- // 	  return(1);
- // 	}
- //    }
- //  // get the number of packets in file
- //  num_packets_in_file = intan_file_size/intan_packet_size;
-
- //  // with the -c opt, the num_packets_in_file should be adjusted so that we only read what is needed
- //  if (with_c_opt)
- //    {
- //      if (num_packets_in_file*intan_num_samples_per_packet<number_samples_to_keep)
- // 	{
- // 	  cerr << prog_name << ": The number of samples you want is more than what is in the original file\n";
- // 	  return 1; 
- // 	}
- //      num_packets_in_file=number_samples_to_keep/intan_num_samples_per_packet;
- //    }
-
-
- //  num_full_read_operations = num_packets_in_file/num_packets_per_read_operation;
- //  num_of_remaining_packets = num_packets_in_file%num_packets_per_read_operation;
- //  predicted_dat_file_size= num_packets_in_file*(channel_lines+1)*intan_num_samples_per_packet*sizeof(short int);
- //  /// open the output file
- //  dat_file.open(dat_file_name.c_str(), std::ios::out | std::ios::binary);
- //  if (dat_file.fail())
- //    {
- //      cerr << prog_name << ": Unable to open " << dat_file_name << '\n';
- //      return(1);
- //    }
-  
- //  /// allocate the memory for reading and writing
- //  dat_data = new short int [print_size_bytes/sizeof(short int)];
-  
- //  int i,j,k,m; // variables for looping
- //  for (i = 0; i <= num_full_read_operations; i++)
- //    {
- //      if (i==num_full_read_operations)
- // 	{
- // 	  // to read the last block, adjust size of reading and writing
- // 	  read_size_bytes = intan_packet_size*num_of_remaining_packets;
- // 	  print_size_bytes = print_size_per_packet_byte*num_of_remaining_packets;
- // 	}
- //      intan_file.read((char*)a_packet,read_size_bytes);
- //      for (j = 0; j < num_packets_per_read_operation; j++)
- // 	{
- // 	  for (k = 0; k < intan_num_samples_per_packet; k++)
- // 	    {
- // 	      for (m = 0; m < channel_lines; m++)
- // 		{
- // 		  dat_index = (j*intan_num_samples_per_packet*(channel_lines+1))+(k*(channel_lines+1))+ m;
- // 		  intan_data_index = intan_num_channels_per_packet*k + remap[channel[m]];
- // 		  dat_data[dat_index]=a_packet[j].data[intan_data_index]+1; // plus 1 is for regaamc8 
- // 		}
- // 	    }
- // 	  // store the digital input information for the position tracking synchro signal (last channel of dat file)
- // 	  for (k = 0; k < intan_num_samples_per_packet; k++)
- // 	    {
- // 	      dat_index=(j*intan_num_samples_per_packet*(channel_lines+1))+(k*(channel_lines+1))+ channel_lines;
- // 	      if (a_packet[j].digital_input==0)
- // 		{
- // 		  dat_data[dat_index]=a_packet[j].digital_input;
- // 		}
- // 	      else
- // 		{
- // 		  dat_data[dat_index]=tracking_when_not_0;
- // 		}
- // 	    } 
- // 	}
- //      dat_file.write((char*)dat_data, print_size_bytes);
- //    }
- //  intan_file.close();
- //  dat_file.close();
- //  delete [] channel;
- //  delete [] dat_data;
 }
