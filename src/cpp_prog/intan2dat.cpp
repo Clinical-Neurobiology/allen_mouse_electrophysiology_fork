@@ -15,7 +15,6 @@ Arg: intan_file_name dat_file_name
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h> // gnu c library
-#include "libelectro.h"
 #include "../../config.h"
 using namespace std;
 int main (int argc, char *argv[]) 
@@ -65,7 +64,7 @@ int main (int argc, char *argv[])
   ofstream dat_file;
   unsigned int magic_number;
   float sampling_rate;
-  unsigned int slength;
+  off_t slength;
   short int number_temperature_sensors;
   short int number_signal_groups;
 
@@ -262,7 +261,7 @@ int main (int argc, char *argv[])
 		  cerr << prog_name << ": Unable to read Qstring length in " << intan_file_name << '\n';
 		  return(1);
 		}
-	      for(int j = 0; j < slength/2; j++)
+	      for(int k = 0; k < slength/2; k++)
 		{
 		  intan_file.read(&achar,2);
 		  custom_channel_names[i][j].append(&achar);
@@ -276,7 +275,7 @@ int main (int argc, char *argv[])
 		  cerr << prog_name << ": Unable to read Qstring length in " << intan_file_name << '\n';
 		  return(1);
 		}
-	      for(int j = 0; j < slength/2; j++)
+	      for(int k = 0; k < slength/2; k++)
 		{
 		  intan_file.read(&achar,2);
 		  native_channel_names[i][j].append(&achar);
@@ -298,7 +297,6 @@ int main (int argc, char *argv[])
 	      // read channel enabled
 	      intan_file.read((char*)&signal_enabled[i][j],sizeof(short int));
 	      cout << "signal enabled: " << signal_enabled[i][j] <<  '\n';
-
 
 	      intan_file.read((char*)&cc[i][j],sizeof(short int));
 	      cout << "chip channel: " << cc[i][j] <<  '\n';
@@ -342,7 +340,8 @@ int main (int argc, char *argv[])
   int number_supply_voltage_channels=0;
   int number_usb_board_adc_input_channels=0;
   int number_usb_digital_input_channels=0;
-  
+  int total_number_channels_in_dat_file=0;
+  int usb_digital_input_enabled[16];
   for (int i = 0; i < number_signal_groups; i++)
     {
       for(int j = 0; j < signal_group_number_channels[i]; j++)
@@ -353,10 +352,16 @@ int main (int argc, char *argv[])
 	      if(signal_type[i][j]==1)number_auxiliary_input_channels++;
 	      if(signal_type[i][j]==2)number_supply_voltage_channels++;
 	      if(signal_type[i][j]==3)number_usb_board_adc_input_channels++;
-	      if(signal_type[i][j]==4)number_usb_digital_input_channels++;
+	      if(signal_type[i][j]==4)
+		{
+		  usb_digital_input_enabled[number_usb_digital_input_channels]=native_channel_order[i][j];
+		  number_usb_digital_input_channels++;
+		  
+		}
 	    }
 	}
     }
+  total_number_channels_in_dat_file=number_amplifier_channels+number_usb_digital_input_channels;
   
   cout << "number amplifier channels: " << number_amplifier_channels << '\n';
   cout << "number auxiliary input channels: " << number_auxiliary_input_channels << '\n';
@@ -364,7 +369,8 @@ int main (int argc, char *argv[])
   cout << "number usb board adc input channels: " << number_usb_board_adc_input_channels << '\n';
   cout << "number usb digital_input_channels: " << number_usb_digital_input_channels << '\n';
   cout << "number of temperature sensors: " << number_temperature_sensors << '\n';
-  int num_packets_per_read_operation=100;
+  cout << "total number of channels in dat file: " << total_number_channels_in_dat_file << '\n';
+
   int intan_num_samples_amplifier_per_packet=60;
   int intan_num_samples_auxiliary_input_per_packet=15;
   
@@ -374,16 +380,17 @@ int main (int argc, char *argv[])
   short unsigned int* supply_voltage = new short unsigned int[number_supply_voltage_channels];
   short int* temperature_sensor_reading = new short int[number_temperature_sensors];
   short unsigned int* board_adc_input_voltage = new short unsigned int[intan_num_samples_amplifier_per_packet*number_usb_board_adc_input_channels];
-  short unsigned int* board_digital_input_voltage = new short unsigned int[intan_num_samples_amplifier_per_packet*number_usb_digital_input_channels];
-  short int* data_out = new short int[intan_num_samples_amplifier_per_packet*number_amplifier_channels];
+  short unsigned int* board_digital_input_voltage = new short unsigned int[intan_num_samples_amplifier_per_packet];
+  short int* data_out = new short int[intan_num_samples_amplifier_per_packet*total_number_channels_in_dat_file];
 
   int data_block_size = intan_num_samples_amplifier_per_packet * 8 +
     intan_num_samples_amplifier_per_packet*number_amplifier_channels * 4 +
     intan_num_samples_auxiliary_input_per_packet*number_auxiliary_input_channels * 4 +
     number_supply_voltage_channels *4 +
     number_temperature_sensors * 4 +
-    intan_num_samples_amplifier_per_packet*number_usb_board_adc_input_channels *4 +
-    intan_num_samples_amplifier_per_packet*number_usb_digital_input_channels * 4;
+    intan_num_samples_amplifier_per_packet*number_usb_board_adc_input_channels *4;
+  if(number_usb_digital_input_channels>0)// add digital input, 60*4 or not depending on whether there is at least one enabled channel
+    data_block_size=data_block_size + intan_num_samples_amplifier_per_packet*4;
 
   off_t intan_data_size = intan_file_size - intan_header_size;
   int number_data_blocks_in_file = intan_data_size/data_block_size;
@@ -401,8 +408,6 @@ int main (int argc, char *argv[])
       delete[] data_out;
       return(1);
     }
-  
-
   cout << "header size: " << intan_header_size << '\n';
   cout << "data block size: " << data_block_size << '\n';
   cout << "data size: " << intan_data_size << '\n';
@@ -419,26 +424,46 @@ int main (int argc, char *argv[])
   
   for (int i = 0; i < number_data_blocks_in_file ; i++)
     {
+      //      cout << "block " << i << '\n';
       intan_file.read((char*)time_stamps,sizeof(int)*intan_num_samples_amplifier_per_packet);
       intan_file.read((char*)electrode_voltage,sizeof(short unsigned int)*intan_num_samples_amplifier_per_packet*number_amplifier_channels);
       intan_file.read((char*)auxiliary_input_voltage,sizeof(short unsigned int)*intan_num_samples_auxiliary_input_per_packet*number_auxiliary_input_channels);
       intan_file.read((char*)supply_voltage,sizeof(short unsigned int)*number_supply_voltage_channels);
       intan_file.read((char*)temperature_sensor_reading,sizeof(short unsigned int)*number_temperature_sensors);
       intan_file.read((char*)board_adc_input_voltage,sizeof(short unsigned int)*intan_num_samples_amplifier_per_packet*number_usb_board_adc_input_channels);
-      intan_file.read((char*)board_digital_input_voltage,sizeof(short unsigned int)*intan_num_samples_amplifier_per_packet*number_usb_digital_input_channels);
+      if(number_usb_digital_input_channels>0)
+	{
+	  intan_file.read((char*)board_digital_input_voltage,sizeof(short unsigned int)*intan_num_samples_amplifier_per_packet);
+	}
+      
       if(intan_file.fail())
 	{
 	  cerr << prog_name << ": problem reading the data from " << intan_file_name << '\n';
 	  return(1);
 	}
       
+      
       // transpose the data from intan to dat format
       for (int j=0; j < intan_num_samples_amplifier_per_packet; j++)
-	for (int k=0; k < number_amplifier_channels; k++)
+	for (int k=0; k < total_number_channels_in_dat_file;k++)
 	  {
-	    data_out[number_amplifier_channels*j+k]=electrode_voltage[intan_num_samples_amplifier_per_packet*k+j]-32768; // time_stamps[j];
+	    if(k<number_amplifier_channels)
+	      {    
+		data_out[total_number_channels_in_dat_file*j+k]=electrode_voltage[intan_num_samples_amplifier_per_packet*k+j]-32768; // time_stamps[j];
+	      }
+	    else
+	      {
+		// do bitwise operation to get whether a givent channel was 0 or 1
+		data_out[total_number_channels_in_dat_file*j+k]= 
+		  board_digital_input_voltage[intan_num_samples_amplifier_per_packet*(k-number_amplifier_channels)+j] &  
+		  1<< usb_digital_input_enabled[k-number_amplifier_channels];
+		if(data_out[total_number_channels_in_dat_file*j+k]==1)
+		  {
+		    data_out[total_number_channels_in_dat_file*j+k]=30000;
+		  }
+	      }
 	  }
-      dat_file.write((char*)data_out,sizeof(short int)* intan_num_samples_amplifier_per_packet*number_amplifier_channels);
+      dat_file.write((char*)data_out,sizeof(short int)* intan_num_samples_amplifier_per_packet*total_number_channels_in_dat_file);
     }
 
   intan_file.close();

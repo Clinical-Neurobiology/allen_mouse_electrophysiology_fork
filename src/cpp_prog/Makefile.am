@@ -70,7 +70,6 @@ instantaneous_firing_rate_relationship_LDADD = ../lib/libelectro.a
 instantaneous_firing_correlation_SOURCES = instantaneous_firing_correlation.cpp
 instantaneous_firing_correlation_LDADD = ../lib/libelectro.a
 intan2dat_SOURCES = intan2dat.cpp
-intan2dat_LDADD = ../lib/libelectro.a
 interval_animal_position_SOURCES = interval_animal_position.cpp
 interval_animal_position_LDADD = ../lib/libelectro.a
 isolation_distance_SOURCES = isolation_distance.cpp
