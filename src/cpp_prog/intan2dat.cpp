@@ -328,7 +328,6 @@ int main (int argc, char *argv[])
 
   off_t intan_header_size = intan_file.tellg();
 
-
   // get the number of channels for all the different types
   //0 == amplifier channel
   //1 == auxiliary input channel
@@ -383,14 +382,14 @@ int main (int argc, char *argv[])
   short unsigned int* board_digital_input_voltage = new short unsigned int[intan_num_samples_amplifier_per_packet];
   short int* data_out = new short int[intan_num_samples_amplifier_per_packet*total_number_channels_in_dat_file];
 
-  int data_block_size = intan_num_samples_amplifier_per_packet * 8 +
-    intan_num_samples_amplifier_per_packet*number_amplifier_channels * 4 +
-    intan_num_samples_auxiliary_input_per_packet*number_auxiliary_input_channels * 4 +
-    number_supply_voltage_channels *4 +
-    number_temperature_sensors * 4 +
-    intan_num_samples_amplifier_per_packet*number_usb_board_adc_input_channels *4;
+  int data_block_size = intan_num_samples_amplifier_per_packet * sizeof(int) +
+    intan_num_samples_amplifier_per_packet*number_amplifier_channels * sizeof(short unsigned int) +
+    intan_num_samples_auxiliary_input_per_packet*number_auxiliary_input_channels * sizeof(short unsigned int) +
+    number_supply_voltage_channels * sizeof(short unsigned int) +
+    number_temperature_sensors * sizeof(short int) +
+    intan_num_samples_amplifier_per_packet*number_usb_board_adc_input_channels * sizeof(short unsigned int);
   if(number_usb_digital_input_channels>0)// add digital input, 60*4 or not depending on whether there is at least one enabled channel
-    data_block_size=data_block_size + intan_num_samples_amplifier_per_packet*4;
+    data_block_size=data_block_size + intan_num_samples_amplifier_per_packet*sizeof(short unsigned int);
 
   off_t intan_data_size = intan_file_size - intan_header_size;
   int number_data_blocks_in_file = intan_data_size/data_block_size;
