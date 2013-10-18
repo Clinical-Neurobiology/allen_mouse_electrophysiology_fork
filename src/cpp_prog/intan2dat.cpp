@@ -202,7 +202,7 @@ int main (int argc, char *argv[])
   ///////////////////////////////////
   for (int i = 0; i < number_signal_groups; i++)
     {  
-      cout << "getting data for signal group " << i << '\n';
+      cout << "Data of signal group " << i << '\n';
       // read the signal group name
       intan_file.read((char*)&slength, sizeof(unsigned int));
       if(intan_file.fail())
@@ -253,7 +253,6 @@ int main (int argc, char *argv[])
 	{
 	  for(int j = 0; j < signal_group_number_channels[i]; j++)
 	    {
-	      cout << "get data for " << signal_group_names[i] << " " << j << '\n';
 	      // read the custom channel name
 	      intan_file.read((char*)&slength, sizeof(unsigned int));
 	      if(intan_file.fail())
@@ -266,8 +265,7 @@ int main (int argc, char *argv[])
 		  intan_file.read(&achar,2);
 		  custom_channel_names[i][j].append(&achar);
 		}
-	      cout << "custom channel name: " << custom_channel_names[i][j] << '\n';
-
+	      
 	      // read the native channel name
 	      intan_file.read((char*)&slength, sizeof(unsigned int));
 	      if(intan_file.fail())
@@ -280,47 +278,34 @@ int main (int argc, char *argv[])
 		  intan_file.read(&achar,2);
 		  native_channel_names[i][j].append(&achar);
 		}
-	      cout << "native channel name: " << native_channel_names[i][j] << '\n';
-
+	      
 	      // read native order
 	      intan_file.read((char*)&native_channel_order[i][j],sizeof(short int));
-	      cout << "native channel order: " << native_channel_order[i][j] <<  '\n';
-
+	      
 	      // read custom order
 	      intan_file.read((char*)&custom_channel_order[i][j],sizeof(short int));
-	      cout << "custom channel order: " << custom_channel_order[i][j] <<  '\n';
-
+	      
 	      // read signal type
 	      intan_file.read((char*)&signal_type[i][j],sizeof(short int));
-	      cout << "signal type: " << signal_type[i][j] <<  '\n';
-
+	      
 	      // read channel enabled
 	      intan_file.read((char*)&signal_enabled[i][j],sizeof(short int));
-	      cout << "signal enabled: " << signal_enabled[i][j] <<  '\n';
-
-	      intan_file.read((char*)&cc[i][j],sizeof(short int));
-	      cout << "chip channel: " << cc[i][j] <<  '\n';
-
-	      intan_file.read((char*)&bs[i][j],sizeof(short int));
-	      cout << "board stream: " << bs[i][j] <<  '\n';
-
-	      intan_file.read((char*)&ssvtm[i][j],sizeof(short int));
-	      cout << "ssvtm: " << ssvtm[i][j] <<  '\n';
-
-	      intan_file.read((char*)&ssvt[i][j],sizeof(short int));
-	      cout << "ssvt: " << ssvt[i][j] <<  '\n';
-
-	      intan_file.read((char*)&ssdtc[i][j],sizeof(short int));
-	      cout << "ssdtc: " << ssdtc[i][j] <<  '\n';
-
-	      intan_file.read((char*)&ssdep[i][j],sizeof(short int));
-	      cout << "ssdep: " << ssdep[i][j] <<  '\n';
-
-	      intan_file.read((char*)&eim[i][j],sizeof(float));
-	      cout << "eim: " << eim[i][j] <<  '\n';
 	      
+	      intan_file.read((char*)&cc[i][j],sizeof(short int));
+	      
+	      intan_file.read((char*)&bs[i][j],sizeof(short int));
+	      
+	      intan_file.read((char*)&ssvtm[i][j],sizeof(short int));
+	      
+	      intan_file.read((char*)&ssvt[i][j],sizeof(short int));
+	      
+	      intan_file.read((char*)&ssdtc[i][j],sizeof(short int));
+	      
+	      intan_file.read((char*)&ssdep[i][j],sizeof(short int));
+	      
+	      intan_file.read((char*)&eim[i][j],sizeof(float));
+	      	      
 	      intan_file.read((char*)&eip[i][j],sizeof(float));
-	      cout << "eip: " << eip[i][j] <<  '\n';
 	    }
 	}
     } 
