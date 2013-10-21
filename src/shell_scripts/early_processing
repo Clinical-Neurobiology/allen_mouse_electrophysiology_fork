@@ -102,21 +102,10 @@ do
     if [ ! -e $dat_file ]
     then
 	# check if the map files are there
-        map_file=`echo  $dat_file | cut -d "." -f 1 |  sed 's/_/_0/g'`.map
-	BIN_file=`echo  $dat_file | cut -d "." -f 1`.BIN
-	bin_file=`echo  $dat_file | cut -d "." -f 1`.bin
-	if [ -e $map_file ] && [ -s $map_file ] ## old code to use with Alpha-Omega acq system
-	then
-	    new_map_file=`echo $map_file | sed 's/_0/_/g'`
-	    mv $map_file $new_map_file
-	    if [ ! -r $map_file ] 
-	    then
-		echo "$0 $1, has no read permission on $map_file, `date`" >&2
-		exit 1
-	    fi
-            echo "$0 running  map2dat $new_map_file"
-	    map2dat $new_map_file
-	elif [ -e $BIN_file ] && [ -s $BIN_file ]
+        BIN_file=`echo  $dat_file | cut -d "." -f 1`.BIN # Axona
+	bin_file=`echo  $dat_file | cut -d "." -f 1`.bin # Axona
+	rhd_file=`echo  $dat_file | cut -d "." -f 1`.rhd # Intan
+	if [ -e $BIN_file ] && [ -s $BIN_file ]
 	then
 	    ## convert to dat file from BIN
 	    if [ ! -e channel_list ]
@@ -155,8 +144,18 @@ do
 	    fi
 	    echo "$0 running axona2dat $bin_file $dat_file /tmp/chan.$$"
 	    axona2dat $bin_file $dat_file /tmp/chan.$$
+	elif [ -e $rhd_file ] && [ -s $rhd_file ]
+	then
+	    ## convert to dat file from rhd
+	    if [ ! -r $rhd_file ] 
+	    then
+		echo "$0 $1, has no read permission on $rhd_file, `date`" >&2
+		exit 1
+	    fi
+	    echo "$0 running intan2dat $rhd_file $dat_file"
+	    axona2dat $rhd_file $dat_file
 	else
-	    echo "$0, there is no $dat_file, $map_file, $bin_file or $BIN_file" >&2
+	    echo "$0, there is no $dat_file, $bin_file, $BIN_file or $rhd_file" >&2
 	    exit 1
 	fi
     fi
