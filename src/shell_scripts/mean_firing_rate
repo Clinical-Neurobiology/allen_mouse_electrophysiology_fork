@@ -16,7 +16,7 @@ do
 done
 
 sampling_rate_res=`get_sampling_rate_dat $1`
-ext=global_firing_rate
+ext=mean_firing_rate
 num_cells=`head -n 1 $1.clu`
 seq 2 $num_cells > /tmp/cells.$$
 
