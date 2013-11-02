@@ -42,7 +42,6 @@ else # file is there
     samples_in_dat=`ls -l $1.dat | cut -d " " -f 5  |awk '{size=($1/'$bytes_per_data_point')/'$num_channels'}{printf("%d",size)}'`	
 fi
 echo "recording time: `echo $samples_in_dat | awk '{print $1/'$sampling_rate'}'` sec" >&2
-echo "where are we now"
 ## create spots file for trk file
 create_spots_file $1.trk > $1.spots
 create_hd_file $1 > $1.hd
@@ -88,12 +87,12 @@ then
     else
 	echo "tracking was stopped before end of electro recording" >&2
         # get the time stamps in trk file
-         bin_int2txt $1.trk 13 21 > $1.trktime
+        bin_int2txt $1.trk 13 21 > $1.trktime
 	
 	##################### kev_align needs to be modified #################
-	echo "trying to synchronized with kev_align" >&2
-	echo "need to write a program to do the aligment with hd file" >&2
-##	kev_align $1.up $1.trktime $1.spots
+	echo "no alignment possible for whd file"
+#	echo "trying to synchronized with kev_align" >&2
+#	kev_align $1.up $1.trktime $1.spots
 	#rm $1.trktime
     fi
 fi
