@@ -153,7 +153,7 @@ do
 		exit 1
 	    fi
 	    echo "$0 running intan2dat $rhd_file $dat_file"
-	    axona2dat $rhd_file $dat_file
+	    intan2dat $rhd_file $dat_file
 	else
 	    echo "$0, there is no $dat_file, $bin_file, $BIN_file or $rhd_file" >&2
 	    exit 1
