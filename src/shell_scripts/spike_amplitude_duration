@@ -71,7 +71,7 @@ do
 	## print wave form information (amplitude, duration)
 	## use bandpass filter to calculate the amplitude and duration of spike waveform
 	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -v | awk '{print '$wire',$0}'
-	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -t > /tmp/wave.$wire.$$
+	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -t -y 0.05 > /tmp/wave.$wire.$$
 	cat /tmp/wave.$wire.$$ | awk '{print '$wire',$0}' >> $1.wave_form_all.$clu
 	## don't use bandpass filter to show the spike waveform, but normalize so that mean is 0
         ##wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -v | awk '{print '$wire',$0}'
