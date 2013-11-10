@@ -30,6 +30,7 @@ int main(int argc, char *argv[])
   double low_band_pass=0;
   double high_band_pass=0;
   double divider_mv=1; // to divide the data points to get mv instead of arbitrary scale
+  double interval_ms_per_data_point=0; // to resample the wave
   string interval_file_name;
   bool with_i_opt=false; // flag to give a file with intervals to work on
   bool with_n_opt=false; // flag to normalized the mean to 0
@@ -42,8 +43,9 @@ int main(int argc, char *argv[])
   bool with_d_opt=false; // divide the ouput by a number to get mv scale
   bool with_v_opt=false; // assume the mean wave form is a spike and will output spike amplitude, spike width at 25% of max amplitude
   bool with_e_opt=false; // print the number of events on which calculation of the mean wave is performed.
+  bool with_y_opt=false; // resample the wave form to have a given number of ms between each time point of the wave.
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "eftnmsl:h:i:d:v")) != -1)
+  while ((opt=getopt(argc, argv, "eftnmsl:h:i:d:vy:")) != -1)
     {
       switch (opt)
 	{
@@ -102,7 +104,12 @@ int main(int argc, char *argv[])
 	    divider_mv=atof(optarg);
 	    break;
 	  }
-
+	case 'y': // resample the wave form to fix time interval
+	  {
+	    with_y_opt=true;
+	    interval_ms_per_data_point=atof(optarg);
+	    break;
+	  }
 	case 't': // pritn the time value output
 	  {
 	    with_t_opt=true;
@@ -135,6 +142,7 @@ int main(int argc, char *argv[])
       cerr <<"Option -l -h, give the low and high limit of band pass filtering if needed\n";
       cerr <<"Option -f, change the first argument from the name of a dat file to the name of a file containing a list of dat files.\n" ;
       cerr <<"Option -t, will output time_in_ms value\n";
+      cerr <<"option -y, will interpolate the wave form to set it to a given interval between each time samples\n";
       cerr <<"Option -s, the window will start at the event time\n";
       cerr <<"Option -d, give a number by which to divide the output to optain the wanted scale (e.g. mV)\n";
       cerr <<"Option -v, print the spike amplitude and duration (ms) at 25% of maximum amplitude, duration before trough, duration after trough, peak from baseline before trough, peak from baseline after trough, peak amplitude asymmetry, ms peak from baseline pre to trough and ms peak from baseline post to trough.\n";
@@ -263,6 +271,22 @@ int main(int argc, char *argv[])
 	}
     }
   
+  if(with_y_opt)
+    {
+      if(interval_ms_per_data_point<=0)
+	{
+	  cerr << prog_name << ": interval_ms_per_data_point should be larger than 0 but you gave " << interval_ms_per_data_point << "\n";
+	  return 1;
+	}
+      if(interval_ms_per_data_point>window_size_ms)
+	{
+	  cerr << prog_name << ": interval_ms_per_data_point should be smaller than " << window_size_ms << " but you gave " << interval_ms_per_data_point << "\n";
+	  return 1;
+	}
+    }
+
+
+
 
   /////////////////////////////////////////////////
   /// read the file from argv 1 ////
@@ -482,6 +506,57 @@ int main(int argc, char *argv[])
       normalize_from_0_to_1(prog_name,
 			    wave,
 			    window_size);
+    }
+  if(with_y_opt)
+    {
+      // interpolate the wave form to have a fix interval per datapoint
+      int new_window_size=window_size_ms/interval_ms_per_data_point;
+      double* new_wave = new double[new_window_size];
+      double old_interval_ms_per_data_point=window_size_ms/(double)window_size;
+      double new_time;
+      double diff_before;
+      double diff_after;
+      double voltage_difference;
+      double prop_diff;
+
+      for(int i = 0; i < new_window_size;i++)
+	{
+	  new_time=i*interval_ms_per_data_point;
+	  // find the time point before that in the old wave form
+	  int j = 0;
+	  while((j*old_interval_ms_per_data_point<new_time)&&(j< window_size))
+	    j++;
+	  if(j!=0&&j*old_interval_ms_per_data_point!=new_time)
+	    j--;
+	  
+	  // find the time point after that in the old wave form
+	  int h = window_size-1;
+	  while((h*old_interval_ms_per_data_point>new_time)&&(h>0))
+	    h--;
+	  if(h!=window_size-1&&h*old_interval_ms_per_data_point!=new_time)
+	  h++;
+
+	  if(j==h)
+	    {
+	      new_wave[i]=wave[j];
+	    }
+	  else
+	    {
+	      // interpolate
+	      voltage_difference=wave[j]-wave[h];
+	      diff_before=new_time-j*old_interval_ms_per_data_point;
+	      diff_after=h*old_interval_ms_per_data_point-new_time;
+	      prop_diff=diff_before/(diff_before+diff_after);
+	      new_wave[i]=wave[j]-(voltage_difference*prop_diff);
+	    }
+	}
+      // reassigned wave so that it has the interpolated data in it, set window_size to new value
+      delete[] wave;
+      wave= new double[new_window_size];
+      for(int i = 0 ; i < new_window_size; i++)
+	wave[i]=new_wave[i];
+      delete[] new_wave;
+      window_size=new_window_size;
     }
   if (with_e_opt==false)
     {
