@@ -12,8 +12,8 @@ then
 fi
 
 echo "$0 is running on $1 $2, `date`" >&2
-first_run_wait=4
-second_run_wait=3
+first_run_wait=5
+second_run_wait=5
 mouse=`echo $1 | cut -d "-" -f 1`
 dir=/data/processing/$mouse/$1
 base_proc_dir=/data/processing
