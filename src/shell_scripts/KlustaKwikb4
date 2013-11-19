@@ -1,0 +1,96 @@
+#! /bin/bash
+################################################################
+### to be run on each computer every 30 min                  ###
+## shell script to be runned by cron to do Klustakwik        ###
+## 
+##################################################################
+if [ $# != 0 ]
+then 
+    echo "$0 needs 0 arg" >&2
+    exit 1
+fi
+
+summary_file="/data/processing/early_processing_log"
+to_cluster_list="/data/processing/tetrodes_to_cluster" # file with session tet format
+processing_directory="/data/processing/"
+max_number_processes=4
+if [ ! -f $to_cluster_list ]
+then
+    echo "$0 needs $to_cluster_list, `date`" >&2
+    exit 1
+fi
+
+## check if we have a session to cluster
+if [ ! -s $to_cluster_list ] 
+then
+    echo "$0, $to_cluster_list has a size of 0, nothing to do, `date`" >&2
+    exit 1
+else
+    ## get the first line
+    session=`cat $to_cluster_list | head -n 1 | tail -n 1 | cut -d " " -f 1`
+    tetrode=`cat $to_cluster_list | head -n 1 | tail -n 1 | cut -d " " -f 2`
+    mouse=`echo $session | cut -d "-" -f 1`
+    echo "$0, has found $mouse $session $tetrode to cluster in $to_cluster_list, `date`" >&2
+fi
+
+## check if the symbolic link is there
+if readlink -q $processing_directory$mouse > /dev/null
+then
+    echo "$0, $processing_directory$mouse is a symbolic link, `date`" >&2
+else
+    echo "$0, $processing_directory$mouse is broken or not there, `date`" >&2
+    exit 1
+fi
+
+## check if the processing directory exists
+if [ -d $processing_directory$mouse/$session ] 
+then
+    echo "$0, $processing_directory$mouse/$session is an existing directory, `date`" >&2
+else
+    echo "$0, $processing_directory$mouse/$session does not exist, `date`" >&2
+    exit 1
+fi
+
+## check if the processing directory is writable
+if [ -w $processing_directory$mouse/$session ] 
+then
+    echo "$0, has write access to $processing_directory$mouse/$session, `date`" >&2
+else
+    echo "$0, has no write access to $processing_directory$mouse/$session, `date`" >&2
+    exit 1
+fi
+
+## check if we have access to the fet file
+if [ ! -r $processing_directory$mouse/$session/$session.fet ]
+then
+    echo "$0, has read access to $processing_directory$mouse/$session/$session.fet" >&2
+else
+    echo "$0, has no read access to $processing_directory$mouse/$session/$session.fet" >&2
+    exit 1
+fi
+
+## check how many processes are currently running on the computer
+len=`ps aux | grep "KlustaKwikb2" | wc -l`
+len=$((len-1)) # remove the grep process
+echo "$0, has $len active KlustaKwikb2 processes, `date`">&2
+if [ $len -lt $max_number_processes ] 
+then
+    echo "$0, has $((max_number_processes-len)) processes available, `date`">&2
+else
+    echo "$0, has no processes availble, `date`">&2
+    exit 1
+fi
+
+## remove the session tetrode from the to_cluster_list
+echo "$0, $to_cluster_list has `cat $to_cluster_list | wc -l` lines, `date`" >&2
+echo "$0, removing $session $tetrode from $to_cluster_list `date`"
+cat $to_cluster_list | grep -v "^$session $tetrode$" > /tmp/a.$$
+mv /tmp/a.$$ $to_cluster_list
+chgrp data $to_cluster_list; chmod g+wr $to_cluster_list ## give the permission to users
+echo "$0, $to_cluster_list has `cat $to_cluster_list | wc -l` lines, `date`" >&2
+
+## run KlustaKwikb2
+echo "$0 running nohup KlustaKwikb2 $session $tetrode `date`" >&2
+nohup KlustaKwikb2 $session $tetrode &
+
+echo "$0 has completed, `date`" >&2

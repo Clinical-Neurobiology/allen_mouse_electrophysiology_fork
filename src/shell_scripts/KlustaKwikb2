@@ -11,13 +11,13 @@ then
     exit 1
 fi
 
-first_run_wait=6
-second_run_wait=8
+echo "$0 is running on $1 $2, `date`" >&2
+first_run_wait=4
+second_run_wait=3
 mouse=`echo $1 | cut -d "-" -f 1`
 dir=/data/processing/$mouse/$1
 base_proc_dir=/data/processing
-ip_file=/data/processing/early_processing_ip ### list of computer ip that can run KlustaKwik
-                                                                       ### need to remove our ip so that there is no overload on the system
+
 running_file=/data/processing/early_processing_klustakwik ## to let users know that KlustaKwikb2 is still running on their data
 
 if [ -e /usr/sbin/ip ] 
@@ -35,7 +35,6 @@ fi
 
 current_ip=`nslookup $ip_num | grep -v "^>"  | grep "name"  | awk '{print $NF}' | sed 's/.$//g'`
 echo "$0 $1 $2, ip_num: $ip_num current_ip: $current_ip">&2
-## if the current_ip is not in the ip_file, stop that here. It might be Tina trying to run stuff on random computer ;)
 
 if [ -z "$current_ip" ] 
 then
@@ -43,36 +42,10 @@ then
     exit 1
 fi
 
-if ! grep "$current_ip" $ip_file  > /dev/null 2>&1
-then
-    echo "$0, $1 $2, There is no free ip to run KlustaKwik on $current_ip, `date`" >&2
-    echo "Try another computer available in $ip_file" >&2
-    exit 1
-fi
-
-## remove one instance of the current ip from the ip_file for the time this program is running
-number_current_ip_in_file=`cat $ip_file | grep "$current_ip" | wc -l`
-echo "$0, $1 $2, current_ip: $current_ip, `date`" >&2
-echo "$0, $1 $2, number_current_ip_in_file: $number_current_ip_in_file, `date`" >&2
-cat $ip_file | grep -v "$current_ip" > /tmp/ip_list.$$
-echo "$0 $1 $2 removing $current_ip from $ip_file containing `cat $ip_file | wc -l` lines, `date`" >&2
-for i in `seq 1 $((number_current_ip_in_file-1))`
-do
-    echo $current_ip >> /tmp/ip_list.$$
-done
-mv /tmp/ip_list.$$ $ip_file
-chmod o+wrx $ip_file
-echo "$0 $1 $2 after removing $current_ip from $ip_file, now the has `cat $ip_file | wc -l` lines, `date`" >&2
-echo "$0 $1 $2 $ip_file has `cat $ip_file | grep '^$' | wc -l` empty lines, `date`" >&2
-
-
-
 # try to test if the symbolic link to the animal is working
 if [ ! -r $base_proc_dir/$mouse ]
 then
     echo "$0 $1 $2, the symbolic link from $base_proc_dir/$mouse appears to be broken from $current_ip" >&2
-    echo "$0 $1 $2, returning $current_ip to $ip_file  `date`" >&2
-    echo $current_ip >>  $ip_file ## free ip
     exit 1
 fi
 
@@ -82,8 +55,6 @@ then
     cd $dir
 else
     echo "$0 can't access $dir" >&2
-    echo "$0 $1 $2 returning $current_ip to $ip_file  `date`" >&2
-    echo $current_ip >>  $ip_file ## free ip
     exit 1
 fi
 
@@ -92,13 +63,19 @@ for file in $1.par.$2 $1.fet.$2 $1.res.$2 $1.spk.$2
 do
     if [ ! -e $file ]
     then
-	echo "$0 needs $file" >&2
+	echo "$0, $dir/$file is missing" >&2
 	pwd >&2
-	echo "$0 $1 $2 returning $current_ip to $ip_file  `date`" >&2
-	echo $current_ip >>  $ip_file ## free ip
 	exit 1
     fi
 done
+
+## check that KlustaKwik is installed on the computer
+if ! which KlustaKwik > /dev/null
+then
+    echo "$0, KlustaKwik is not in the PATH of $current_ip, `date`" >&2
+    exit 1    
+fi
+
 
 ### set some parameters for KlustaKwik
 elno=`cat $1.par.$2  | head -n 1 | cut -d " " -f 2`
@@ -112,10 +89,9 @@ fi
 ### say that we are running in the running_file
 echo "$1 $2 $current_ip `date`" >> $running_file
 
-
 ### run KlustaKwik for the first time and kill it, check if running 32 or 64 bit processor
-echo "$0 starting KlustaKwik $1 $2 first run `date`" >&2
-KlustaKwik $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
+echo "$0 starting KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 first run `date`" >&2
+KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$! # get pid of last process run with & 
 # wait 6 hours and then wait until there is a clu file
 sleep $first_run_wait"h"
@@ -133,8 +109,8 @@ sremartfb $1 $2 # eliminate those spikes from the data
 
 
 ### run KlustaKwik for a second time
-echo "$0 starting KlustaKwik $1 $2 second run `date`" >&2
-KlustaKwik $1 $2 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
+echo "$0 starting KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 second run `date`" >&2
+KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
 ## wait until KlustaKwik is done or has run 10 hours
 time=0
@@ -158,13 +134,6 @@ echo "$0 KlustaKwik $1 $2 second over, doing automatic clustering `date`" >&2
 ### do the automatic clustering
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
 clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
-
-## add back current ip address to ip_file for further use
-echo "$0 $1 $2 returning $current_ip to $ip_file  and ends `date`" >&2
-echo "$0 $1 $2 returning $current_ip to $ip_file which has `cat $ip_file | wc -l` lines, `date`" >&2
-echo $current_ip >>  $ip_file
-chmod o+wr $ip_file
-echo "$0 $1 $2 after returning $current_ip to $ip_file, the file has `cat $ip_file | wc -l` lines, `date`" >&2
 
 ## remove the process from the running file
 cat $running_file | grep -v "^$1 $2 " > /tmp/a.$$

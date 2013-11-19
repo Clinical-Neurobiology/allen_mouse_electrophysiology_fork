@@ -106,29 +106,6 @@ fi
 echo "$0 $current_ip, local drive are:" >> $summary_file
 cat /tmp/local_drives.$$ | awk '{print "'$current_ip'",$1}'>> $summary_file
 
-
-#########################################
-## check if we have enough ip addresses to run KlustaKwik      ###
-#########################################
-
-num_running_processes=`cat $status_file | grep "TRUE" | wc -l`
-cat $ip_file |
-while read c_ip
-do
-    if  ping -w 3 -i 3 $c_ip > /dev/null ## check if online
-    then 
-	echo $c_ip
-    fi
-done > /tmp/list.$$
-working_ip=`cat /tmp/list.$$ | wc -l`
-needed_ip=$(((num_running_processes+1)*min_working_ip_per_process))
-if [ "$working_ip" -lt "$needed_ip" ]
-then
-    echo "$0 on $current_ip only has $working_ip ips and need $needed_ip, not enough, stop here `date`" >> $summary_file
-    exit 0
-fi
-echo "$0 on $current_ip has $working_ip available ips and needs $needed_ip to run klustakwik `date`" >> $summary_file
-
 ###################################################################
 ## no other version is running on this computer and so we run and prevent other copies from running  ###
 ###################################################################
@@ -142,7 +119,7 @@ chmod o+wr $status_file
 
 
 
-#####################################
+###########################################################
 ## get on which drive are the sessions to processed    ###
 cat $session_list | grep -v "^$" | while read ses
 do
@@ -151,7 +128,7 @@ do
     echo $session_drive $ses
 done > /tmp/session_drives.$$
 cat /tmp/session_drives.$$ >> $summary_file
-######################################
+###########################################################
 ### check if some of the session_drives are local     #####
 session=`cat /tmp/session_drives.$$ | while read drive ses
 do
@@ -163,7 +140,7 @@ do
     fi
 done`
 
-#############################################
+##########################################################################
 ### if we found a session stored locally, run early_processing         ###
 if [ "$session" = "" ]
 then

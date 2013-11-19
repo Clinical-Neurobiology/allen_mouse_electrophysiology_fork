@@ -16,6 +16,8 @@ mouse=`echo $1 | cut -d "-" -f 1`
 bindata="/data/bindata/$mouse/$session/"
 processing="/data/processing/$mouse/$session/"
 session_list="/data/processing/sessions_to_early_process"
+to_cluster_list="/data/processing/tetrodes_to_cluster"
+
 email=allen@uni-heidelberg.de
 echo "$0 is running on $session `date`"
 
@@ -230,9 +232,9 @@ fi
 
 
 ################################################################
-### do the spike detection with smprocnew                                                                                       ###
-### check if there is a res file so that the program                                                                            ###
-### does not destroy clustered data without warning                                                                        ###
+### do the spike detection with smprocnew                    ###
+### check if there is a res file so that the program         ###
+### does not destroy clustered data without warning          ###
 ################################################################
 if [ -e $processing$session.res ]
 then
@@ -268,14 +270,20 @@ else
     echo "$0, there will be no main whl file as some trk files were missing" >&2
 fi
 
-##############################################################
-### run KlustaKwikb3 to do automatic clustering            ###
-echo "$0 running KlustaKwikb3 $session `date`" 
-KlustaKwikb3 $session
+###########################################################
+### add the tetrode to cluster to the cluster list file ###
+###########################################################
+number_tetrodes=`cat $processing$session.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+echo "$0 $session, adding $number_tetrodes tetrodes to $to_cluster_list, `date`" 
+for tet in `seq 1 $num_tetrodes`
+do
+    echo $session $tet
+done >> $to_cluster_list
+chown kevin $to_cluster_list; chgrp data $to_cluster_list; chmod g+wr $to_cluster_list ## give the permission to users
 
-###
-### do the field detection
-###
+##############################
+### do the field detection ###
+##############################
 
 echo "$0 running detect_theta $session `date`" 
 detect_theta $session
