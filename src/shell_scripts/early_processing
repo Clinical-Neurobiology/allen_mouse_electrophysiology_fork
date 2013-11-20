@@ -275,11 +275,11 @@ fi
 ###########################################################
 number_tetrodes=`cat $processing$session.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
 echo "$0 $session, adding $number_tetrodes tetrodes to $to_cluster_list, `date`" 
-for tet in `seq 1 $num_tetrodes`
+for tet in `seq 1 $number_tetrodes`
 do
     echo $session $tet
 done >> $to_cluster_list
-chown kevin $to_cluster_list; chgrp data $to_cluster_list; chmod g+wr $to_cluster_list ## give the permission to users
+
 
 ##############################
 ### do the field detection ###
