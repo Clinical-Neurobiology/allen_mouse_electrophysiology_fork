@@ -1,8 +1,14 @@
 #! /bin/bash
 ################################################################
-### to be run on each computer every 30 min                  ###
+### to be run on each computer every now and then            ###
 ## shell script to be runned by cron to do Klustakwik        ###
-## 
+
+# use normal user crontab (crontab -e)
+
+# example:
+# mh hd dm my dw command
+# 15,45  * * * *  /usr/local/bin/KlustaKwikb4 >> /data/processing/clustering_log
+
 ##################################################################
 if [ $# != 0 ]
 then 
@@ -10,87 +16,113 @@ then
     exit 1
 fi
 
-summary_file="/data/processing/early_processing_log"
 to_cluster_list="/data/processing/tetrodes_to_cluster" # file with session tet format
+log="/data/processing/clustering_log" # file with session tet format
 processing_directory="/data/processing/"
 max_number_processes=4
+PATH=$PATH:/usr/local/bin
+echo "PATH:$PATH"
+
+### get the ip of the computer
+if [ -e /usr/sbin/ip ] 
+then
+    echo "$0 $1 $2, using /usr/sbin/ip to get ip `date`"
+    ip_num=`/usr/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
+elif [ -e /sbin/ip ]
+then
+    echo "$0 $1 $2, using /sbin/ip to get ip `date`"
+    ip_num=`/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
+else
+    echo "$0 $1 $2, using ifconfig to get ip `date`"
+    ip_num=`/sbin/ifconfig  | grep 'inet addr:'| grep -v '127.0.0.1' | cut -d: -f2 | awk '{ print $1}' | head -n 1`
+fi
+
+cip=`nslookup $ip_num | grep -v "^>"  | grep "name"  | awk '{print $NF}' | sed 's/.$//g'`
+echo "$0, ip_num: $ip_num cip: $cip"
+
+if [ -z "$cip" ] 
+then
+    echo "$0, Problem getting the ip address: $cip, `date`" 
+    exit 1
+fi
+
+
 if [ ! -f $to_cluster_list ]
 then
-    echo "$0 needs $to_cluster_list, `date`" >&2
+    echo "$0 $cip needs $to_cluster_list, `date`"
     exit 1
 fi
 
 ## check if we have a session to cluster
 if [ ! -s $to_cluster_list ] 
 then
-    echo "$0, $to_cluster_list has a size of 0, nothing to do, `date`" >&2
+    echo "$0 $cip, $to_cluster_list has a size of 0, nothing to do, `date`"
     exit 1
 else
     ## get the first line
     session=`cat $to_cluster_list | head -n 1 | tail -n 1 | cut -d " " -f 1`
     tetrode=`cat $to_cluster_list | head -n 1 | tail -n 1 | cut -d " " -f 2`
     mouse=`echo $session | cut -d "-" -f 1`
-    echo "$0, has found $mouse $session $tetrode to cluster in $to_cluster_list, `date`" >&2
+    echo "$0 $cip, has found $mouse $session $tetrode to cluster in $to_cluster_list, `date`"
 fi
 
 ## check if the symbolic link is there
 if readlink -q $processing_directory$mouse > /dev/null
 then
-    echo "$0, $processing_directory$mouse is a symbolic link, `date`" >&2
+    echo "$0 $cip, $processing_directory$mouse is a symbolic link, `date`"
 else
-    echo "$0, $processing_directory$mouse is broken or not there, `date`" >&2
+    echo "$0 $cip, $processing_directory$mouse is broken or not there, `date`"
     exit 1
 fi
 
 ## check if the processing directory exists
 if [ -d $processing_directory$mouse/$session ] 
 then
-    echo "$0, $processing_directory$mouse/$session is an existing directory, `date`" >&2
+    echo "$0 $cip, $processing_directory$mouse/$session is an existing directory, `date`"
 else
-    echo "$0, $processing_directory$mouse/$session does not exist, `date`" >&2
+    echo "$0 $cip, $processing_directory$mouse/$session does not exist, `date`"
     exit 1
 fi
 
 ## check if the processing directory is writable
 if [ -w $processing_directory$mouse/$session ] 
 then
-    echo "$0, has write access to $processing_directory$mouse/$session, `date`" >&2
+    echo "$0 $cip, has write access to $processing_directory$mouse/$session, `date`"
 else
-    echo "$0, has no write access to $processing_directory$mouse/$session, `date`" >&2
+    echo "$0 $cip, has no write access to $processing_directory$mouse/$session, `date`"
     exit 1
 fi
 
 ## check if we have access to the fet file
 if [ ! -r $processing_directory$mouse/$session/$session.fet ]
 then
-    echo "$0, has read access to $processing_directory$mouse/$session/$session.fet" >&2
+    echo "$0 $cip, has read access to $processing_directory$mouse/$session/$session.fet"
 else
-    echo "$0, has no read access to $processing_directory$mouse/$session/$session.fet" >&2
+    echo "$0 $cip, has no read access to $processing_directory$mouse/$session/$session.fet"
     exit 1
 fi
 
 ## check how many processes are currently running on the computer
 len=`ps aux | grep "KlustaKwikb2" | wc -l`
 len=$((len-1)) # remove the grep process
-echo "$0, has $len active KlustaKwikb2 processes, `date`">&2
+echo "$0 $cip, has $len active KlustaKwikb2 processes, `date`"
 if [ $len -lt $max_number_processes ] 
 then
-    echo "$0, has $((max_number_processes-len)) processes available, `date`">&2
+    echo "$0 $cip, has $((max_number_processes-len)) processes available, `date`"
 else
-    echo "$0, has no processes availble, `date`">&2
+    echo "$0 $cip, has no processes availble, `date`"
     exit 1
 fi
 
 ## remove the session tetrode from the to_cluster_list
-echo "$0, $to_cluster_list has `cat $to_cluster_list | wc -l` lines, `date`" >&2
-echo "$0, removing $session $tetrode from $to_cluster_list `date`"
+echo "$0 $cip, $to_cluster_list has `cat $to_cluster_list | wc -l` lines, `date`"
+echo "$0 $cip, removing $session $tetrode from $to_cluster_list `date`"
 cat $to_cluster_list | grep -v "^$session $tetrode$" > /tmp/a.$$
 mv /tmp/a.$$ $to_cluster_list
 chgrp data $to_cluster_list; chmod g+wr $to_cluster_list ## give the permission to users
-echo "$0, $to_cluster_list has `cat $to_cluster_list | wc -l` lines, `date`" >&2
+echo "$0 $cip, $to_cluster_list has `cat $to_cluster_list | wc -l` lines, `date`"
 
 ## run KlustaKwikb2
-echo "$0 running nohup KlustaKwikb2 $session $tetrode `date`" >&2
-nohup KlustaKwikb2 $session $tetrode &
-
-echo "$0 has completed, `date`" >&2
+echo "$0 $cip running KlustaKwikb2 $session $tetrode `date`"
+KlustaKwikb2 $session $tetrode & >> $log
+echo "$0 $cip has completed, `date`"
