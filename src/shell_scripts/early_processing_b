@@ -11,7 +11,7 @@
 #
 # to run as a cron job as a normal user (crontab -e)
 # #mh hd dm my dw command
-# 0  * * *   /usr/local/bin/early_processing_b >> /data/processing/early_processing_log
+# 0  * * * *   /usr/local/bin/early_processing_b >> /data/processing/early_processing_log
 #
 
 ## file with the session list
@@ -105,10 +105,6 @@ cat /tmp/local_drives.$$ | awk '{print "'$current_ip'",$1}'
 cat $status_file | grep -v "^$current_ip " > /tmp/status.$$
 echo "$current_ip TRUE" > $status_file
 cat /tmp/status.$$ >> $status_file
-chgrp data $status_file
-chmod g+wr $status_file
-chmod o+wr $status_file
-
 
 
 ###########################################################
@@ -148,6 +144,4 @@ fi
 cat $status_file | grep -v "^$current_ip " > /tmp/status.$$
 echo "$current_ip FALSE" > $status_file
 cat /tmp/status.$$ >> $status_file
-chgrp data $status_file
-chmod g+wr $status_file 
-chmod o+wr $status_file
+
