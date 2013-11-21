@@ -35,7 +35,7 @@ done
 echo "$0 removing $session from $session_list `date`"
 cat $session_list | /usr/bin/grep -v $session > /tmp/a.$$
 mv /tmp/a.$$ $session_list
-
+chown g+wr $session_list
 ###
 ### check if the bindata and processing directories are there
 ###
