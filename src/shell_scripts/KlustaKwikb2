@@ -17,7 +17,6 @@ second_run_wait=5
 mouse=`echo $1 | cut -d "-" -f 1`
 dir=/data/processing/$mouse/$1
 base_proc_dir=/data/processing
-
 running_file=/data/processing/currently_clustering ## to let users know that KlustaKwikb2 is still running on their data
 
 if [ -e /usr/sbin/ip ] 
@@ -54,7 +53,7 @@ if [ -d $dir ] ## is session directory
 then
     cd $dir
 else
-    echo "$0 can't access $dir" 
+    echo "$0 can't access $dir from $current_ip" 
     exit 1
 fi
 
@@ -63,7 +62,7 @@ for file in $1.par.$2 $1.fet.$2 $1.res.$2 $1.spk.$2
 do
     if [ ! -e $file ]
     then
-	echo "$0, $dir/$file is missing" 
+	echo "$0, $current_ip, $dir/$file is missing" 
 	pwd 
 	exit 1
     fi
@@ -90,7 +89,7 @@ fi
 echo "$1 $2 $current_ip `date`" >> $running_file
 
 ### run KlustaKwik for the first time and kill it, check if running 32 or 64 bit processor
-echo "$0 starting KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 first run `date`" 
+echo "$0, $current_ip, starting KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 first run `date`" 
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$! # get pid of last process run with & 
 # wait 6 hours and then wait until there is a clu file
@@ -100,16 +99,16 @@ do
     sleep 10m
 done
 kill $pid # stop KlustaKwik
-echo "$0 just kill KlustaKwik $1 $2 first run `date`" 
+echo "$0 $current_ip, just kill KlustaKwik $1 $2 first run `date`" 
 ### remove the artefacts, cluster with no refactory period
-echo "$0 removes artefacts on $1 $2 `date`" 
+echo "$0 $current_ip removes artefacts on $1 $2 `date`" 
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
 clustassist $1 $2 -a -w > $1.artefacts.$2 # will only modify the .clu. file
 sremartfb $1 $2 # eliminate those spikes from the data
 
 
 ### run KlustaKwik for a second time
-echo "$0 starting KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 second run `date`" 
+echo "$0 $current_ip starting KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 second run `date`" 
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
 ## wait until KlustaKwik is done or has run 10 hours
@@ -130,7 +129,7 @@ do
 	fi
     fi
 done
-echo "$0 KlustaKwik $1 $2 second over, doing automatic clustering `date`" 
+echo "$0 $current_ip, KlustaKwik $1 $2 second over, doing automatic clustering `date`" 
 ### do the automatic clustering
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
 clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
@@ -138,6 +137,9 @@ clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
 ## remove the process from the running file
 cat $running_file | grep -v "^$1 $2 " > /tmp/a.$$
 mv /tmp/a.$$ $running_file
-chmod o+wr $running_file
 
-echo "$0 $1 $2 done, `date`" 
+## make sure permission is correct
+chmod g+wr $running_file
+chmod g+wr $1.clu.$2
+
+echo "$0 $current_ip $1 $2 done, `date`" 

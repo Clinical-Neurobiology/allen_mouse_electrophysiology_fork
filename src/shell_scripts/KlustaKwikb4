@@ -21,7 +21,7 @@ log="/data/processing/clustering_log" # file with session tet format
 processing_directory="/data/processing/"
 max_number_processes=4
 PATH=$PATH:/usr/local/bin
-echo "PATH:$PATH"
+#echo "PATH:$PATH"
 
 ### get the ip of the computer
 if [ -e /usr/sbin/ip ] 
