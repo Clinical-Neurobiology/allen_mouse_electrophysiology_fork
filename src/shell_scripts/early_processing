@@ -20,9 +20,9 @@ to_cluster_list="/data/processing/tetrodes_to_cluster"
 email=allen@uni-heidelberg.de
 echo "$0 is running on $session `date`"
 
-for file in $session_list
+for file in $session_list $to_cluster_list
 do
-    if [ ! -e $session_list ] || [ ! -w $session_list ]
+    if [ ! -e $file ] || [ ! -w $file ]
     then
 	echo "$0 needs $file and should be writable" >&2
 	exit 1
@@ -298,4 +298,7 @@ then
 fi
 
 ###
+echo "$0 chmod g+wr `date`*"
+chmod g+wr *
+
 echo "$0 reach the end at `date`"
