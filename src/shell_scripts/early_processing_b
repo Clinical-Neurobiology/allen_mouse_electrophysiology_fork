@@ -144,4 +144,4 @@ fi
 cat $status_file | grep -v "^$current_ip " > /tmp/status.$$
 echo "$current_ip FALSE" > $status_file
 cat /tmp/status.$$ >> $status_file
-chmod g+wr $status_file
+
