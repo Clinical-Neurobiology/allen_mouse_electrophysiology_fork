@@ -21,19 +21,22 @@ log="/data/processing/clustering_log" # file with session tet format
 processing_directory="/data/processing/"
 max_number_processes=4
 PATH=$PATH:/usr/local/bin
+<<<<<<< HEAD
 #echo "PATH:$PATH"
+=======
+>>>>>>> 2fa0f7e23479bf4bcead1089b06d13cdb8130837
 
 ### get the ip of the computer
 if [ -e /usr/sbin/ip ] 
 then
-    echo "$0 $1 $2, using /usr/sbin/ip to get ip `date`"
+    echo "$0, using /usr/sbin/ip to get ip `date`"
     ip_num=`/usr/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
 elif [ -e /sbin/ip ]
 then
-    echo "$0 $1 $2, using /sbin/ip to get ip `date`"
+    echo "$0, using /sbin/ip to get ip `date`"
     ip_num=`/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
 else
-    echo "$0 $1 $2, using ifconfig to get ip `date`"
+    echo "$0, using ifconfig to get ip `date`"
     ip_num=`/sbin/ifconfig  | grep 'inet addr:'| grep -v '127.0.0.1' | cut -d: -f2 | awk '{ print $1}' | head -n 1`
 fi
 
