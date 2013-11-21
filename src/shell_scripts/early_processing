@@ -35,18 +35,29 @@ done
 echo "$0 removing $session from $session_list `date`"
 cat $session_list | /usr/bin/grep -v $session > /tmp/a.$$
 mv /tmp/a.$$ $session_list
-chmod g+wr $session_list
+chmod og+wr $session_list
+
+
 ###
 ### check if the bindata and processing directories are there
 ###
 for dir in $bindata $processing
 do
-    if [ ! -e $dir ]
+    if [ ! -d $dir ]
     then
-	echo "$0; you need to create $dir" >&2
+	echo "$0; $dir des not exist, `date`" >&2
 	exit 1
     fi
 done
+
+## check if the processing directory is writable
+if [ ! -w $processing ] 
+then
+    echo "$0, has no write access to $processing, `date`"
+    exit 1
+fi
+
+
 ###
 ### check if there is a par and notes file
 ###
@@ -298,7 +309,7 @@ then
 fi
 
 ###
-echo "$0 chmod g+wr `date`*"
+echo "$0 chmod g+wr * `date`"
 chmod g+wr *
 
 echo "$0 reach the end at `date`"
