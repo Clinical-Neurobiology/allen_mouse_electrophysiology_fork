@@ -36,7 +36,7 @@ ext=spike_amplitude_duration
 rm -f $1.$ext $1.wave_form_all.*
 
 ## get the list of dat files
-cat $1.par | grep ^[a-Z] | awk '{print $1".dat"}' > /tmp/dat_files.$$
+cat $1.par | grep ^[a-zA-Z] | awk '{print $1".dat"}' > /tmp/dat_files.$$
 num_channels=`cat $1.par | head -n 1 | cut -d " " -f 1`
 num_cells=`cat $1.clu | head -n 1`
 if [ "$num_cells" -lt "2" ]

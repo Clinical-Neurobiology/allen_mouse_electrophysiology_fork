@@ -70,7 +70,7 @@ fi
 
 
 ## get the list of sessions
-cat $1.par | grep ^[a-Z] > /tmp/ses.$$
+cat $1.par | grep ^[a-zA-Z] > /tmp/ses.$$
 cat $1.desen | awk '{print $1}' > /tmp/env.$$
 cat $1.desen | awk '{print $2}' > /tmp/cond.$$
 

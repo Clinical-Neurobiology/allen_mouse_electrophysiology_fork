@@ -27,7 +27,7 @@ done
 
 
 ## get the list of sessions
-cat $1.par | grep ^[a-Z] > ses
+cat $1.par | grep ^[a-zA-Z] > ses
 cat $1.desen | awk '{print $1}' > env
 
 num_ses=`cat ses | wc -l`

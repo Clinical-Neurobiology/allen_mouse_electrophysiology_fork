@@ -56,7 +56,7 @@ do
 done
 
 ## get the list of sessions, the lines in par file that starts with j or k 
-cat $1.par | grep ^[a-Z] > ses
+cat $1.par | grep ^[a-zA-Z] > ses
 num_channels=`cat $1.par | head -n 1 | cut -d " " -f 1`
 trk_channel=`cat $1.par | head -n 1 | awk '{print $1-1}'` # assumes that trk synch signal is on the last channel
 if [ "$tflag" = "1" ] 

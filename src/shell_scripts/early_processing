@@ -17,7 +17,6 @@ bindata="/data/bindata/$mouse/$session/"
 processing="/data/processing/$mouse/$session/"
 session_list="/data/processing/sessions_to_early_process"
 to_cluster_list="/data/processing/tetrodes_to_cluster"
-
 email=allen@uni-heidelberg.de
 echo "$0 is running on $session `date`"
 
@@ -33,10 +32,9 @@ done
 ###
 ### remove the session from the session list
 ###
-echo "$0; removing $session from $session_list `date`"
-cat $session_list | grep -v $session > /tmp/a.$$
+echo "$0 removing $session from $session_list `date`"
+cat $session_list | /usr/bin/grep -v $session > /tmp/a.$$
 mv /tmp/a.$$ $session_list
-chown kevin $session_list; chgrp data $session_list; chmod g+wr $session_list ## give the permission to users
 
 ###
 ### check if the bindata and processing directories are there
@@ -68,10 +66,10 @@ done
 bin_hard_drive=`ls -l /data/bindata/$mouse | awk '{print $NF}' | cut -d "/" -f 3`
 echo "$0 $1 bindata is on $bin_hard_drive drive" >&2
 #check if this is in the df table
-if df | grep "$bin_hard_drive" > /dev/null 2>&1
+if df | /usr/bin/grep "$bin_hard_drive" > /dev/null 2>&1
 then
     # the hard drive is mounted and can get size with df
-    available=`df -P | grep "$bin_hard_drive" | tail -n 1 | awk '{print $4}'`
+    available=`df -P | /usr/bin/grep "$bin_hard_drive" | tail -n 1 | awk '{print $4}'`
 else
     # the hard drive is most likely the local hard drive, first in the list of df
     available=`df -P |  head -n 2 | tail -n 1 | awk '{print $4}'`
@@ -96,9 +94,10 @@ fi
 ### check if the .dat files are there
 ### if not create them from the map or bin files
 ###
+
 echo "$0 $1 checking for dat file `date`" >&2
 cd $bindata
-for ses in `cat $processing$session.par | grep "^[a-Z]" `
+for ses in `cat $processing$session.par | grep "[a-zA-Z]" `
 do
     dat_file=`echo $ses.dat`
     if [ ! -e $dat_file ]
@@ -162,6 +161,8 @@ do
 	fi
     fi
 done
+
+
 #############################
 ## make sure there is no dat file of size 0 ##
 #############################
@@ -169,7 +170,7 @@ done
 ### check if number of channel given in the par file makes sense relative to the size of the dat file ###
 #################################################################
 num_channels=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
-for ses in `cat $processing$session.par | grep "^[a-Z]" `
+for ses in `cat $processing$session.par | grep "^[a-zA-Z]" `
 do
     dat_file="$ses.dat"
     if [ ! -e $dat_file ]
@@ -196,7 +197,7 @@ do
     fi
 done
 ## make sure that if user has .bin or .BIN file that the sampling rate in .par file is set to 42
-ses=`cat $processing$session.par | grep "^[a-Z]"  | head -n 1`
+ses=`cat $processing$session.par | grep "^[a-zA-Z]"  | head -n 1`
 bin_file=`echo $ses | awk '{print $1".bin"}'`
 BIN_file=`echo $ses | awk '{print $1".BIN"}'`
 sampling_rate=`cat $processing$session.par | head -n 2 | tail -n 1 | cut -d " " -f 1`
@@ -216,7 +217,7 @@ fi
 ### make the symbolink link in the processing directory of the binary files##
 #############################################################################
 cd $processing
-for file in `cat $processing$session.par | grep "[a-Z]" | awk '{print $1".dat"}'`
+for file in `cat $processing$session.par | grep "[a-zA-Z]" | awk '{print $1".dat"}'`
 do
     if [ ! -e $file ] ## no link yet
     then
@@ -249,7 +250,7 @@ fi
 ########################################################### 
 ### try to make whl file (position file) from trk file  ###
 ###########################################################
-for ses in `cat $processing$session.par | grep "^[a-Z]"`
+for ses in `cat $processing$session.par | grep "^[a-zA-Z]"`
 do
     trk_file="$bindata$ses.trk"
     if [ -e $trk_file ]
@@ -287,8 +288,8 @@ done >> $to_cluster_list
 
 echo "$0 running detect_theta $session `date`" 
 detect_theta $session
-echo "$0 running detect_gamma $session `date`" 
-detect_gamma $session
+#echo "$0 running detect_gamma $session `date`" 
+#detect_gamma $session
 
 if [ -e $session.desel ]
 then

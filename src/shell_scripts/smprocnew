@@ -82,7 +82,7 @@ do
     fi
 done
 ### check if dat files are there
-for ses in `cat $1.par | grep "^[a-Z]"`
+for ses in `cat $1.par | grep "^[a-zA-Z]"`
 do
     dat_file=$ses.dat
     if [ ! -e $dat_file ]
