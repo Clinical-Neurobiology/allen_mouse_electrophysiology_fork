@@ -95,7 +95,6 @@ start_time=$SECONDS
 echo "$0, $current_ip, starting first KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 first run `date`" 
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
-echo "$0 $current_ip $1 $2, KlustaKwik pid: $pid, `date`"
 run=1
 while [ "$run" == "1" ] # if no clu file, check every 10 min until it is there
 do
@@ -133,7 +132,6 @@ start_time=$SECONDS
 echo "$0 $current_ip starting second KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 second run `date`" 
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
-echo "$0 $current_ip $1 $2, KlustaKwik pid: $pid, `date`"
 run=1
 while [ "$run" == "1" ] # if no clu file, check every 10 min until it is there
 do
@@ -158,7 +156,7 @@ do
 done
 
 
-echo "$0 $current_ip, KlustaKwik $1 $2 second over, doing automatic clustering `date`" 
+echo "$0 $current_ip, oing automatic clustering `date`" 
 ### do the automatic clustering
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
 clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
