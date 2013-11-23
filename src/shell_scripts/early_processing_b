@@ -31,14 +31,11 @@ PATH=$PATH:/usr/local/bin
 ### get the ip of that computer
 if [ -e /usr/sbin/ip ] 
 then
-    echo "$0, using /usr/sbin/ip to get ip `date`"
     ip_num=`/usr/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
 elif [ -e /sbin/ip ]
 then
-    echo "$0, using /sbin/ip to get ip `date`"
     ip_num=`/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
 else
-    echo "$0, using ifconfig to get ip `date`"
     ip_num=`/sbin/ifconfig  | grep 'inet addr:'| grep -v '127.0.0.1' | cut -d: -f2 | awk '{ print $1}' | head -n 1`
 fi
 current_ip=`nslookup $ip_num | grep -v "^>"  | grep "name"  | awk '{print $NF}' | sed 's/.$//g'`
@@ -132,13 +129,12 @@ done`
 ### if we found a session stored locally, run early_processing         ###
 if [ "$session" = "" ]
 then
-    echo "$0 $current_ip has not found a local session to process `date`"
+    echo "$0 $current_ip no local session to process `date`"
 else
-    echo "$0 $current_ip will attempt to run on $session `date`"
     # run the early_processing as kevin, so that the permission of generated files is right
-    echo "$0 $current_ip starting early_processing $session"
+    echo "$0 $current_ip calling early_processing $session"
     early_processing $session >> $summary_file  2>> $summary_file
-    echo "early_processing returning on $current_ip $session `date`" 
+    echo "$0 $current_ip, early_processing ended on $current_ip $session `date`" 
 fi
 ## now allow other copies of this program to run
 cat $status_file | grep -v "^$current_ip " > /tmp/status.$$
