@@ -12,12 +12,13 @@ then
 fi
 
 echo "$0 is running on $1 $2, `date`" 
-first_run_wait=5
-second_run_wait=5
+max_running_time_sec=$((3600*5))
+sleeping_time="30s"
 mouse=`echo $1 | cut -d "-" -f 1`
 dir=/data/processing/$mouse/$1
 base_proc_dir=/data/processing
 running_file=/data/processing/currently_clustering ## to let users know that KlustaKwikb2 is still running on their data
+
 
 if [ -e /usr/sbin/ip ] 
 then
@@ -88,18 +89,37 @@ fi
 ### say that we are running in the running_file
 echo "$1 $2 $current_ip `date`" >> $running_file
 
+## get the time in seconds
+start_time=$SECONDS
 ### run KlustaKwik for the first time and kill it, check if running 32 or 64 bit processor
-echo "$0, $current_ip, starting KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 first run `date`" 
+echo "$0, $current_ip, starting first KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 first run `date`" 
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
-pid=$! # get pid of last process run with & 
-# wait 6 hours and then wait until there is a clu file
-sleep $first_run_wait"h"
-while [ ! -e $1.clu.$2 ] # if no clu file, check every 10 min until it is there
+pid=$!
+run=1
+while [ "$run" == "1" ] # if no clu file, check every 10 min until it is there
 do
-    sleep 10m
+    sleep $sleeping_time
+    elapsed_time=$(($SECONDS - $start_time))
+    # check has stopped
+    if ! ps aux | awk '{print $2}' | grep "^$pid$" > /dev/null
+    then
+	echo "$0 $current_ip $1 $2, KlustaKwik is done after $elapsed_time sec, `date`"
+	run=0
+    else
+    	if [ -e $1.clu.$2 ]
+	then
+	    if [ "$elapsed_time" -gt "$max_running_time_sec" ]
+	    then
+		echo "$0 $current_ip $1 $2, $1.clu.$2 exists and running time: $elapsed_time sec, stop KlustaKwik, `date`"
+		echo "$0 $current_ip $1 $2, kill Klustakwik $pid, `date`"
+		kill $pid
+		run=0
+	    fi
+	fi
+    fi
 done
-kill $pid # stop KlustaKwik
-echo "$0 $current_ip, just kill KlustaKwik $1 $2 first run `date`" 
+
+
 ### remove the artefacts, cluster with no refactory period
 echo "$0 $current_ip removes artefacts on $1 $2 `date`" 
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
@@ -108,28 +128,35 @@ sremartfb $1 $2 # eliminate those spikes from the data
 
 
 ### run KlustaKwik for a second time
-echo "$0 $current_ip starting KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 second run `date`" 
+start_time=$SECONDS
+echo "$0 $current_ip starting second KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 second run `date`" 
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
-## wait until KlustaKwik is done or has run 10 hours
-time=0
-while true
+run=1
+while [ "$run" == "1" ] # if no clu file, check every 10 min until it is there
 do
-    # if process not there
-    if ! ps aux | grep "$1 $2 -UseFeatures" | grep -v "grep" > /dev/null
+    sleep $sleeping_time
+    elapsed_time=$(($SECONDS - $start_time))
+    if ! ps aux | awk '{print $2}' | grep "^$pid$" > /dev/null
     then
-	break
+	echo "$0 $current_ip $1 $2, KlustaKwik is done after $elapsed_time sec, `date`"
+	run=0
     else
-	sleep 1h
-	time=$((time+1))
-	if [ "$time" -gt "$second_run_wait" ]
+    	if [ -e $1.clu.$2 ]
 	then
-	    kill $pid
-	    break
+	    if [ "$elapsed_time" -gt "$max_running_time_sec" ]
+	    then
+		echo "$0 $current_ip $1 $2, $1.clu.$2 exists and running time: $elapsed_time sec, stop KlustaKwik, `date`"
+		echo "$0 $current_ip $1 $2, kill Klustakwik $pid, `date`"
+		kill $pid
+		run=0
+	    fi
 	fi
     fi
 done
-echo "$0 $current_ip, KlustaKwik $1 $2 second over, doing automatic clustering `date`" 
+
+
+echo "$0 $current_ip, oing automatic clustering `date`" 
 ### do the automatic clustering
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
 clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
