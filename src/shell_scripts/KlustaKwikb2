@@ -22,14 +22,11 @@ running_file=/data/processing/currently_clustering ## to let users know that Klu
 
 if [ -e /usr/sbin/ip ] 
 then
-    echo "$0 $1 $2, using /usr/sbin/ip to get ip `date`"
     ip_num=`/usr/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
 elif [ -e /sbin/ip ]
 then
-    echo "$0 $1 $2, using /sbin/ip to get ip `date`"
     ip_num=`/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
 else
-    echo "$0 $1 $2, using ifconfig to get ip `date`"
     ip_num=`/sbin/ifconfig  | grep 'inet addr:'| grep -v '127.0.0.1' | cut -d: -f2 | awk '{ print $1}' | head -n 1`
 fi
 
@@ -110,7 +107,7 @@ do
 	then
 	    if [ "$elapsed_time" -gt "$max_running_time_sec" ]
 	    then
-		echo "$0 $current_ip $1 $2, $1.clu.$2 exists and running time: $elapsed_time sec, stop KlustaKwik, `date`"
+		echo "$0 $current_ip $1 $2, $1.clu.$2 exists and running time is $elapsed_time sec, stop KlustaKwik, `date`"
 		echo "$0 $current_ip $1 $2, kill Klustakwik $pid, `date`"
 		kill $pid
 		run=0
@@ -146,7 +143,7 @@ do
 	then
 	    if [ "$elapsed_time" -gt "$max_running_time_sec" ]
 	    then
-		echo "$0 $current_ip $1 $2, $1.clu.$2 exists and running time: $elapsed_time sec, stop KlustaKwik, `date`"
+		echo "$0 $current_ip $1 $2, $1.clu.$2 exists and running time is $elapsed_time sec, stop KlustaKwik, `date`"
 		echo "$0 $current_ip $1 $2, kill Klustakwik $pid, `date`"
 		kill $pid
 		run=0
@@ -156,7 +153,7 @@ do
 done
 
 
-echo "$0 $current_ip, oing automatic clustering `date`" 
+echo "$0 $current_ip, doing automatic clustering `date`" 
 ### do the automatic clustering
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
 clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
@@ -169,4 +166,4 @@ mv /tmp/a.$$ $running_file
 chmod g+wr $running_file
 chmod g+wr $1.clu.$2
 
-echo "$0 $current_ip $1 $2 done, `date`" 
+echo "$0 $current_ip $1 $2 ends, `date`" 
