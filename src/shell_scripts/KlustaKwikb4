@@ -25,14 +25,11 @@ PATH=$PATH:/usr/local/bin
 ### get the ip of the computer
 if [ -e /usr/sbin/ip ] 
 then
-    echo "$0, using /usr/sbin/ip to get ip `date`"
     ip_num=`/usr/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
 elif [ -e /sbin/ip ]
 then
-    echo "$0, using /sbin/ip to get ip `date`"
     ip_num=`/sbin/ip addr  | grep 'inet ' | grep -v '127.0.0.1'  | awk '{ print $2}'  | cut -d "/" -f 1`
 else
-    echo "$0, using ifconfig to get ip `date`"
     ip_num=`/sbin/ifconfig  | grep 'inet addr:'| grep -v '127.0.0.1' | cut -d: -f2 | awk '{ print $1}' | head -n 1`
 fi
 
@@ -56,7 +53,7 @@ fi
 if [ ! -s $to_cluster_list ] 
 then
     echo "$0 $cip, $to_cluster_list has a size of 0, nothing to do, `date`"
-    exit 1
+    exit 0
 else
     ## get the first line
     session=`cat $to_cluster_list | head -n 1 | tail -n 1 | cut -d " " -f 1`
@@ -66,33 +63,29 @@ else
 fi
 
 ## check if the symbolic link is there
-if readlink -q $processing_directory$mouse > /dev/null
+if ! readlink -q $processing_directory$mouse > /dev/null
 then
-    echo "$0 $cip, $processing_directory$mouse is a symbolic link, `date`"
-else
     echo "$0 $cip, $processing_directory$mouse is broken or not there, `date`"
     exit 1
 fi
 
 ## check if the processing directory exists
-if [ -d $processing_directory$mouse/$session ] 
+if [ ! -d $processing_directory$mouse/$session ] 
 then
-    echo "$0 $cip, $processing_directory$mouse/$session is an existing directory, `date`"
-else
     echo "$0 $cip, $processing_directory$mouse/$session does not exist, `date`"
     exit 1
 fi
 
 ## check if the processing directory is writable
-if [ -w $processing_directory$mouse/$session ] 
+if [ ! -w $processing_directory$mouse/$session ] 
 then
-    echo "$0 $cip, has write access to $processing_directory$mouse/$session, `date`"
-else
     echo "$0 $cip, has no write access to $processing_directory$mouse/$session, `date`"
+    echo "$0 $cip, `ls -ld $processing_directory$mouse/$session`, `date`"
     exit 1
 fi
 
 ## check if we have access to the fet file
+### something is strange here ###
 if [ ! -r $processing_directory$mouse/$session/$session.fet ]
 then
     echo "$0 $cip, has read access to $processing_directory$mouse/$session/$session.fet"
@@ -107,9 +100,9 @@ len=$((len-1)) # remove the grep process
 echo "$0 $cip, has $len active KlustaKwikb2 processes, `date`"
 if [ $len -lt $max_number_processes ] 
 then
-    echo "$0 $cip, has $((max_number_processes-len)) processes available, `date`"
+    echo "$0 $cip, $((max_number_processes-len)) processes available, `date`"
 else
-    echo "$0 $cip, has no processes availble, `date`"
+    echo "$0 $cip, no processes availble, `date`"
     exit 1
 fi
 
@@ -122,6 +115,6 @@ chgrp data $to_cluster_list; chmod g+wr $to_cluster_list ## give the permission 
 echo "$0 $cip, $to_cluster_list has `cat $to_cluster_list | wc -l` lines, `date`"
 
 ## run KlustaKwikb2
-echo "$0 $cip running KlustaKwikb2 $session $tetrode `date`"
+echo "$0 $cip call to KlustaKwikb2 $session $tetrode `date`"
 KlustaKwikb2 $session $tetrode & >> $log
-echo "$0 $cip has completed, `date`"
+echo "$0 $cip ends, `date`"
