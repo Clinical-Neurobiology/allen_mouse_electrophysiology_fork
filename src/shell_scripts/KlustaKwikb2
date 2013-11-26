@@ -93,6 +93,8 @@ echo "$0, $current_ip, starting first KlustaKwik $1 $2 -UseDistributional 0 -Use
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
 run=1
+len=`ps aux | grep "KlustaKwik $1 $2 " | grep -v "grep" | wc -l`
+echo "$0 $current_ip $1 $2, len of ps aux output is $len and should be 1" 
 while [ "$run" == "1" ] # if no clu file, check every 10 min until it is there
 do
     sleep $sleeping_time
@@ -132,6 +134,8 @@ echo "$0 $current_ip starting second KlustaKwik $1 $2 -UseDistributional 0 -UseF
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
 run=1
+len=`ps aux | grep "KlustaKwik $1 $2 " | grep -v "grep" | wc -l`
+echo "$0 $current_ip $1 $2, len of ps aux output is $len and should be 1" 
 while [ "$run" == "1" ] # if no clu file, check every 10 min until it is there
 do
     sleep $sleeping_time
@@ -165,9 +169,6 @@ clustassist $1 $2 -j -d -r -g -w > $1.clustassist.$2
 ## remove the process from the running file
 cat $running_file | grep -v "^$1 $2 " > /tmp/a.$$
 mv /tmp/a.$$ $running_file
-
-## make sure permission is correct
-chmod g+wr $running_file
 
 
 echo "$0 $current_ip $1 $2 ends, `date`" 

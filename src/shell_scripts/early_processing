@@ -46,13 +46,13 @@ for dir in $bindata $processing
 do
     if [ ! -d $dir ]
     then
-	echo "$0; $dir des not exist, `date`" >&2
+	echo "$0; $dir does not exist, `date`" >&2
 	exit 1
     fi
 done
 
 ## check if the processing directory is writable
-if [ ! -w $processing ] 
+if [ ! -w $processing ]
 then
     echo "$0, has no write access to $processing, `date`"
     exit 1
@@ -78,7 +78,7 @@ done
 bin_hard_drive=`ls -l /data/bindata/$mouse | awk '{print $NF}' | cut -d "/" -f 3`
 echo "$0 $1 bindata is on $bin_hard_drive drive" >&2
 #check if this is in the df table
-if df | /usr/bin/grep "$bin_hard_drive" > /dev/null 2>&1
+if df | grep "$bin_hard_drive" > /dev/null 2>&1
 then
     # the hard drive is mounted and can get size with df
     available=`df -P | /usr/bin/grep "$bin_hard_drive" | tail -n 1 | awk '{print $4}'`

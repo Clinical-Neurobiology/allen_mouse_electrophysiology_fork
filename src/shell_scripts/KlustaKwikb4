@@ -20,6 +20,7 @@ to_cluster_list="/data/processing/tetrodes_to_cluster" # file with session tet f
 log="/data/processing/clustering_log" # file with session tet format
 processing_directory="/data/processing/"
 max_number_processes=4
+lock_file=/tmp/KlustaKwikb4.lock # to prevent several copies to run at the same time
 PATH=$PATH:/usr/local/bin
 umask 0002
 
@@ -43,10 +44,19 @@ then
     exit 1
 fi
 
+if [ -e $lock_file ]
+then
+    echo "$0, $cip, lock file ($lock_file) already exists, stop here, `date`"
+    exit 1
+else
+    touch $lock_file # create the file to prevent other copies from running
+fi
+
 
 if [ ! -f $to_cluster_list ]
 then
     echo "$0 $cip needs $to_cluster_list, `date`"
+    rm $lock_file
     exit 1
 fi
 
@@ -54,6 +64,7 @@ fi
 if [ ! -s $to_cluster_list ] 
 then
     echo "$0 $cip, $to_cluster_list has a size of 0, nothing to do, `date`"
+    rm $lock_file
     exit 0
 else
     ## get the first line
@@ -67,6 +78,7 @@ fi
 if ! readlink -q $processing_directory$mouse > /dev/null
 then
     echo "$0 $cip, $processing_directory$mouse is broken or not there, `date`"
+    rm $lock_file
     exit 1
 fi
 
@@ -74,6 +86,7 @@ fi
 if [ ! -d $processing_directory$mouse/$session ] 
 then
     echo "$0 $cip, $processing_directory$mouse/$session does not exist, `date`"
+    rm $lock_file
     exit 1
 fi
 
@@ -82,6 +95,7 @@ if [ ! -w $processing_directory$mouse/$session ]
 then
     echo "$0 $cip, has no write access to $processing_directory$mouse/$session, `date`"
     echo "$0 $cip, `ls -ld $processing_directory$mouse/$session`, `date`"
+    rm $lock_file
     exit 1
 fi
 
@@ -92,6 +106,7 @@ then
     echo "$0 $cip, has read access to $processing_directory$mouse/$session/$session.fet"
 else
     echo "$0 $cip, has no read access to $processing_directory$mouse/$session/$session.fet"
+    rm $lock_file
     exit 1
 fi
 
@@ -118,4 +133,8 @@ echo "$0 $cip, $to_cluster_list has `cat $to_cluster_list | wc -l` lines, `date`
 ## run KlustaKwikb2
 echo "$0 $cip call to KlustaKwikb2 $session $tetrode `date`"
 KlustaKwikb2 $session $tetrode & >> $log
+
+
+rm $lock_file # allows new copies to run
 echo "$0 $cip ends, `date`"
+
