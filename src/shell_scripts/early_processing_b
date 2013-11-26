@@ -18,8 +18,8 @@
 session_list="/data/processing/sessions_to_early_process"
 ## file with output
 summary_file="/data/processing/early_processing_log"
-## file to know if already running: TRUE = running 
-status_file="/data/processing/early_processing_status"
+## lock file, if present the script will not run
+lock_file="/tmp/early_processing_b.lock"
 ### file with a list of IP to do Klustakwik
 drive_file="/data/processing/early_processing_drives"
 min_working_ip_per_process="6"
@@ -46,42 +46,36 @@ then
     exit 1
 fi
 
+## check if already running
+if [ -e "$lock_file" ]
+then
+    echo "$0 $current_ip, lock file ($lock_file) already exists, no new copy allowed, `date`"
+    exit 1
+else
+    touch $lock_file
+fi
 
 #####################################
 ### check for the needed files                                     ###
 ##################################### 
-for file in $status_file $session_list $drive_file
+for file in $session_list $drive_file
 do
     if [ ! -e $file ] ## check if files are there and writable
     then 
-	echo "$0 , $file is missing"
+	echo "$0, $file is missing"
+	rm $lock_file
 	exit 1
     fi
 done 
-for file in $summary_file $status_file $session_list # only file that this program is changing
+for file in $summary_file $session_list # only file that this program is changing
 do
     if [ ! -w $file ] ## check if file is writable
     then 
-	echo "$0 , $file is not writable"
+	echo "$0, $file is not writable"
+	rm $lock_file
 	exit 1
     fi
 done
-
-####################################################
-## check if another copy of this program is already running on this computer   ###
-####################################################
-status=`cat $status_file | grep "^$current_ip " | cut -d " " -f 2`
-if [ "$status" != "TRUE" ] && [ "$status" != "FALSE" ]
-then
-    echo "$0 $current_ip problem getting status: $status,  for $current_ip `date`"
-    echo "status should be TRUE of FALSE"
-    exit 1
-fi
-if [ "$status" = "TRUE" ]
-then
-    echo "$0 already running on $current_ip `date`"
-    exit 0
-fi
 
 #########################################################
 ## drive on the current machine used to early_process ###
@@ -90,17 +84,11 @@ cat $drive_file | grep "^$current_ip " | cut -d " " -f 2 >> /tmp/local_drives.$$
 if [ ! -s /tmp/local_drives.$$ ] 
 then
     echo "$0, $current_ip, no local drive found in $drive_file"
+    rm $lock_file
     exit 0
 fi
 echo "$0 $current_ip, local drive are:" 
 cat /tmp/local_drives.$$ | awk '{print "'$current_ip'",$1}'
-
-###################################################################
-## no other version is running on this computer and so we run and prevent other copies from running  ###
-###################################################################
-cat $status_file | grep -v "^$current_ip " > /tmp/status.$$
-echo "$current_ip TRUE" > $status_file
-cat /tmp/status.$$ >> $status_file
 
 
 ###########################################################
@@ -135,8 +123,5 @@ else
     early_processing $session >> $summary_file  2>> $summary_file
     echo "$0 $current_ip, early_processing ended on $current_ip $session `date`" 
 fi
-## now allow other copies of this program to run
-cat $status_file | grep -v "^$current_ip " > /tmp/status.$$
-echo "$current_ip FALSE" > $status_file
-cat /tmp/status.$$ >> $status_file
 
+rm $lock_file
