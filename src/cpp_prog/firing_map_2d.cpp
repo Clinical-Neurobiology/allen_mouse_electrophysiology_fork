@@ -46,6 +46,7 @@ int main(int argc, char *argv[])
   bool with_v_opt=false;
   bool with_W_opt=false;
   bool with_U_opt=false;
+  bool with_C_opt=false;
   string prog_name=argv[0];
   int num_shufflings=100;
   int num_arg_needed=6;
@@ -63,7 +64,7 @@ int main(int argc, char *argv[])
   int number_pixels_with_O=1; // number of pixels outupt when using the -O option
   double pixels_per_cm=6;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "ab:c:defi:jklmop:r:s:t:uv:w:x:y:zO:SRWU:")) != -1)
+  while ((opt=getopt(argc, argv, "ab:c:defi:jklmop:r:s:t:uv:w:x:y:zO:SRWU:C")) != -1)
     {
       switch (opt)
 	{
@@ -211,6 +212,11 @@ int main(int argc, char *argv[])
 	    with_W_opt=true;
 	    break;
 	  }
+	case 'C':
+	  {
+	    with_C_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -248,13 +254,14 @@ int main(int argc, char *argv[])
       cerr <<"option -u, print the occupancy map\n";
       cerr <<"option -j, print detected borders\n";
       cerr <<"option -k, print border score, modified from Solstad 2008 in Science\n";
-      cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins needed is given as arg, if -1 is given, will output all bins of the map\n";
-      cerr << "option -S, will shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
+      cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins given as arg, if -1 is given, output all bins of the map\n";
+      cerr << "option -S, shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
       cerr << "option -R, used with -m, will do shuffling after shifting spike train on path and print the output of -m\n";
       cerr << "option -v, give pixels per cm, will print the mean running speed in each pixel of the occupancy map\n";
       cerr << "option -x, give the maximum number of x bins to use in the map\n";
       cerr << "option -y, give the maximum number of y bins to use in the map\n";
       cerr << "option -W, will not set whl values so that the lowest valid value is 0\n";
+      cerr << "option -C, print coherence between smoothed and non-smoothed map\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupancy outside the time intervals are removed.";
@@ -327,7 +334,19 @@ int main(int argc, char *argv[])
 	  return(1);
 	}
     }
-
+  if(with_C_opt==true)
+    {
+      if(with_f_opt==true || with_t_opt==true || with_d_opt==true ||
+	 with_m_opt==true || with_r_opt==true || with_U_opt==true || with_a_opt==true || with_W_opt==true ||
+	 with_o_opt==true || with_z_opt==true || with_e_opt==true || with_l_opt==true || with_u_opt==true ||
+	 with_j_opt==true || with_k_opt==true || with_O_opt==true || with_R_opt==true || with_v_opt==true || 
+	 with_m_opt==true)
+      {
+	cerr << prog_name <<": option -C should not be used with the following options: ftdmrUaWozelujkORvm\n";
+	return(1);
+      }
+    }
+  
   if (with_U_opt)
     {
       if(with_r_opt==false)
@@ -688,7 +707,7 @@ int main(int argc, char *argv[])
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
   ///      the rest depends on the options given by user               /////////
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
-  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false&&with_v_opt==false&&with_U_opt==false) // print the place maps by default
+  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false&&with_v_opt==false&&with_U_opt==false&&with_C_opt==false) // print the place maps by default
     {
       for(int i = 0; i < cell_lines; i++)
 	{
@@ -895,6 +914,49 @@ int main(int argc, char *argv[])
 	  delete[] res_cp;
 	  delete[] clu_cp;
 	}
+    }
+  if(with_C_opt==true)//print coherence
+    {
+      // we need a map without any smoothing
+      double* occ_map_nos = new double[total_bins];
+      double* all_place_maps_nos = new double[total_bins * num_cells];
+      double* one_place_map_nos;
+      create_place_firing_maps(prog_name,
+			       num_bins_x,
+			       num_bins_y, 
+			       pixels_per_bin_x,
+			       pixels_per_bin_y,
+			       total_bins,
+			       cells,
+			       num_cells,
+			       x_whl,
+			       y_whl,
+			       whl_lines,
+			       res,
+			       clu,
+			       res_lines,
+			       x_spike,
+			       y_spike,
+			       start_interval,
+			       end_interval,
+			       interval_lines,
+			       occ_map_nos,
+			       all_place_maps_nos,
+			       ms_per_sample,
+			       res_samples_per_whl_sample,
+			       0);
+ 
+      for(int i = 0; i < cell_lines; i++)
+	{
+	  target_cell = cells[i];
+	  // use a pointer to place give the address for each cell
+	  one_place_map = all_place_maps + (i*total_bins);
+	  one_place_map_nos = all_place_maps_nos + (i*total_bins);
+	  r=correlation(prog_name, one_place_map, one_place_map_nos,total_bins,-1.0); // not taking into account -1.0
+	  cout << target_cell << " " << r << "\n"; 
+	}
+      delete[] occ_map_nos;
+      delete[] all_place_maps_nos;
     }
   if (with_f_opt==true) // do the field detection for the map and then output the data relative to fields
     {
