@@ -52,7 +52,6 @@ else
     touch $lock_file # create the file to prevent other copies from running
 fi
 
-
 if [ ! -f $to_cluster_list ]
 then
     echo "$0 $cip needs $to_cluster_list, `date`"
@@ -100,8 +99,7 @@ then
 fi
 
 ## check if we have access to the fet file
-### something is strange here ###
-if [ ! -r $processing_directory$mouse/$session/$session.fet ]
+if [ -r $processing_directory$mouse/$session/$session.fet.$tetrode ]
 then
     echo "$0 $cip, has read access to $processing_directory$mouse/$session/$session.fet"
 else
@@ -137,4 +135,3 @@ KlustaKwikb2 $session $tetrode & >> $log
 
 rm $lock_file # allows new copies to run
 echo "$0 $cip ends, `date`"
-
