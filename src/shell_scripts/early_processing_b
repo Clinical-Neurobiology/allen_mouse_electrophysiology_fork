@@ -27,6 +27,8 @@ user_id="kevin"
 local_log_file="/tmp/early_processing_log"
 
 PATH=$PATH:/usr/local/bin
+## make g+wr permission when creating files
+umask 0002
 
 ### get the ip of that computer
 if [ -e /usr/sbin/ip ] 

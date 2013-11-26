@@ -11,13 +11,16 @@ then
     exit 1
 fi
 
-echo "$0 is running on $1 $2, `date`" 
+echo "$0 is running on $1 $2, `date`"
 max_running_time_sec=$((3600*5))
 sleeping_time="30s"
 mouse=`echo $1 | cut -d "-" -f 1`
 dir=/data/processing/$mouse/$1
 base_proc_dir=/data/processing
 running_file=/data/processing/currently_clustering ## to let users know that KlustaKwikb2 is still running on their data
+
+## make g+wr permission when creating files
+umask 0002
 
 
 if [ -e /usr/sbin/ip ] 
@@ -164,6 +167,6 @@ mv /tmp/a.$$ $running_file
 
 ## make sure permission is correct
 chmod g+wr $running_file
-chmod g+wr $1.clu.$2
+
 
 echo "$0 $current_ip $1 $2 ends, `date`" 

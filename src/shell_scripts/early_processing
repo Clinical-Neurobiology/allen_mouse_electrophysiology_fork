@@ -18,6 +18,9 @@ processing="/data/processing/$mouse/$session/"
 session_list="/data/processing/sessions_to_early_process"
 to_cluster_list="/data/processing/tetrodes_to_cluster"
 email=allen@uni-heidelberg.de
+## make g+wr permission when creating files
+umask 0002
+
 echo "$0 is running on $session `date`"
 
 for file in $session_list $to_cluster_list
