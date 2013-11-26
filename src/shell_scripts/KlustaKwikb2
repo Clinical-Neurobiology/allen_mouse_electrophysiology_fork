@@ -19,9 +19,6 @@ dir=/data/processing/$mouse/$1
 base_proc_dir=/data/processing
 running_file=/data/processing/currently_clustering ## to let users know that KlustaKwikb2 is still running on their data
 
-## make g+wr permission when creating files
-umask 0002
-
 
 if [ -e /usr/sbin/ip ] 
 then
