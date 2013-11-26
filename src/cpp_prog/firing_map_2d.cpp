@@ -261,7 +261,7 @@ int main(int argc, char *argv[])
       cerr << "option -x, give the maximum number of x bins to use in the map\n";
       cerr << "option -y, give the maximum number of y bins to use in the map\n";
       cerr << "option -W, will not set whl values so that the lowest valid value is 0\n";
-      cerr << "option -C, print coherence between smoothed and non-smoothed map\n";
+      cerr << "option -C, print coherence, unsmoothed map correlated to mean of 8 surrounding bins of unsmoothed map\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupancy outside the time intervals are removed.";
@@ -920,8 +920,7 @@ int main(int argc, char *argv[])
       // we need a map without any smoothing
       double* occ_map_nos = new double[total_bins];
       double* all_place_maps_nos = new double[total_bins * num_cells];
-      double* one_place_map_nos;
-      create_place_firing_maps(prog_name,
+      create_place_firing_maps(prog_name, 
 			       num_bins_x,
 			       num_bins_y, 
 			       pixels_per_bin_x,
@@ -944,15 +943,13 @@ int main(int argc, char *argv[])
 			       all_place_maps_nos,
 			       ms_per_sample,
 			       res_samples_per_whl_sample,
-			       0);
- 
+			       0); // no smoothing!
       for(int i = 0; i < cell_lines; i++)
 	{
 	  target_cell = cells[i];
-	  // use a pointer to place give the address for each cell
-	  one_place_map = all_place_maps + (i*total_bins);
-	  one_place_map_nos = all_place_maps_nos + (i*total_bins);
-	  r=correlation(prog_name, one_place_map, one_place_map_nos,total_bins,-1.0); // not taking into account -1.0
+	  // use a pointer to place give the address for each cell in the non-smoothed map
+	  one_place_map = all_place_maps_nos + (i*total_bins);
+	  r=spatial_coherence(prog_name,one_place_map,num_bins_x,num_bins_y,-1.0);
 	  cout << target_cell << " " << r << "\n"; 
 	}
       delete[] occ_map_nos;

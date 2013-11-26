@@ -4610,6 +4610,44 @@ double information_score(string prog_name,
   delete[] occupancy_probability;
   return information_score;
 }
+double spatial_coherence(string prog_name, double* fr_map, int num_x_bins, int num_y_bins,double invalid)
+{ // based on Bonnevie et al 2013
+  // correlation using a bin and the 8 bins surrounding the actual bin
+  double* m2 = new double[num_x_bins*num_y_bins]; // map with the mean fo 8 surrounding bins
+  int surround_valid;
+  double sum;
+  double r;
+  
+  for(int x =0; x < num_x_bins; x++)
+    for(int y=0; y< num_y_bins; y++)
+      {
+	surround_valid=0;
+	sum=0;
+	for(int xx = x-1; xx < x+2 ; xx++)
+	  for(int yy = y-1; yy < y+2; yy++)
+	    {
+	      if((xx>=0&&xx<num_x_bins&&yy>=0&&yy<num_y_bins)&&(x!=xx||y!=yy))
+		{
+		  if(fr_map[get_index_from_x_and_y_bin(num_x_bins,num_y_bins,xx,yy)]!=invalid)
+		    {
+		      sum=+fr_map[get_index_from_x_and_y_bin(num_x_bins,num_y_bins,xx,yy)];
+		      surround_valid++;
+		    }
+		}
+	    }
+	if(surround_valid>3)
+	  {
+	    m2[get_index_from_x_and_y_bin(num_x_bins,num_y_bins,x,y)]=sum/double(surround_valid);
+	  }
+	else
+	  {
+	    m2[get_index_from_x_and_y_bin(num_x_bins,num_y_bins,x,y)]=-1.0;
+	  }
+      }
+  r=correlation(prog_name, fr_map, m2, num_x_bins*num_y_bins, -1.0); //
+  delete[] m2;
+  return r;
+}
 double sparsity_score(string prog_name,
 		      double* fr_map,
 		      double* occ_map,
