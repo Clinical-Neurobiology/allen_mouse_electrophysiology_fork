@@ -101,9 +101,9 @@ fi
 ## check if we have access to the fet file
 if [ -r $processing_directory$mouse/$session/$session.fet.$tetrode ]
 then
-    echo "$0 $cip, has read access to $processing_directory$mouse/$session/$session.fet"
+    echo "$0 $cip, has read access to $processing_directory$mouse/$session/$session.fet.$tetrode"
 else
-    echo "$0 $cip, has no read access to $processing_directory$mouse/$session/$session.fet"
+    echo "$0 $cip, has no read access to $processing_directory$mouse/$session/$session.fet.$tetrode"
     rm $lock_file
     exit 1
 fi
