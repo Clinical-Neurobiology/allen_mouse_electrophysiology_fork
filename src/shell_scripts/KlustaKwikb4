@@ -44,6 +44,14 @@ then
     exit 1
 fi
 
+## check that KlustaKwik is installed on the computer
+if ! which KlustaKwik > /dev/null
+then
+    echo "$0, KlustaKwik is not in the PATH of $cip, `date`" 
+    exit 1    
+fi
+
+
 if [ -e $lock_file ]
 then
     echo "$0, $cip, lock file ($lock_file) already exists, stop here, `date`"
