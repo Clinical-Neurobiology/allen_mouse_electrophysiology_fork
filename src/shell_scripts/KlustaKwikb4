@@ -125,6 +125,7 @@ then
     echo "$0 $cip, $((max_number_processes-len)) processes available, `date`"
 else
     echo "$0 $cip, no processes availble, `date`"
+    rm $lock_file
     exit 1
 fi
 
