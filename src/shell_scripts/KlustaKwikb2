@@ -94,7 +94,6 @@ KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxCl
 pid=$!
 run=1
 len=`ps aux | grep "KlustaKwik $1 $2 " | grep -v "grep" | wc -l`
-echo "$0 $current_ip $1 $2, len of ps aux output is $len and should be 1" 
 while [ "$run" == "1" ] # if no clu file, check every 10 min until it is there
 do
     sleep $sleeping_time
@@ -104,7 +103,6 @@ do
     then
 	echo "$0 $current_ip $1 $2, KlustaKwik is done after $elapsed_time sec, `date`"
 	len=`ps aux | grep "KlustaKwik $1 $2 " | grep -v "grep" | wc -l`
-	echo "$0 $current_ip $1 $2, len of ps aux output is $len and should be 0" 
 	run=0
     else
     	if [ -e $1.clu.$2 ]
