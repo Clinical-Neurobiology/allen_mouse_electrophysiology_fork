@@ -115,8 +115,8 @@ then
     spike_amplitude_duration $1
     echo "running first_moment_autocorrelation"
     first_moment_autocorrelation $1
-    echo "running global_firing_rate"
-    global_firing_rate $1
+    echo "running mean_firing_rate"
+    mean_firing_rate $1
 fi
 
 # if  grep "ca1" $1.desel > /dev/null
