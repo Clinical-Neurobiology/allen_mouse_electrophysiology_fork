@@ -126,7 +126,11 @@ then
 else
     echo "$0 $cip, no processes availble, `date`"
     rm $lock_file
-    exit 1
+    if [ -e $lock_file ]
+    then
+	echo "$0 $cip, $lock_file exists after deleting it, `date`"
+    fi
+    exit 0
 fi
 
 ## remove the session tetrode from the to_cluster_list
