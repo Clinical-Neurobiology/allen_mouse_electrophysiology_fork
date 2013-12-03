@@ -1300,7 +1300,7 @@ void join_clusters_with_empty_auto_but_good_crosscorrelation(int& num_cells,
 		  (cross_num_spikes[j]  > min_spikes_in_cross_only_factor)&&
 		  (cross_dirty_ratio[j] < lowest_cross_dirty_ratio))
 		{
-		  cerr << i+1 << " " << j+1 << " cross_ratio:" << cross_dirty_ratio[j] << " cross_spk:" << cross_num_spikes[j] << '\n';
+		  cout << i+1 << " " << j+1 << " cross_ratio:" << cross_dirty_ratio[j] << " cross_spk:" << cross_num_spikes[j] << '\n';
 		  lowest_cross_dirty_ratio=cross_dirty_ratio[j];
 		  clu_index_lowest=j;
 		  to_merge=true;
