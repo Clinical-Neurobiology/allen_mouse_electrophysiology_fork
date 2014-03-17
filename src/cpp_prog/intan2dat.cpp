@@ -437,11 +437,11 @@ int main (int argc, char *argv[])
 	      }
 	    else
 	      {
-		// do bitwise operation to get whether a givent channel was 0 or 1
-		data_out[total_number_channels_in_dat_file*j+k]= 
-		  board_digital_input_voltage[intan_num_samples_amplifier_per_packet*(k-number_amplifier_channels)+j] &  
+		//do bitwise operation to get whether a givent channel was 0 or 1
+		data_out[total_number_channels_in_dat_file*j+k]=
+		  board_digital_input_voltage[j] &  
 		  1<< usb_digital_input_enabled[k-number_amplifier_channels];
-		if(data_out[total_number_channels_in_dat_file*j+k]==1)
+		if(data_out[total_number_channels_in_dat_file*j+k]!=0)
 		  {
 		    data_out[total_number_channels_in_dat_file*j+k]=30000;
 		  }
