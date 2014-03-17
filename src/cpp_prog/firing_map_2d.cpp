@@ -242,7 +242,7 @@ int main(int argc, char *argv[])
       cerr <<"option -b, to define min_number_bins_in_field, set to " << min_bins_in_field << " \n";
       cerr <<"option -d, print the map after field detection\n";
       cerr <<"option -m, print the info_score sparsity fr_at_peak standard_deviation for each map\n";
-      cerr <<"option -r, print the correlation between a list of pairs of maps, arg file with list of cell pairs\n";
+      cerr <<"option -r, print the correlation between the maps of a list of cell pairs, arg file with list of cell pairs\n";
       cerr <<"option -U, print the correlation between a list of pairs after shifting spikes on path, does shuffling, should be used with -r but not -S\n"; 
       cerr <<"option -a, print the crosscorrelation between all possible pairs of maps\n";
       cerr <<"option -s, then give the sampling rate of the res file\n";
