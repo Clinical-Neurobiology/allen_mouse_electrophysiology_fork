@@ -639,7 +639,6 @@ int main(int argc, char *argv[])
     }
 
 
-
  ///////////////////////////////////////////////////
  ////// calculate the size of the map //////////////
  ///////////////////////////////////////////////////
@@ -656,6 +655,23 @@ int main(int argc, char *argv[])
 	   num_bins_y, // to be assigned
 	   total_bins); // to be assigend
 
+  if(total_bins <= 0)
+    {
+      cerr << prog_name << ": total_bins <= 0\n";
+      cerr << prog_name << ": you might want to inspect the whl file\n";
+      delete[] res;
+      delete[] clu;
+      delete[] cells;
+      delete[] x_whl;
+      delete[] y_whl;
+      delete[] start_interval;
+      delete[] end_interval;
+      delete[] p1;
+      delete[] p2;
+      return(1);
+    }
+
+
 
   /////////////////////////////////////////////////////
   //// assigned the memory to make the firing maps ////
@@ -664,8 +680,7 @@ int main(int argc, char *argv[])
   y_spike = new double[res_lines];
   occ_map = new double[total_bins];
   all_place_maps = new double[total_bins * num_cells];
-
-
+  
 
   ///////////////////////////////////////////////////////////////////
   // shift the res values relative to original //
