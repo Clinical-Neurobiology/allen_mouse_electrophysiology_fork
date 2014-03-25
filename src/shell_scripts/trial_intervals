@@ -9,12 +9,14 @@
 eflag=""
 tflag=""
 sflag=""
+Sflag=""
 cflag=""
 env="xy"
 trial="0"
 stimulation=""
+Stimulation=""
 condition=""
-while getopts s:t:e:c: name
+while getopts S:s:t:e:c: name
 do
     case $name in
 	e) eflag=1
@@ -23,13 +25,16 @@ do
 	    trial="$OPTARG";;
 	s) sflag=1
 	    stimulation="$OPTARG";;
+	S) Sflag=1
+	    Stimulation="$OPTARG";;
 	c) cflag=1
 	    condition="$OPTARG";;
 	[?])  echo "$0 takes a few options" >&2
 	    echo "-e = give the environement" >&2
 	    echo "-t = give the trial number" >&2
-	    echo "-s = give the stimulation type" >&2
-	    echo "-c = give the stimulation type" >&2
+	    echo "-s = give the stimulation type (first column of stimulation file)" >&2
+	    echo "-S = give the stimulation type (second column of stimulation file)" >&2
+	    echo "-c = give the code of second column of the .desen" >&2
 	    echo "this program can't combine options at the moment" >&2
             exit 1;;
     esac
@@ -42,10 +47,9 @@ then
     echo "$0 need arg filebase"  >&2
     echo "-e env_code = print intervals for a given environment (using .desen)" >&2
     echo "-t no = print intervals for a given trial" >&2
-    echo "-s stimulation_code = print intervals for a given type of stimulation (using .stimulation)" >&2
-    echo "-c condition = print intervaals for the trials with a given condition( using second column of .desen file">&2
-    echo "this program can't combine options at the moment" >&2
-   
+    echo "-s stimulation_code = print intervals for a given type of stimulation (using first column of .stimulation)" >&2
+    echo "-S Stimulation_code = print intervals for a given type of stimulation (using second column of .stimulation)" >&2
+    echo "-c condition = print intervals for the trials with a given condition( using second column of .desen file">&2
     exit 1
 fi
 
@@ -64,7 +68,7 @@ then
     fi
 fi 
 
-if [ ! -z "$sflag" ] 
+if [ ! -z "$sflag" ] | [ ! -z "$Sflag" ]
 then
     if [ ! -e $1.stimulation ]
     then
@@ -73,40 +77,24 @@ then
     fi
 fi
 
-if [ "$eflag" = 1 ] &&  [ "$tflag" = 1 ] 
-then 
-    echo "$0, can't work with -e and -t at the same time" >&2
-    exit 1
-fi
-if [ "$sflag" = 1 ] &&   [ "$tflag" = 1 ] 
-then 
-    echo "$0, can't work with -s and -t at the same time" >&2
-    exit 1
-fi
-if [ "$eflag" = 1 ] &&  [ "$sflag" = 1 ] 
-then 
-    echo "$0, can't work with -e and -s at the same time" >&2
-    exit 1
-fi
-if [ "$cflag" = 1 ] &&  [ "$eflag" = 1 ] 
-then 
-    echo "$0, can't work with -c and -e at the same time" >&2
-    exit 1
-fi
-if [ "$cflag" = 1 ] &&  [ "$sflag" = 1 ] 
-then 
-    echo "$0, can't work with -c and -s at the same time" >&2
-    exit 1
-fi
-if [ "$cflag" = 1 ] &&  [ "$tflag" = 1 ] 
-then 
-    echo "$0, can't work with -c and -t at the same time" >&2
-    exit 1
-fi
 
+rm -f /tmp/*.$$
+   
 
 ## get all trial intervals
 cat $1.resofs | awk 'BEGIN{pre=0}{print pre,$1}{pre=$1}' > /tmp/inter.$$
+
+
+if [ ! -z "$tflag" ] ## print the xth interval
+then
+    num_trials=`cat /tmp/inter.$$ | wc -l`
+    if [ "$trial" -gt "$num_trials" ] 
+    then
+	echo "$0, $trial is greater than the number of trials, $num_trials">&2
+	exit 1
+    fi
+    cat /tmp/inter.$$ | head -n $trial  | tail -n 1 > /tmp/t.$$
+fi
 
 if [ ! -z "$eflag" ]  ## only keep the intervals in a given environment
 then
@@ -117,8 +105,8 @@ then
 	echo "$0, there is no trial in that environment">&2
 	exit 1
     fi
-    paste -d " " /tmp/env.$$ /tmp/inter.$$ | grep "^$env " | cut -d " " -f 2,3 > /tmp/ti.$$
-    mv /tmp/ti.$$ /tmp/inter.$$
+    paste -d " " /tmp/env.$$ /tmp/inter.$$ | grep "^$env " | cut -d " " -f 2,3 > /tmp/e.$$
+    rm /tmp/env.$$
 fi
 
 if [ ! -z "$cflag" ]  ## only keep the intervals in a given condition 
@@ -130,26 +118,11 @@ then
 	echo "$0, there is no trial in this condition">&2
 	exit 1
     fi
-    paste -d " " /tmp/condition.$$ /tmp/inter.$$ | grep "^$condition " | cut -d " " -f 2,3 > /tmp/ti.$$
-    mv /tmp/ti.$$ /tmp/inter.$$
+    paste -d " " /tmp/condition.$$ /tmp/inter.$$ | grep "^$condition " | cut -d " " -f 2,3 > /tmp/c.$$
+    rm /tmp/condition.$$
 fi
 
-
-
-
-if [ ! -z "$tflag" ] ## print the xth interval
-then
-    num_trials=`cat /tmp/inter.$$ | wc -l`
-    if [ "$trial" -gt "$num_trials" ] 
-    then
-	echo "$0, $trial is greater than the number of trials, $num_trials">&2
-	exit 1
-    fi
-    cat /tmp/inter.$$ | head -n $trial  | tail -n 1 > /tmp/ti.$$
-    mv /tmp/ti.$$ /tmp/inter.$$
-fi
-
-if [ ! -z "$sflag" ]  ## print the interval with given stimulation type
+if [ ! -z "$sflag" ]  ## print the interval with given stimulation type (first column of .stimulation)
 then
     cat $1.stimulation | cut -d " " -f 1 > /tmp/stimulation.$$
     num_trials=`cat /tmp/stimulation.$$ |  grep "^$stimulation"  | wc -l`
@@ -158,17 +131,29 @@ then
 	echo "$0, there is no trial with that stimulation">&2
 	exit 1
     fi
-    paste -d " " /tmp/stimulation.$$ /tmp/inter.$$ | grep "^$stimulation " | cut -d " " -f 2,3 > /tmp/ti.$$
-    mv /tmp/ti.$$ /tmp/inter.$$
+    paste -d " " /tmp/stimulation.$$ /tmp/inter.$$ | grep "^$stimulation " | cut -d " " -f 2,3 > /tmp/s.$$
+    rm /tmp/stimulation.$$
 fi
 
-
-if [ ! -s /tmp/inter.$$ ] 
+if [ ! -z "$Sflag" ]  ## print the interval with given stimulation type (second column of .stimulation)
 then
-    echo "$0 has not found any interval" >&2
-    exit 1
+    cat $1.stimulation | cut -d " " -f 2 > /tmp/stimulation.$$
+    num_trials=`cat /tmp/stimulation.$$ |  grep "^$Stimulation"  | wc -l`
+    if [ "$num_trials" = "0" ] 
+    then
+	echo "$0, there is no trial with that stimulation">&2
+	exit 1
+    fi
+    paste -d " " /tmp/stimulation.$$ /tmp/inter.$$ | grep "^$Stimulation " | cut -d " " -f 2,3 > /tmp/S.$$
+    rm /tmp/stimulation.$$
 fi
 
-cat /tmp/inter.$$
 
-rm /tmp/*.$$
+
+# now print only the intervals that meet all the conditions
+# number of options given = number of /tmp/*.$$ files
+rm /tmp/inter.$$
+num_opt=`ls /tmp/*.$$ | wc -l`
+cat /tmp/*.$$ | sort | uniq -c | awk '{if ($1=='$num_opt')print $2,$3}' | sort -g -k 1
+rm /tmp/*$$*
+

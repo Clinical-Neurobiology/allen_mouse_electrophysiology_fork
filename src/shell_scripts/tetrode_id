@@ -3,6 +3,7 @@
 # arg : filebase
 if [ "$#"  != "1" ]
 then
+    echo "$0 print a tetrode id per cell, tetrode id: session-tetrode_no" >&2
     echo "$0 needs at 1 arg, filebase" >&2
     exit 1
 fi
