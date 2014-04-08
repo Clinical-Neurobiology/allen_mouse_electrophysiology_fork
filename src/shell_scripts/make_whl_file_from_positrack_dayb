@@ -1,0 +1,94 @@
+#!/bin/bash
+
+#
+# program to create the whl file for the entire day
+# use the $1.up and $1.spots files made by make_whl_file_sesionb
+#
+# arg : filebase
+#
+#
+
+
+if [ "$#" != "1" ]
+then
+    echo "$0 needs a filebase as arg" >&2
+    exit 1
+fi
+
+for file in $1.par $1.resofs $1.res_samples_per_whl_sample
+do
+    if [ ! -e $file ] || [ ! -s $file ]
+    then
+	echo "$0 needs this file: $file" >&2
+	echo "$file is either empty or not there" >&2
+	exit 1
+    fi
+done
+
+
+
+## get the list of sessions
+cat $1.par | grep ^[[:alpha:]] > ses
+res_samples_per_whl_sample=`cat $1.res_samples_per_whl_sample`
+
+##################################################
+# check if we have the sessions files            #
+##################################################
+for ses in `cat ses`
+do
+    for file in $ses.up $ses.spots
+    do
+	if [ ! -e $file ]
+	then
+	    echo "need $file in $0" >&2
+	    echo "run make_whl_file_sesb on that session" >&2
+	    exit 1
+	fi
+    done
+done
+
+
+##################################################
+## make ups and spots files for the entire day  ##
+##################################################
+i=0
+rm -f $1.up $1.spots
+for ses in `cat ses`
+do
+    ## check that up and spots files align
+    l_up=`cat $ses.up | wc -l`
+    l_spots=`cat $ses.spots | wc -l`
+    if [ $l_up != $l_spots ]
+    then
+	echo "$ses: up and spots file length is not =">&2
+	echo "try to solve that first">&2
+	rm $1.up $1.spots
+	exit 1
+    fi
+    ## get the res ofset for each session
+    if [ "$i" != "0" ]
+    then
+	ofset=`cat $1.resofs | head -n $i | tail -n 1`
+    else
+	ofset=0
+    fi
+    ## add to main spots
+    cat $ses.spots >> $1.spots
+        ## add the ofset for each up file
+    cat $ses.up | awk '{print $1+'$ofset'}' >> $1.up
+    i=$(($i+1))
+done
+
+#check for equal size of spots and up
+spots_length=`cat $1.spots | wc -l`
+up_length=`cat $1.up | wc -l`
+if [ "$spots_length" != "$up_length" ]
+then
+    echo "there is a problem with the length of $1.up and $1.spots" >&2
+    echo "try to solve that for individual session before running $0 " >&2  
+    exit 1
+fi
+max_res_value=`cat $1.resofs | tail -n 1`
+## make the whl file for the entire day
+mk_whl_file_from_positrack $1.spots $1.up $max_res_value $res_samples_per_whl_sample > $1.whl
+rm ses

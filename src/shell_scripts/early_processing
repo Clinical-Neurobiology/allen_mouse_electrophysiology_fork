@@ -280,8 +280,33 @@ then
     echo "$0 running make_whl_file -d $session `date`"
     make_whl_file -d $session
 else
-    echo "$0, there will be no main whl file as some trk files were missing" >&2
+    rm /tmp/whl_missing.$$
 fi
+
+################################################################
+### try to make whl file (position file) from positrack file ###
+################################################################
+for ses in `cat $processing$session.par | grep "^[a-zA-Z]"`
+do
+    positrack_file="$bindata$ses.positrack"
+    if [ -e $positrack_file ]
+    then
+	ln -s $positrack_file .
+    else
+	echo "$0, $positrack_file missing" >&2
+	echo "$0, $positrack_file missing" > /tmp/whl_missing.$$
+    fi
+done
+if [ ! -e /tmp/whl_missing.$$ ]
+then
+    echo "$0 running make_whl_file_from_positrack $session `date`"
+    make_whl_file_from_positrack $session
+    #echo "$0 running make_whl_file_from_positrack -d $session `date`"
+    #make_whl_file_from_positrack -d $session
+else
+    rm /tmp/whl_missing.$$
+fi
+
 
 ###########################################################
 ### add the tetrode to cluster to the cluster list file ###

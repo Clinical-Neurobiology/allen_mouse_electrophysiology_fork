@@ -1,0 +1,120 @@
+#!/bin/bash
+
+#
+# program to create the whl file for each session within a rec day
+# it checks if the synchronisation signal is ok
+#
+# arg : filebase
+#
+#
+#create the spots file and get res time for the synchro signal in eeg file
+if [ "$#" != "4" ]
+then
+    echo "$0 needs a filebase, num_chan, synch_chan and res_samples_per_whl_sample as arg" >&2
+    echo "for example: $0 ka162-0102_01 25 24 400" >&2
+    exit 1
+fi
+for file in $1.positrack $1.dat $1.par
+do
+    if [ ! -e $file ]
+    then
+	echo "$o needs this file: $file"
+	exit 1
+    fi
+done
+
+if [ "$3" -ge "$2" ]
+then
+    echo "$0 arg 3 needs to be less than arg 2" >&2
+    echo "arg2 = num channels, arg3 = channel with synchro data" >&2
+    exit 1
+fi
+
+num_channels=$2
+res_samples_per_whl_sample=$4
+bytes_per_data_point=2 # for small integers
+sampling_rate=`get_sampling_rate_dat $1`
+
+## check if the dat is there or a sym link#
+if [  -h $1.dat ]
+then # is sym link
+    file_path=`ls -l $1.dat | awk '{print $NF}'` ## last field should be where the symbolic link is pointing
+    samples_in_dat=`ls -l $file_path | cut -d " " -f 5 | awk '{size=($1/'$bytes_per_data_point')/'$num_channels'}{printf("%d",size)}'`
+else # file is there
+    samples_in_dat=`ls -l $1.dat | cut -d " " -f 5  |awk '{size=($1/'$bytes_per_data_point')/'$num_channels'}{printf("%d",size)}'`	
+fi
+echo "recording time: `echo $samples_in_dat | awk '{print $1/'$sampling_rate'}'` sec" >&2
+
+## create spots file from positrack file
+cat $1.positrack | cut -d " " -f 3,4 > $1.spots
+
+### check if some values are clearly out of range ###
+max_x=`cat $1.spots | awk 'BEGIN{x=0}{if($1>x)x=$1}END{print x}' | cut -d "." -f 1`
+max_y=`cat $1.spots | awk 'BEGIN{x=0}{if($2>x)x=$2}END{print x}' | cut -d "." -f 1`
+echo $max_x $max_y
+if [ "$max_x" -gt "1000" ]
+then
+    echo "x value out of range in $1.spots" >&2
+fi
+if [ "$max_y" -gt "1000" ]
+then
+    echo "y value out of range in $1.spots" >&2
+fi
+
+## detect the upward deflection in the dat file and output the time in res
+detect_up $1.dat $2 $3 15000 40 > $1.up
+
+## because of the firewire camera buffer is one frame late ##
+## we shift the spots forward by one and ignore the last up ##
+tail -n +2 $1.spots > /tmp/spots.$$ # get rid of first line
+mv /tmp/spots.$$ $1.spots
+up_length=`cat $1.up | wc -l`
+head -n $((up_length-1)) $1.up > /tmp/up.$$ ## get rid of last line
+mv /tmp/up.$$ $1.up
+
+
+
+#check for equal size
+spots_length=`cat $1.spots | wc -l`
+up_length=`cat $1.up | wc -l`
+echo "frames captured: $spots_length" >&2
+echo "ups_detected: $up_length" >&2
+
+############################################################
+### code for trying to solve problems of synchronysation ###
+############################################################
+if [ "$spots_length" != "$up_length" ]
+then
+    echo "Sychronization failed" >&2
+    ###########################################################
+    ## check if the last up was near the end of the dat file ##
+    ###########################################################
+    last_ts=`cat $1.up | tail -n 1`
+    echo "samples_in_dat: $samples_in_dat" >&2
+    echo "last up detected: $last_ts" >&2
+    diff=$((samples_in_dat-last_ts))
+    if [ "$diff" -lt 1000 ]
+    then
+	echo "the tracking system was not stopped before the electro recording" >&2
+	echo "the last tracking points will be dropped" >&2
+	echo "you should not do that!!" >&2
+	ups=`cat $1.up | wc -l`
+	cat $1.spots | head -n $ups > jj ; mv jj $1.spots
+	spots_length=`cat $1.spots | wc -l`
+    else
+	echo "tracking was stopped before end of electro recording" >&2
+	echo "no synchronization possible" >&2
+    fi
+fi
+spots_length=`cat $1.spots | wc -l`
+up_length=`cat $1.up | wc -l`
+
+if [ "$spots_length" == "$up_length" ]
+then
+    echo max res value: $samples_in_dat
+    mk_whl_file_from_positrack $1.spots $1.up $samples_in_dat $res_samples_per_whl_sample > $1.whl
+    echo max whl value: `cat $1.whl | wc -l | awk '{print $1*'$res_samples_per_whl_sample'}'`  
+else
+    echo "$0 could not generate $1.whl file" >&2
+    echo "spots_length: $spots_length up_length: $up_length" >&2
+fi
