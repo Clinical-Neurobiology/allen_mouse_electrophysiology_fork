@@ -301,8 +301,8 @@ if [ ! -e /tmp/whl_missing.$$ ]
 then
     echo "$0 running make_whl_file_from_positrack $session `date`"
     make_whl_file_from_positrack $session
-    #echo "$0 running make_whl_file_from_positrack -d $session `date`"
-    #make_whl_file_from_positrack -d $session
+    echo "$0 running make_whl_file_from_positrack -d $session `date`"
+    make_whl_file_from_positrack -d $session
 else
     rm /tmp/whl_missing.$$
 fi
