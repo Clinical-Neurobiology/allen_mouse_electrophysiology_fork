@@ -452,7 +452,8 @@ int main(int argc, char *argv[])
 		      res_samples_per_whl_sample,
 		      num_repetitions
 		      );
-  smooth_double_gaussian(prog_name,occ_map,num_bins,smoothing_factor,-1);
+
+  smooth_double_gaussian_circular(prog_name,occ_map,num_bins,smoothing_factor,-1);
   ///////////////////////////////////////////////////////////////////
   /// get the place field for every cell                           ////
   ////////////////////////////////////////////////////////////////////
@@ -472,7 +473,7 @@ int main(int argc, char *argv[])
 				one_place_field,
 				num_repetitions
 				);
-      smooth_double_gaussian(prog_name,one_place_field,num_bins,smoothing_factor,-1);
+      smooth_double_gaussian_circular(prog_name,one_place_field,num_bins,smoothing_factor,-1);
     }
   
   if (with_v_opt == false&&with_S_opt==false)// user wants histogram
@@ -500,7 +501,9 @@ int main(int argc, char *argv[])
 	  
 	  // get the number of valid spikes for that neuron
 	  num_valid_spikes=num_valid_spikes_for_cell(prog_name, x_spike, clu, res_lines,target_cell,-1);
-	 
+	  
+	  // get the maximum firing rate in the histogram, add this also to shuffled data
+
 	  circ_stats_firing_rate_histogram(prog_name,
 					   one_place_field,
 					   num_bins/num_repetitions,
