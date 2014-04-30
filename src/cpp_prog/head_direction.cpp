@@ -166,6 +166,7 @@ int main(int argc, char *argv[])
   double mean_direction; // to store the mean
   double mean_vector_length;
   double rayleigh_p;
+  double peak_rate;
   int target_cell; // clu no
   // values that depends on the sampling rate of whl and res
   double ms_per_sample = (double)res_samples_per_whl_sample/((double)res_sampling_rate/1000); 
@@ -503,7 +504,8 @@ int main(int argc, char *argv[])
 	  num_valid_spikes=num_valid_spikes_for_cell(prog_name, x_spike, clu, res_lines,target_cell,-1);
 	  
 	  // get the maximum firing rate in the histogram, add this also to shuffled data
-
+	  peak_rate=find_max(num_bins,one_place_field);
+	  
 	  circ_stats_firing_rate_histogram(prog_name,
 					   one_place_field,
 					   num_bins/num_repetitions,
@@ -512,7 +514,7 @@ int main(int argc, char *argv[])
 					   mean_vector_length, rayleigh_p);
 	  
 	  cout << target_cell << ' ' 
-	       << num_valid_spikes << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << '\n';
+	       << num_valid_spikes << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << ' ' << peak_rate << '\n';
 	  
 	}
     }
