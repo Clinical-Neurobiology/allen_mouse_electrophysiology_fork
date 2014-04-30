@@ -553,7 +553,7 @@ int main(int argc, char *argv[])
 					occ_map,
 					one_place_field,
 					num_repetitions);
-	      smooth_double_gaussian(prog_name,one_place_field,num_bins,smoothing_factor,-1);
+	      smooth_double_gaussian_circular(prog_name,one_place_field,num_bins,smoothing_factor,-1);
 	    }
 	  for (int i = 0; i < cell_lines; i++)
 	    {
@@ -561,6 +561,7 @@ int main(int argc, char *argv[])
 	      one_place_field = all_place_fields+(num_bins*(target_cell-1));
 	      // get the number of valid spikes for that neuron
 	      num_valid_spikes=num_valid_spikes_for_cell(prog_name, x_spike, clu, res_lines,target_cell,-1);
+	      peak_rate=find_max(num_bins,one_place_field);
 	      circ_stats_firing_rate_histogram(prog_name,
 					       one_place_field,
 					       num_bins/num_repetitions,
@@ -568,7 +569,7 @@ int main(int argc, char *argv[])
 					       mean_direction,
 					       mean_vector_length, rayleigh_p);
 	      cout << target_cell << ' ' 
-		   << num_valid_spikes << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << '\n';
+		   << num_valid_spikes << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << ' ' << peak_rate << '\n';
 	    }
 	}
       delete[] ori_res;
