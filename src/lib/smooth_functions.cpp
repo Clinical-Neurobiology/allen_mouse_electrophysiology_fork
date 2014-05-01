@@ -161,8 +161,11 @@ void smooth_double_gaussian_circular(string prog_name,double* array, int array_s
 		  cerr << index_value_for_kernel_wrapped << " " << index_value_for_kernel << " " << array_size << "\n";
 		  return;
 		}
-	      sum_weight=sum_weight+kernel[j]; // to know the total weigth from kernel that was used
-	      sum_value=sum_value+(array[index_value_for_kernel_wrapped]*kernel[j]); // sum of weigthed value
+	      if(array[index_value_for_kernel]!=invalid)
+		{
+		  sum_weight=sum_weight+kernel[j]; // to know the total weigth from kernel that was used
+		  sum_value=sum_value+(array[index_value_for_kernel_wrapped]*kernel[j]); // sum of weigthed value
+		}
 	    }
 	}
       results[i]=sum_value/sum_weight;
