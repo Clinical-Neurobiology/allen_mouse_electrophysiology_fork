@@ -1,0 +1,61 @@
+#! /bin/sh
+
+# output the brain area of a list of cells 
+
+if [ $# != "2" ]
+    then
+    echo "$0 needs 2 arg">&2
+    echo "filebase cell_list">&2
+    echo "output: brain_area">&2
+    exit 1
+fi
+
+cell_list=$2
+
+for file in $1.clu $1.par $cell_list $1.desel
+do
+    if [ ! -e $file ]
+    then
+	echo "$0: $file is missing" >&2
+	exit 1
+    fi
+done
+
+## get the number of cells and tetrodes
+total_clu=`cat $1.clu | head -n 1`
+total_tetrodes=`cat $1.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+len=`cat $1.desel | wc -l`
+if [ "$total_tetrodes" != "$len" ] 
+then
+    echo "$0: lenght of $1.desen is not equal to what it should be" >&2
+    exit 1
+fi
+
+
+### for each tetrode
+big_clu=2
+for tet in `seq 1 $total_tetrodes`
+do
+    small_clu=`cat $1.clu.$tet | head -n 1`
+    for clu in `seq 2 $small_clu`
+    do
+	echo $big_clu $tet $clu
+	big_clu=$((big_clu+1))
+    done
+done > /tmp/clu_tet.$$
+
+for clu in `cat $cell_list`
+do
+    if  ! cat /tmp/clu_tet.$$ | grep "^$clu " 
+    then 
+	# if grep fails, that means the clustering was not done properly
+	echo "$0: problem finding cluster $clu" >&2
+	echo "check that the session was clustered and post_clustering as it should">&2
+	exit 1
+    fi
+done | cut -d " " -f 2 > /tmp/tetrodes.$$
+
+for tet in `cat /tmp/tetrodes.$$`
+do
+    cat $1.desel | head -n $tet | tail -n 1 
+done
