@@ -117,4 +117,5 @@ then
 else
     echo "$0 could not generate $1.whl file" >&2
     echo "spots_length: $spots_length up_length: $up_length" >&2
+    echo "number of samples in dat file was $samples_in_dat" >&2
 fi
