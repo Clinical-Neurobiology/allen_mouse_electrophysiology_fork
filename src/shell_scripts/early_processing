@@ -262,6 +262,7 @@ fi
 ########################################################### 
 ### try to make whl file (position file) from trk file  ###
 ###########################################################
+rm -f /tmp/trk_missing.$$
 for ses in `cat $processing$session.par | grep "^[a-zA-Z]"`
 do
     trk_file="$bindata$ses.trk"
@@ -269,23 +270,23 @@ do
     then
 	ln -s $trk_file .
     else
-	echo "$0, $trk_file missing" >&2
-	echo "$0, $trk_file missing" > /tmp/whl_missing.$$
+	echo "$0, $trk_file missing" > /tmp/trk_missing.$$
     fi
 done
-if [ ! -e /tmp/whl_missing.$$ ]
+if [ ! -e /tmp/trk_missing.$$ ]
 then
     echo "$0 running make_whl_file $session `date`"
     make_whl_file $session
     echo "$0 running make_whl_file -d $session `date`"
     make_whl_file -d $session
 else
-    rm /tmp/whl_missing.$$
+    rm /tmp/trk_missing.$$
 fi
 
 ################################################################
 ### try to make whl file (position file) from positrack file ###
 ################################################################
+rm -f /tmp/positrack_missing.$$
 for ses in `cat $processing$session.par | grep "^[a-zA-Z]"`
 do
     positrack_file="$bindata$ses.positrack"
@@ -293,8 +294,7 @@ do
     then
 	ln -s $positrack_file .
     else
-	echo "$0, $positrack_file missing" >&2
-	echo "$0, $positrack_file missing" > /tmp/whl_missing.$$
+	echo "$0, $positrack_file missing" > /tmp/positrack_missing.$$
     fi
 done
 if [ ! -e /tmp/whl_missing.$$ ]
@@ -304,7 +304,7 @@ then
     echo "$0 running make_whl_file_from_positrack -d $session `date`"
     make_whl_file_from_positrack -d $session
 else
-    rm /tmp/whl_missing.$$
+    rm /tmp/positrack_missing.$$
 fi
 
 
