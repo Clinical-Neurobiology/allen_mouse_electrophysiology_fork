@@ -2170,6 +2170,74 @@ void speed_from_whl(double* x_whl,
        }
    }
 }
+void angular_velocity_from_whd(double* hd, double* angular_velocity, int whl_lines, int look_back_max, int look_ahead_max, int res_sampling_rate, int res_samples_per_whl_sample)
+{
+  double samples_per_sec=(double)res_sampling_rate/(double)res_samples_per_whl_sample;
+  int after_distance = 0;
+  int before_distance = 0;
+  int before_index=0;
+  int after_index=0;
+  double diff_deg;
+  for (int i = 0; i < whl_lines; i++)
+   {
+     if ( hd[i] == -1.0)
+       {
+	 angular_velocity[i]=-1.0;
+       }
+     else
+       {
+	 after_index=i;
+	 after_distance=0;
+	 before_index=i;
+	 before_distance=0;
+
+	 // look after except if the last value in whl
+	 if (i < whl_lines-1)
+	   {
+	     // look if valid ok after
+	     do
+	       {
+		 after_index++;
+		 after_distance++;
+	       } while ((hd[after_index] == -1.0) && 
+			(after_distance < look_ahead_max) &&
+			(after_index < whl_lines));
+	   }
+	 // look before except if the first value in whl
+	 if ( i > 0)
+	   {
+	     // look if valid ok before
+	     do
+	       {
+		 before_index--;
+		 before_distance++;
+	       } while ((hd[before_index] == -1.0) && 
+			(before_distance < look_back_max) &&
+			(before_index >= 0));
+	   }
+
+	  if(hd[before_index] != -1.0 && hd[after_index] != -1.0)
+	   {
+	     //get the difference in degrees
+	     diff_deg=sqrt(pow(hd[after_index]-hd[before_index],2));
+	     if(diff_deg>180)
+	       diff_deg=360-diff_deg;
+	     
+	     diff_deg=diff_deg/(after_distance+before_distance); // take into account time before and after, so we get deg per sample
+	     angular_velocity[i] = diff_deg*samples_per_sec;
+	   }
+	  else
+	    {
+	      angular_velocity[i] = -1.0;
+	    }
+       }
+   }
+}
+
+
+
+
+
 
 void speed_from_position(double* x, double* y, double* speed, int lines, int look_back_max, int look_ahead_max, double px_per_cm, double sampling_rate)
 {

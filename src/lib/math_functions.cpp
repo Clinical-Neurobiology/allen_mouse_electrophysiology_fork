@@ -56,6 +56,7 @@ double mean(int num_data, double* data, double invalid)
   mean = sum/valid;
   return mean;
 }
+
 float mean(int num_data, float* data, float invalid)
 {
   if(num_data==0)
@@ -122,7 +123,46 @@ double mean(int num_data, short int* data, short int invalid)
   mean = sum/valid;
   return mean;
 }
+int compare_doubles (const void *a, const void *b)
+  {
+    const double *da = (const double *) a;
+    const double *db = (const double *) b;
+    return (*da > *db) - (*da < *db);
+  }
 
+double median(int num_data, double* data, double invalid)
+{
+  if(num_data<=0)
+    {
+      return -1;
+    }
+  double median=0;
+  int valid=0;
+  // copy valid data into a new array
+  double* d = new double [num_data];
+  for(int i = 0; i < num_data; i++)
+    {
+      if (data[i] != invalid)
+	{
+	  d[valid] = data[i];
+	  valid++;
+	}
+    }
+  // sort the new array of valid data
+  qsort (d, valid, sizeof (double), compare_doubles);
+
+  if ((valid%2)==0) // even
+    { // mean of 6/2=3, use index 2 and 3.
+      median=(d[(valid/2)-1]+d[valid/2])/2;
+    }
+  else // odd
+    { // because 5/2=2 with integer operation
+      median=d[valid/2];
+    }
+
+  delete[] d;
+  return median;
+}
 double sum (int num_data, double* data)
 {
   /* calculate the sum of an array */
