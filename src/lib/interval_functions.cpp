@@ -1196,6 +1196,8 @@ bool res_index_for_intervals(string prog_name,
 	    }
 	  if (start[i]> max_res)
 	    {
+	      cerr << prog_name << ", invalid interval because start is larger than largest res value\n"
+		   << "start[i]:" << start[i] << " end[i]:" << end[i] << " max_res:" << max_res << '\n';
 	      invalid_int++;
 	    }
 	}
@@ -1203,7 +1205,7 @@ bool res_index_for_intervals(string prog_name,
       if (invalid_int>0)
 	{
 	  // this assumes that the intervals are chronologically ordered
-	  cerr << prog_name << ", start or end of interval after the largest res value\n"
+	  cerr << prog_name << ", start of an interval is larger than largest res value\n"
 	       << "function res_index_from_intervals()"<< "\n";
 	  cerr << invalid_int << " intervals have been eliminated\n";
 	}

@@ -10,8 +10,6 @@ dflag= # to copy a desen file in the processing directory
 lflag= # to copy a desel file in the processing directory
 xflag= # create a file called $session.px_per_cm in the processing directory
 
-ext_drive_bindata=d2 ## value by default
-ext_drive_processing=d6 ## value by default
 sampling_micro_sec=50
 px_per_cm=0
 desen_file=
@@ -93,12 +91,29 @@ if [ -e $mouse_bin ]
 then
     ext_drive_bindata=`ls -l $mouse_bin | awk '{print $NF}' | cut -d "/" -f 3`
     echo "$mouse_bin already exists on $ext_drive_bindata" >&2
+else
+    echo "$mouse_bin does not already exist" >&2
+    if [ -z "$bflag" ]
+    then
+	echo "You need to specify the drive for the bindata directory with -b option" >&2
+	exit 1
+    fi
 fi
+
 if [ -e $mouse_pro ] 
 then
     ext_drive_processing=`ls -l $mouse_pro | awk '{print $NF}' | cut -d "/" -f 3`
     echo "$mouse_pro already exists on $ext_drive_processing" >&2
+else
+    echo "$mouse_pro does not already exist" >&2
+    if [ -z "$pflag" ]
+    then
+	echo "You need to specify the drive for the processing directory with -p option" >&2
+	exit 1
+    fi
 fi
+
+
 
 bindata_drive="/ext_drives/$ext_drive_bindata/data/bindata/$mouse"
 processing_drive="/ext_drives/$ext_drive_processing/data/processing/$mouse"
@@ -142,8 +157,6 @@ then
     echo "the directories will not be created">&2
     exit 1
 fi
-
-
 
 ###
 ### check if the mouse has a bindata and processing directory
