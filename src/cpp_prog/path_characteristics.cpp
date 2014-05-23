@@ -22,12 +22,14 @@ using namespace std;
 int main(int argc, char *argv[])
 {
   bool with_s_opt=false;
+  bool with_S_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=5;
   int non_opt_arguments; // given by the user
   int smooth=0;
+  int smooth_position=0;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "s:")) != -1)
+  while ((opt=getopt(argc, argv, "s:S:")) != -1)
     {
       switch (opt)
 	{
@@ -37,6 +39,13 @@ int main(int argc, char *argv[])
 	    smooth=atoi(optarg);
 	    break;
 	  }
+	case  'S':
+	  {
+	    with_S_opt=true;
+	    smooth_position=atoi(optarg);
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -53,6 +62,7 @@ int main(int argc, char *argv[])
 		<<"whd_file intervals pix_per_cm res_sampling_rate res_sampling_rate_hz [-s <smoothing>]\n" ;
       cerr << "example:" << prog_name << " ls97-07052014-0107.whd /tmp/int.$$ 10 20000 400" << "\n\n";
       cerr << "Option -s: to smooth the speed, give the standard deviation of smoothing kernel (in whl samples)\n";
+      cerr << "Option -S: to smooth the x and y position before calculating speed, give the standard deviation of smoothing kernel (in whl samples)\n";
       cerr << "you gave: \n";
       for (int i = 0; i < argc; i++)
 	{
@@ -138,6 +148,21 @@ int main(int argc, char *argv[])
      return 1;
    }
  
+ if(with_S_opt)
+   {
+     smooth_double_gaussian(prog_name,
+			    x,
+			    whd_lines,
+			    smooth_position,
+			    -1);
+     smooth_double_gaussian(prog_name,
+			    y,
+			    whd_lines,
+			    smooth_position,
+			    -1);
+   }
+ 
+
  // get the linear_speed
  linear_speed = new double [whd_lines];
  speed_from_whl(x,
