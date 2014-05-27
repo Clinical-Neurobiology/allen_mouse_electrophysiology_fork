@@ -652,7 +652,7 @@ bool  firing_rate_per_cells_time_windows(string prog_name,
 					 int * cell_list, 
 					 int number_cells, 
 					 double* firing_rate_in_bins, 
-					 int* res_time_per_bin,
+					 double* time_of_bin,
 					 int firing_rate_in_bins_lines,
 					 int& num_valid_bins,
 					 int* start_interval,
@@ -679,7 +679,7 @@ bool  firing_rate_per_cells_time_windows(string prog_name,
   int start_bin, end_bin;
   int num_bins=firing_rate_in_bins_lines/number_cells;
   double* pt;
-  int* pt_time;
+  double* pt_time;
   double* local_spike_density; // each time point get local spike density from convol.
   double* kernel;
   double* padded_kernel;
@@ -688,7 +688,7 @@ bool  firing_rate_per_cells_time_windows(string prog_name,
   int lsp_end;
   int num_standard_deviations_in_kernel=5;
   set_array_to_value (firing_rate_in_bins,firing_rate_in_bins_lines,0);
-  set_array_to_value (res_time_per_bin,firing_rate_in_bins_lines,-1);
+  set_array_to_value (time_of_bin,firing_rate_in_bins_lines,-1);
   int max_res=find_max(res_lines,res);
   
   // create a gaussian kernel for convolution
@@ -744,7 +744,7 @@ bool  firing_rate_per_cells_time_windows(string prog_name,
       
       // get pointers for the data of this cell
       pt=firing_rate_in_bins+(i*num_bins);
-      pt_time=res_time_per_bin+(i*num_bins);
+      pt_time=time_of_bin+(i*num_bins);
       win=0;
 	  
       // loop for each interval
@@ -762,7 +762,7 @@ bool  firing_rate_per_cells_time_windows(string prog_name,
 		  pt[win]+=local_spike_density[k];
 		}
 	      pt[win]=pt[win]*(res_sampling_rate/bin_size_res); // Hz
-	      pt_time[win]=(start_bin+(end_bin-start_bin)/2)/res_sampling_rate; //Sec
+	      pt_time[win]=(double)(start_bin+(end_bin-start_bin)/2)/res_sampling_rate; //Sec
 	      win++;
 	      start_bin=end_bin;
 	      end_bin=start_bin+bin_size_res;

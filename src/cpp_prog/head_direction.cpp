@@ -32,6 +32,7 @@ int main(int argc, char *argv[])
   bool with_w_opt=false;
   bool with_v_opt=false;
   bool with_S_opt=false;
+  bool with_h_opt=false;
   // variables necessary to get the option argument
   int num_arg_needed=5;
   int non_opt_arguments; // given by the user
@@ -44,7 +45,7 @@ int main(int argc, char *argv[])
   srand((unsigned)time(0)); // for the shuffling
   int min_shift_ms=20000; // 20 sec shift minimum
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:s:r:w:vS")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:s:r:w:vSh")) != -1)
     {
       switch (opt)
 	{
@@ -88,6 +89,11 @@ int main(int argc, char *argv[])
 	    with_S_opt=true;
 	    break;
 	  }
+	case 'h':
+	  {
+	    with_h_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -112,6 +118,7 @@ int main(int argc, char *argv[])
       cerr <<"Option -r, then give the number of repetions of output, default 2\n";
       cerr <<"Option -v, will output clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
       cerr <<"Option -S, will do shuffling and output  clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
+      cerr <<"Option -h, will print clu time hd of the spikes of each cell\n";
       cerr <<"head_dir_whl file should contain the head direction of the animal, one or three columns (last column will be used";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
@@ -477,7 +484,7 @@ int main(int argc, char *argv[])
       smooth_double_gaussian_circular(prog_name,one_place_field,num_bins,smoothing_factor,-1);
     }
   
-  if (with_v_opt == false&&with_S_opt==false)// user wants histogram
+  if (with_v_opt == false&&with_S_opt==false&&with_h_opt==false)// user wants histogram
     {
       ////////////////////////////////////////////////////////////////
       ///      print to std::cout                        ////
@@ -493,7 +500,21 @@ int main(int argc, char *argv[])
 	    }
 	}
     }
-  if (with_v_opt==true) // user wants the vector length of the circular distribution of firing rate
+
+  if(with_h_opt==true) // print clu res hd
+    {
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  target_cell = cells[i];
+	  for(int j = 0; j < res_lines; j++)
+	    {
+	      if(clu[j]==target_cell&&res[j]!=-1.0&&x_spike[j]!=-1.0)
+		cout << target_cell << " " << res[j] << " " << x_spike[j] << '\n';
+	    }
+	}
+    }
+
+  if(with_v_opt==true) // user wants the vector length of the circular distribution of firing rate
     {
       for (int i = 0; i < cell_lines; i++)
 	{

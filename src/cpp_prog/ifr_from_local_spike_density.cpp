@@ -1,10 +1,9 @@
 /**************************************************************
-instantaneous_firing_rate_kernel.cpp
+ifr_from_local_spike_density
 Purpose: calculate instantaneous firing rate using local spike density
 generated with a gaussian kernel
-Arguments: res clu window_ms sampling_rate kernel_sd_ms [-c <list_cells>] [-i <intervals>] 
 Author:Kevin Allen
-Date:28.06.2013
+Date:26.05.2014
 ***************************************************************/
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,17 +26,15 @@ int main(int argc, char *argv[])
   string prog_name=argv[0];
   bool with_i_opt=false; // flag
   bool with_c_opt=false;
-  bool with_s_opt=false;
   bool with_d_opt=false;
   string interval_file_name;
   string cell_file_name;
-  double smooth=0;
   double max_rate_distribution=100;
   double min_rate_distribution=0;
   int num_bins_distribution=10;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "c:i:s:dm:M:b:")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:dm:M:b:")) != -1)
     {
       switch (opt)
 	{
@@ -51,13 +48,6 @@ int main(int argc, char *argv[])
 	  {
 	    with_c_opt=true;
 	    cell_file_name=optarg;
-	    break;
- 	  }
-
-	case 's':
-	  {
-	    with_s_opt=true;
-	    smooth=atof(optarg);
 	    break;
  	  }
 	case 'd':
@@ -98,7 +88,6 @@ int main(int argc, char *argv[])
       cerr << '\n';
       cerr <<"option -i, then give the name of a file containing intervals\n";
       cerr <<"option -c, then give the name of a file containing clu id\n";
-      cerr <<"option -s, smooth the instantaneous firing rate\n";
       cerr <<"option -d, print the density distribution of instantaneous firing rate\n";
       cerr <<"option -m, set minimum rate in density distribution of instantaneous firing rate\n";
       cerr <<"option -M, set maximum rate in density distribution of instantaneous firing rate\n";
@@ -141,14 +130,14 @@ int main(int argc, char *argv[])
   int interval_lines = 0;
   int num_cells;// from clu file
   double* instantaneous_fr=NULL;
-  int* res_time_per_bin=NULL;
+  double* time_of_bin=NULL;
   
   int number_windows;
   int number_valid_bins;
   int firing_rate_in_windows_lines=0;
 
   double* ptrd=NULL;
-  int* ptri=NULL;
+  double* ptri=NULL;
   
   
   /////////////////////////////////////////////
@@ -303,7 +292,7 @@ int main(int argc, char *argv[])
 
 
  instantaneous_fr= new double [number_windows*cell_lines]; // cells x windows
- res_time_per_bin= new int [number_windows*cell_lines]; // cells x windows
+ time_of_bin= new double [number_windows*cell_lines]; // cells x windows
  
 
  firing_rate_per_cells_time_windows(prog_name,
@@ -311,7 +300,7 @@ int main(int argc, char *argv[])
 				    bin_size_res,
 				    kernel_sd_res,
 				    cells, cell_lines,
-				    instantaneous_fr, res_time_per_bin, 
+				    instantaneous_fr, time_of_bin, 
 				    number_windows*cell_lines,
 				    number_valid_bins,
 				    start_interval,
@@ -324,7 +313,7 @@ int main(int argc, char *argv[])
  for (int i = 0; i < cell_lines; i++)
    {
      ptrd=instantaneous_fr+(i*number_windows);
-     ptri=res_time_per_bin+(i*number_windows);
+     ptri=time_of_bin+(i*number_windows);
      for(int j =0; j < number_valid_bins; j++)
        {
 	 cout << cells[i] << " " << ptri[j] << " " <<  ptrd[j] << '\n';
@@ -332,50 +321,10 @@ int main(int argc, char *argv[])
    }
 
 
+ 
 
 
-
-
-
-
-
-
-
-
- // if(with_S_opt==false)
- //   {// change from spike count to Hz
- //     double to_hz=1000.0/window_size_ms;
- //     cerr << to_hz << '\n';
- //     for (int i = 0; i < cell_lines; i++)
- //       {
- // 	 ptrd=instantaneous_fr+ (i*number_windows);
- // 	 for(int j =0; j < number_valid_windows; j++)
- // 	   {
- // 	     ptrd[j]=ptrd[j]*to_hz;
- // 	   }
- //       }
- //   }
-
- // if(with_s_opt)
- //   {
- //     for (int i = 0; i < cell_lines; i++)
- //       {
- // 	 ptrd=instantaneous_fr+ (i*number_windows);
- // 	 smooth_double_gaussian(prog_name,ptrd, number_valid_windows,smooth, -999);
- //       }
- //   }
- // if(with_d_opt==false)
- //   {
- //     for (int i = 0; i < cell_lines; i++)
- //       {
- // 	 ptrd=instantaneous_fr+ (i*number_windows);
- // 	 ptri=res_time_per_bin+(i*number_windows);
- // 	 for(int j =0; j < number_valid_windows; j++)
- // 	   {
- // 	     cout << cells[i] << " " << (double)ptri[j]/(double)res_sampling_rate << " " <<  ptrd[j] << '\n';
- // 	   }
- //       }
- //   }
+ 
  // if(with_d_opt)
  //   { //  calculate the density distribution of firing rate for each cell
  //     d_distribution=new double [num_bins_distribution];
@@ -399,6 +348,7 @@ int main(int argc, char *argv[])
  ////////////////// free memory /////////////////////////////
  delete[] cells;
  delete[] instantaneous_fr;
+ delete[] time_of_bin;
  delete[] res;
  delete[] clu;
  delete[] start_interval;

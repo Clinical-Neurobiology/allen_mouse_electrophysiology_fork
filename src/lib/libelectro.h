@@ -296,25 +296,7 @@ bool instantaneous_firing_rate(string prog_name, int* res, int* clu, int res_lin
 bool  number_spikes_per_cell_in_windows(string prog_name,int* res, int* clu, int res_lines, int window_size_res, int * cell_list, int number_cells, double* firing_rate_in_windows, int firing_rate_in_windows_lines, int* start_interval_index, int* end_interval_index, int interval_lines, int & number_valid_windows);
 bool  number_spikes_per_cell_in_windows(string prog_name,int* res, int* clu, int res_lines, int window_size_res, int * cell_list, int number_cells, double* firing_rate_in_windows, int firing_rate_in_windows_lines, int* start_interval_index, int* end_interval_index, int interval_lines, int & number_valid_windows,int* window_res_time);
 bool  number_spikes_per_cell_in_windows(string prog_name,int* res, int* clu, int res_lines, int window_size_res, int * cell_list, int number_cells, double* firing_rate_in_windows, int firing_rate_in_windows_lines);
-
-
-bool  firing_rate_per_cells_time_windows(string prog_name, 
-					 int* res, int* clu, int res_lines, 
-					 int bin_size_res, double kernel_sd_res, 
-					 int * cell_list, int number_cells, 
-					 double* firing_rate_in_bins, 
-					 int* res_time_per_bin, 
-					 int firing_rate_in_bins_lines, 
-					 int& num_valid_bins,
-					 int* start_interval, 
-					 int* end_interval, 
-					 int* start_interval_index, 
-					 int* end_interval_index, 
-					 int interval_lines,
-					 int res_sampling_rate);
-
-
-
+bool  firing_rate_per_cells_time_windows(string prog_name, int* res, int* clu, int res_lines, int bin_size_res, double kernel_sd_res, int * cell_list, int number_cells,  double* firing_rate_in_bins, double* res_time_per_bin, int firing_rate_in_bins_lines, int& num_valid_bins, int* start_interval, int* end_interval, int* start_interval_index, int* end_interval_index, int interval_lines, int res_sampling_rate);
 int number_valid_windows(string prog_name,int* res, int res_lines,int* start_interval_index,int* end_interval_index,int interval_lines, int window_size_res);
 void autocorrelation(int clu_no, int* clu, int* res, int res_lines,int* histo,int histo_size, int window_size);
 int autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo, int histo_size, int window_size, int* start_interval_index, int* end_interval_index, int interval_lines);
