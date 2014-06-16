@@ -65,8 +65,8 @@ fi
 detect_up $1.dat $2 $3 15000 40 > $1.up
 
 
-## because of the firewire camera buffer is one frame late ##
-## we shift the spots forward by one and ignore the last up ##
+#because of the firewire camera buffer is one frame late ##
+#we shift the spots forward by one and ignore the last up ##
 tail -n +2 $1.spots > /tmp/spots.$$ # get rid of first line
 mv /tmp/spots.$$ $1.spots
 tail -n +2 $1.hd > /tmp/hd.$$ # get rid of first line
@@ -83,6 +83,7 @@ up_length=`cat $1.up | wc -l`
 echo "frames captured: $spots_length" >&2
 echo "ups_detected: $up_length" >&2
 echo "samples in hd: $hd_length" >&2
+
 
 ############################################################
 ### code for trying to solve problems of synchronysation ###

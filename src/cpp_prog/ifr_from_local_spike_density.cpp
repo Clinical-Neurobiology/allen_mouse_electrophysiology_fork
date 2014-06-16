@@ -27,6 +27,7 @@ int main(int argc, char *argv[])
   bool with_i_opt=false; // flag
   bool with_c_opt=false;
   bool with_d_opt=false;
+  bool with_r_opt=false;
   string interval_file_name;
   string cell_file_name;
   double max_rate_distribution=100;
@@ -34,7 +35,7 @@ int main(int argc, char *argv[])
   int num_bins_distribution=10;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "c:i:dm:M:b:")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:dm:M:b:r")) != -1)
     {
       switch (opt)
 	{
@@ -53,6 +54,11 @@ int main(int argc, char *argv[])
 	case 'd':
 	  {
 	    with_d_opt=true;
+	    break;
+ 	  }
+	case 'r':
+	  {
+	    with_r_opt=true;
 	    break;
  	  }
 	case 'm':
@@ -89,6 +95,7 @@ int main(int argc, char *argv[])
       cerr <<"option -i, then give the name of a file containing intervals\n";
       cerr <<"option -c, then give the name of a file containing clu id\n";
       cerr <<"option -d, print the density distribution of instantaneous firing rate\n";
+      cerr <<"option -r, print time as a res value instead of second\n";
       cerr <<"option -m, set minimum rate in density distribution of instantaneous firing rate\n";
       cerr <<"option -M, set maximum rate in density distribution of instantaneous firing rate\n";
       cerr <<"option -b, set the number of bins in the density distribution of instantaneous firing rate\n";
@@ -296,11 +303,11 @@ int main(int argc, char *argv[])
  
 
  firing_rate_per_cells_time_windows(prog_name,
-				    res,clu,res_lines, 
+				    res,clu,res_lines,
 				    bin_size_res,
 				    kernel_sd_res,
 				    cells, cell_lines,
-				    instantaneous_fr, time_of_bin, 
+				    instantaneous_fr, time_of_bin,
 				    number_windows*cell_lines,
 				    number_valid_bins,
 				    start_interval,
@@ -314,10 +321,16 @@ int main(int argc, char *argv[])
    {
      ptrd=instantaneous_fr+(i*number_windows);
      ptri=time_of_bin+(i*number_windows);
-     for(int j =0; j < number_valid_bins; j++)
-       {
-	 cout << cells[i] << " " << ptri[j] << " " <<  ptrd[j] << '\n';
-       }
+     if(with_r_opt)
+       for(int j =0; j < number_valid_bins; j++)
+	 {
+	   cout << cells[i] << " " << (int)(ptri[j]*res_sampling_rate) << " " <<  ptrd[j] << '\n';
+	 }
+     else
+       for(int j =0; j < number_valid_bins; j++)
+	 {
+	   cout << cells[i] << " " << ptri[j] << " " <<  ptrd[j] << '\n';
+	 }
    }
 
 

@@ -508,7 +508,7 @@ int main(int argc, char *argv[])
 	  target_cell = cells[i];
 	  for(int j = 0; j < res_lines; j++)
 	    {
-	      if(clu[j]==target_cell&&res[j]!=-1.0&&x_spike[j]!=-1.0)
+	      if(clu[j]==target_cell)
 		cout << target_cell << " " << res[j] << " " << x_spike[j] << '\n';
 	    }
 	}

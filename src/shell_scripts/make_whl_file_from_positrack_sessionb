@@ -61,7 +61,7 @@ then
     echo "y value out of range in $1.spots" >&2
 fi
 
-## detect the upward deflection in the dat file and output the time in res
+# ## detect the upward deflection in the dat file and output the time in res
 detect_up $1.dat $2 $3 15000 40 > $1.up
 
 ## because of the firewire camera buffer is one frame late ##
