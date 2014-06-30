@@ -23,11 +23,12 @@ int main(int argc, char *argv[])
   // parce the arguments from the command line
   int num_arg_needed=5; // required
   int non_opt_arguments; // given by the user
-  string prog_name=argv[0];
+  char *prog_name=argv[0];
   bool with_i_opt=false; // flag
   bool with_c_opt=false;
-  bool with_d_opt=false;
   bool with_r_opt=false;
+  bool with_p_opt=false;
+  int segment_size_to_fft_in_bin=2048; 
   string interval_file_name;
   string cell_file_name;
   double max_rate_distribution=100;
@@ -35,7 +36,7 @@ int main(int argc, char *argv[])
   int num_bins_distribution=10;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "c:i:dm:M:b:r")) != -1)
+  while ((opt=getopt(argc, argv, "p:c:i:m:M:b:r")) != -1)
     {
       switch (opt)
 	{
@@ -49,11 +50,6 @@ int main(int argc, char *argv[])
 	  {
 	    with_c_opt=true;
 	    cell_file_name=optarg;
-	    break;
- 	  }
-	case 'd':
-	  {
-	    with_d_opt=true;
 	    break;
  	  }
 	case 'r':
@@ -76,6 +72,13 @@ int main(int argc, char *argv[])
 	    num_bins_distribution=atoi(optarg);
 	    break;
  	  }
+	case 'p':
+	  {
+	    with_p_opt=true;
+	    segment_size_to_fft_in_bin=atoi(optarg);
+	    break;
+ 	  }
+
 	default : 
 	  {
 	    return 1;
@@ -91,6 +94,7 @@ int main(int argc, char *argv[])
       cerr << prog_name
 	   << " res clu kernel_sd_ms bin_size_ms sampling_rate [-i <intervals>] [-c <cells>]\n";
       cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu 50 50 20000" << '\n';
+      cerr <<"and another example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu 10 5 20000 -p 4096\n";
       cerr << '\n';
       cerr <<"option -i, then give the name of a file containing intervals\n";
       cerr <<"option -c, then give the name of a file containing clu id\n";
@@ -99,6 +103,7 @@ int main(int argc, char *argv[])
       cerr <<"option -m, set minimum rate in density distribution of instantaneous firing rate\n";
       cerr <<"option -M, set maximum rate in density distribution of instantaneous firing rate\n";
       cerr <<"option -b, set the number of bins in the density distribution of instantaneous firing rate\n";
+      cerr <<"option -p, print a power spectrum of instantaneous firing rate, give the segment size to fft, which should be a power of 2\n";
       cerr <<"file_interval is a list of intervals with one interval per line, two integers seperated by space\n\n";
       cerr << "output: cell1 time_window_ms instantaneous_firing_rate\n\n";
       cerr << "you gave:\n";
@@ -317,45 +322,51 @@ int main(int argc, char *argv[])
 				    interval_lines,
 				    res_sampling_rate);
 
- for (int i = 0; i < cell_lines; i++)
+
+
+ if(with_p_opt==false) // print ifr
    {
-     ptrd=instantaneous_fr+(i*number_windows);
-     ptri=time_of_bin+(i*number_windows);
-     if(with_r_opt)
-       for(int j =0; j < number_valid_bins; j++)
-	 {
-	   cout << cells[i] << " " << (int)(ptri[j]*res_sampling_rate) << " " <<  ptrd[j] << '\n';
-	 }
-     else
-       for(int j =0; j < number_valid_bins; j++)
-	 {
-	   cout << cells[i] << " " << ptri[j] << " " <<  ptrd[j] << '\n';
-	 }
+     for (int i = 0; i < cell_lines; i++)
+       {
+	 ptrd=instantaneous_fr+(i*number_windows);
+	 ptri=time_of_bin+(i*number_windows);
+	 if(with_r_opt)
+	   for(int j =0; j < number_valid_bins; j++)
+	     {
+	       cout << cells[i] << " " << (int)(ptri[j]*res_sampling_rate) << " " <<  ptrd[j] << '\n';
+	     }
+	 else
+	   for(int j =0; j < number_valid_bins; j++)
+	     {
+	       cout << cells[i] << " " << ptri[j] << " " <<  ptrd[j] << '\n';
+	     }
+       }
    }
 
+ if(with_p_opt==true) // print the power spectrum of the ifr
+   {
+     double* frequency;
+     double* power;
+     frequency = new double[segment_size_to_fft_in_bin/2+1];
+     power = new double[segment_size_to_fft_in_bin/2+1];
+     for (int i = 0; i < cell_lines; i++)
+       {
+	 ptrd=instantaneous_fr+(i*number_windows);
+	 power_spectrum_fftw_average_k_segments(prog_name, ptrd, number_windows,segment_size_to_fft_in_bin,res_sampling_rate/bin_size_res,frequency,power);
+
+	 for(int j = 1; j < segment_size_to_fft_in_bin/2+1;j++)
+	   {
+	     cout << cells[i] << " " << frequency[j] << " " << power[j] << '\n';
+	   }
+       }
+     delete[] frequency;
+     delete[] power;
+   }
 
  
 
 
  
- // if(with_d_opt)
- //   { //  calculate the density distribution of firing rate for each cell
- //     d_distribution=new double [num_bins_distribution];
- //     double interval=(max_rate_distribution-min_rate_distribution)/num_bins_distribution;
- //     for (int i = 0; i < cell_lines; i++)
- //       {
- // 	 ptrd=instantaneous_fr+ (i*number_windows);
- // 	 density_distribution(prog_name,
- // 			      ptrd,number_valid_windows,
- // 			      d_distribution,num_bins_distribution,
- // 			      min_rate_distribution,max_rate_distribution);
- // 	 for(int j=0; j<num_bins_distribution;j++)
- // 	   {
- // 	     cout << cells[i] << " " << min_rate_distribution+(interval*j) << " " << d_distribution[j] << '\n';
- // 	   }
- //       }
- //     delete[] d_distribution;
- //   }
 
 
  ////////////////// free memory /////////////////////////////

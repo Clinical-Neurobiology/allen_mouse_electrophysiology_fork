@@ -380,9 +380,6 @@ int main(int argc, char *argv[])
       delete[] output_power;
     }
 
-
-
-
   ////////////////// free memory /////////////////////////////
   delete[] res;
   delete[] clu;
