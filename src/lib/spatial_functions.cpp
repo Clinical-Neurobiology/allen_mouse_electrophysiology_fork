@@ -1199,7 +1199,7 @@ void occupancy_histogram(int x_bins, // num of bins x
 
 
 
-
+0
 bool spike_head_direction(string prog_name,
 			  double *x_whl,
 			  int whl_lines,
@@ -5138,6 +5138,39 @@ void create_place_firing_maps_spike_triggered(string prog_name,
 }
 
 
+void create_hd_cross_firing_maps_spike_triggered(string prog_name,
+						 int num_bins, int degrees_per_bin, 
+						 int* pair1,int* pair2,int num_pairs,
+						 double* hd_whd, int whd_lines,
+						 int* res, int* clu, int res_lines, 
+						 double* hd_spike, 
+						 int* start_interval, int* end_interval, int interval_lines, 
+						 double* all_occ_histo, double* all_hd_histo, 
+						 double ms_per_sample, 
+						 int res_samples_per_whl_sample, 
+						 double smoothing_factor,
+						 int time_ms_around_spike,
+						 int res_sampling_rate)
+{
+  /*This function is for pair of cells, to do spike triggered cross correlations in head direction space*/
+  int target_cell1;
+  int target_cell2;
+  double* one_hd_histo; // pointer
+  double* one_occ_histo; // pointer
+  
+  // outside intervals is set to -1 //
+  spike_head_direction(prog_name,
+		       hd_whd,
+		       whd_lines,
+		       res,
+		       res_lines,
+		       hd_spike,
+		       res_samples_per_whd_sample);
+  
+
+
+  return;
+}
 
 void create_place_cross_firing_maps_spike_triggered(string prog_name,
 						    int num_bins_x,
