@@ -701,6 +701,150 @@ void occupancy_map(int x_bins, // num of bins x
     }
 }
 
+void spike_triggered_occupancy_hd_histo(int num_bins, 
+					double degrees_per_bin, 
+					double *hd_whl,
+					int whl_lines, 
+					double *histo,
+					double ms_per_sample,
+					int *start_interval, 
+					int *end_interval, 
+					int interval_lines, 
+					int res_samples_per_whl_sample,
+					int* res, int* clu, int res_lines, 
+					int target_cell,
+					int time_ms_around_spike,
+					int res_sampling_rate,
+					double* hd_spike)
+{
+
+  /*****************************************************************************
+     Create the occupancy histogram for spike triggered hd maps
+
+     This add  ms_per_sample for every valid hd_whd value that is in 
+     the intervals given valid whl values 
+
+     outside the intervals will not be added to occupancy map.
+
+     If a valid whl value is for a period outside intervals,
+     the right proportion of time will be removed
+    
+     There is a minimum time that the animal has to 
+     spend in a bin for it to be valid; see variable min_occ
+ 
+  ********************************************************************************/
+  int min_occ = 100; // minimum time spent in a bin
+    // variable to deal with the intervals
+  int res_value_for_whl_sample; // time in res associated with a whl sample
+  int start_res_value; // starting time of a whl sample in res value
+  int end_res_value; // end time of a whl sample
+  int res_value_to_add; // number of res inside the interval
+  int interval_index=0;
+  double time_to_add;
+  int bin; // where to add the time in the map
+  int res_start_window; // start of window around the spike
+  int res_end_window; // end of window around the spike
+  int whl_index_start_window; // index in whl array of the start of window around the spike
+  int whl_index_end_window; // index in whl array of the end of window around the spike
+  double relative_hd_whl;
+
+
+  // set the map to 0
+  for(int x = 0; x < num_bins; x++)
+    histo[x] = 0;
+
+  // loop for each valid spike of the target cell (hd_spike != -1)
+  for (int i = 0; i < res_lines; i++)
+    {
+      if(clu[i]==target_cell&&res[i]!=-1&&hd_spike[i]!=-1)
+	{
+	  // find the beginning and end of res values that we may add around the spike
+	  res_start_window=res[i]-(time_ms_around_spike*res_sampling_rate/1000);
+	  res_end_window=res[i]+(time_ms_around_spike*res_sampling_rate/1000);
+	  if(res_start_window<0) res_start_window=0; // make sure this is not set to negative value
+	  
+	  // get index of whl for the start and end of window
+	  whl_index_start_window=(res_start_window/res_samples_per_whl_sample)-1;
+	  whl_index_end_window=(res_end_window/res_samples_per_whl_sample)-1;
+	  if (whl_index_start_window>= whl_lines) whl_index_start_window=whl_lines-1;
+	  if (whl_index_start_window<0) whl_index_start_window=0;
+	  if (whl_index_end_window>=whl_lines) whl_index_end_window=whl_lines-1;
+	  if (whl_index_end_window<0) whl_index_end_window=0;
+
+	  // add the time of the window around this spike
+	  for(int j = whl_index_start_window; j < whl_index_end_window; j++)
+	    {
+	      if (hd_whl[j] != -1.0)
+		{
+		  // get the begining of the period cover by this whl sample, in res value
+		  res_value_for_whl_sample=(res_samples_per_whl_sample*j)+res_samples_per_whl_sample;
+		  start_res_value=res_value_for_whl_sample-(res_samples_per_whl_sample/2); // start of whl sample
+		  end_res_value=res_value_for_whl_sample+(res_samples_per_whl_sample/2); // end of whl sample
+
+		  // start with the assumption that time to add is  = 0; as if outside the valid intervals
+		  res_value_to_add=0;
+		  
+		  // then add res_time if there are intervals around start_res_value and end_res_value
+		  while(start_interval[interval_index]<end_res_value && interval_index<interval_lines)
+		    {
+		      if(end_interval[interval_index]>start_res_value) // need to add some time
+			{
+			  // add the total interval time, and then remove what is not overlapping the whl sample
+			  res_value_to_add=end_interval[interval_index]-start_interval[interval_index]; 
+			  
+			  if (start_interval[interval_index]<start_res_value)
+			    {
+			      res_value_to_add=res_value_to_add-(start_res_value-start_interval[interval_index]);
+			    }
+			  if (end_interval[interval_index]>end_res_value)
+			    {
+			      res_value_to_add=res_value_to_add-(end_interval[interval_index]-end_res_value);
+			    }
+			}
+		      interval_index++; // go to the next interval
+		    }
+		  interval_index--;
+		  
+		  if(res_value_to_add>0)
+		    {
+		      // calculate the time in ms, and add it to the right bin of the occ map
+		      time_to_add=ms_per_sample*((double)res_value_to_add/res_samples_per_whl_sample);
+
+		      
+
+		      // get the relative hd of whl for this sample
+		      relative_hd_whl=hd_whl[j]-hd_spike[i]; // varies between -360 and 360
+		      // adjust so that it varies from -180 to 179.99
+		      if(relative_hd_whl < -180) 
+			{
+			  relative_hd_whl=relative_hd_whl+360;
+			}
+		      if(relative_hd_whl>=180)
+			{
+			  relative_hd_whl=relative_hd_whl-360;
+			}
+
+		      
+		      bin_hd = (int)((num_bins/2)+(relative_hd_whl/pixels_per_bin_x));
+
+
+		      // check if it falls in the map
+		      if (bin_hd<num_bins))
+			{
+			  histo[bin_hd]= histo[bin_hd] + time_to_add;
+			}
+		    }
+		}
+	    }
+	}
+    }
+  
+  // set the bins that have less then min_occ ms
+  for(int x = 0; x < num_bins; x++)
+    if (map[x] <= min_occ)
+      map[x] = -1.0;
+}
+
 void spike_triggered_occupancy_map(int x_bins, // num of bins x
 				   int y_bins, // num of bins y
 				   double pixels_per_bin_x,
@@ -1371,7 +1515,121 @@ bool spike_position(string prog_name,
   return true;
 }
 
+bool spike_head_direction(string prog_name, 
+			  double *x_whl, 
+			  int whl_lines, 
+			  int *res, 
+			  int res_lines, 
+			  double *x_spike, 
+			  int res_samples_per_whl_sample,
+			  int* start_interval, 
+			  int* end_interval, 
+			  int interval_lines)
+{
+  // get the res index for the intervals
+  int* start_interval_index;
+  int* end_interval_index;
+  start_interval_index = new int[interval_lines];
+  end_interval_index = new int[interval_lines];
+  res_index_for_intervals(prog_name, 
+			  interval_lines,
+			  start_interval,
+			  end_interval, 
+			  res_lines, 
+			  res,
+			  start_interval_index,
+			  end_interval_index);
+  // set all the spike position to -1
+  set_array_to_value(x_spike,res_lines,-1.0);
 
+  //loop for each interval and set the position when valid//
+  int whl_index;
+  int residual;
+  for (int k = 0; k < interval_lines; k++)
+    {
+      for (int i = start_interval_index[k]; i < end_interval_index[k]; i++)
+	{
+	  
+	  if (res[i] != -1.0)
+	    {
+	      whl_index = (res[i] / res_samples_per_whl_sample) - 1;
+	      if (whl_index >=  whl_lines || (whl_index < 0 && whl_index != -1))
+		{
+		  cerr << prog_name << ": whl file is too small for some res value\n" << '\n';
+		  cerr << "whl_line: " << whl_lines << "   spk time/res_samples_per_whl_sample: " 
+		       << res[i]/res_samples_per_whl_sample << '\n';
+		  cerr << "error from spike_position function" << '\n';
+		}
+	      residual = res[i] % res_samples_per_whl_sample;
+	      // spikes before the first frame capture
+	      if (whl_index == -1)
+		{
+		  x_spike[i] = x_whl[0];
+		}
+	      
+	      // spikes between the first and last frame capture
+	      if ((whl_index < whl_lines -1) && 
+		  (whl_index != -1) && 
+		  (x_whl[whl_index] != -1.0) &&
+		  (x_whl[whl_index+1]!= -2))
+		{
+		  // circular data
+		  deg_diff=sqrt((x_whl[whl_index+1]-x_whl[whl_index])*
+				(x_whl[whl_index+1]-x_whl[whl_index]));
+		  if (deg_diff <= 180)
+		    {
+		      x_spike[i] =
+			x_whl[whl_index] +
+			((x_whl[whl_index+1]- x_whl[whl_index])
+			 /res_samples_per_whl_sample * residual);
+		    }
+		  else // the difference is larger than 180
+		    {
+		      if ( x_whl[whl_index+1] >= x_whl[whl_index])
+			{
+			  corr_hd=x_whl[whl_index]+360;
+			  x_spike[i] =  corr_hd +
+			    ((x_whl[whl_index+1]- corr_hd)
+			     /res_samples_per_whl_sample * residual);
+			}
+		      
+		      if ( x_whl[whl_index+1] < x_whl[whl_index])
+			{
+			  corr_hd=x_whl[whl_index+1]+360;
+			  x_spike[i] = x_whl[whl_index] +
+			    ((corr_hd- x_whl[whl_index])
+			     /res_samples_per_whl_sample * residual);
+			}
+		      if ( x_spike[i] >= 360)
+			{
+			  x_spike[i]= x_spike[i]-360;
+			}
+		    }
+		}
+	      // if spikes after the last frame capture
+	      if (whl_index == whl_lines -1)
+		{
+		  x_spike[i] = x_whl[whl_index];
+		}
+	      
+	      
+	      // cope with the -1 in whl
+	      if (x_whl[whl_index] == -1.0 || x_whl[whl_index+1]==-1.0)
+		{
+		  x_spike[i] = -1.0;
+		}
+	    }
+	  
+	  else // the res value was set at -1
+	    {
+	      x_spike[i] = -1.0;
+	    }
+	}
+    }
+  delete[] start_interval_index;
+  delete[] end_interval_index;
+  return true;
+}
 bool spike_position(string prog_name,
 		    double *x_whl,
 		    double *y_whl,
@@ -5138,7 +5396,7 @@ void create_place_firing_maps_spike_triggered(string prog_name,
 }
 
 
-void create_hd_cross_firing_maps_spike_triggered(string prog_name,
+void create_hd_cross_firing_histo_spike_triggered(string prog_name,
 						 int num_bins, int degrees_per_bin, 
 						 int* pair1,int* pair2,int num_pairs,
 						 double* hd_whd, int whd_lines,
@@ -5165,9 +5423,66 @@ void create_hd_cross_firing_maps_spike_triggered(string prog_name,
 		       res,
 		       res_lines,
 		       hd_spike,
-		       res_samples_per_whd_sample);
+		       res_samples_per_whd_sample,
+		       start_interval,
+		       end_interval,
+		       interval_lines);
   
+  for(int i = 0; i < num_pairs; i++)
+    {
+      // occupancy map is relative to spikes of first cell
+      target_cell1 = pair1[i];
+      // use a pointer to place give the address for each cell
+      one_occ_histo = all_occ_histo + (i*num_bins);
+      spike_triggered_occupancy_hd_histogram(num_bins_x,
+					     degrees_per_bin,
+					     hd_whl,
+					     whd_lines,
+					     one_occ_histo,
+					     ms_per_sample,
+					     start_interval,
+					     end_interval,
+					     interval_lines,
+					     res_samples_per_whl_sample,
+					     res,
+					     clu,
+					     res_lines,
+					     target_cell1,
+					     time_ms_around_spike,
+					     res_sampling_rate,
+					     x_spike);
 
+      
+      // smooth the occupancy histogram
+      smooth_double_gaussian(prog_name,one_occ_histo,num_bins, smoothing_factor,-1.0);
+    }
+
+  for(int i = 0; i < num_cells; i++)
+    {     
+      target_cell = cells[i];
+      // use a pointer to place give the address for each cell
+      one_hd_histo = all_hd_histo + (i*num_bins);
+      one_occ_histo = all_occ_histo + (i*num_bins);
+
+      spike_triggered_place_map(num_bins_x,
+				num_bins_y, 
+				pixels_per_bin_x,
+				pixels_per_bin_y,
+				x_spike, 
+				y_spike,
+				res,
+				clu,
+				res_lines,
+				target_cell,
+				target_cell,
+				one_occ_map,
+				one_place_map,
+				time_ms_around_spike,
+				res_sampling_rate);
+      
+      /// smooth the hd histo
+      smooth_double_gaussian(prog_name,one_hd_histo,num_bins,smoothing_factor,-1.0);
+    }
 
   return;
 }
