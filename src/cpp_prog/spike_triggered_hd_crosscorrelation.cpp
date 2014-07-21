@@ -364,13 +364,12 @@ int main(int argc, char *argv[])
   	  for(int x = 0; x < num_bins; x++)
   	    {
 	      cout << target_cell1 << '_' << target_cell2 <<  ' ' 
-		   << x << ' ' 
+		   << x*degrees_per_bin << ' ' 
 		   << one_hd_histo[x] << '\n'; 
   		}
   	    }
   	}
-  
-   if (with_v_opt)
+  if (with_v_opt)
      {
        double peak_rate,mean_direction,mean_vector_length,rayleigh_p;
        
