@@ -491,6 +491,31 @@ bool read_four_columns_file(string prog_name, string file_name,string* data1,str
   file.close();
   return true; 
 }
+bool read_four_columns_file(string prog_name, string file_name, int* data1, string* data2, int* data3, int* data4, int num_lines)
+{
+/* put the values of four-column file into an array */
+  ifstream file; 
+  int num_col=4;
+  file.open(file_name.c_str());
+  if (file.fail())
+    {
+      cerr << prog_name << ": unable to open " << file_name << '\n';
+      return false;
+    }
+  // check that the file has 4 columns
+  if (num_columns(file) != num_col)
+    {
+      cerr << prog_name << ": "  << file_name  << " should have " << num_col << " columns\n";
+      file.close();
+      return false;
+    }
+  for(int i = 0; i < num_lines; i++)
+    {
+      file >> data1[i] >> data2[i] >> data3[i] >> data4[i];
+    }
+  file.close();
+  return true; 
+}
 bool read_five_columns_file(string prog_name, string file_name,int* data1,int* data2, int* data3, int* data4, int* data5, int num_lines)
 { 
   /* put the values of five-column file into an array */

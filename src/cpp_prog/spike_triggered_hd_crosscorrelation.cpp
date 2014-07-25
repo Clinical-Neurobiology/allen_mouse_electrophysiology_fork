@@ -364,7 +364,7 @@ int main(int argc, char *argv[])
   	  for(int x = 0; x < num_bins; x++)
   	    {
 	      cout << target_cell1 << '_' << target_cell2 <<  ' ' 
-		   << x*degrees_per_bin << ' ' 
+		   << (x*degrees_per_bin) - 180 << ' ' 
 		   << one_hd_histo[x] << '\n'; 
   		}
   	    }

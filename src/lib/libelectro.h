@@ -231,6 +231,8 @@ bool read_four_columns_file(string prog_name, string file_name,int* data1,double
 bool read_four_columns_file(string prog_name, string file_name,string* data1,string* data2, int* data3, double* data4, int num_lines);
 bool read_four_columns_file(string prog_name, string file_name,string* data1,double* data2, double* data3, double* data4, int num_lines);
 bool read_four_columns_file(string prog_name, string file_name,string* data1,string* data2, double* data3, double* data4, int num_lines);
+bool read_four_columns_file(string prog_name, string file_name, int* data1, string* data2, int* data3, int* data4, int num_lines);
+
 bool read_five_columns_file(string prog_name, string file_name,int* data1,int* data2, int* data3, int* data4, int* data5, int num_lines);
 bool read_clu_file(string prog_name, string file_name,int* data, int num_lines, int& num_cells);
 bool read_fet_file(string prog_name, string file_name,int** data, int num_lines);
