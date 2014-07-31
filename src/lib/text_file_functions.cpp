@@ -214,6 +214,32 @@ bool read_two_columns_file(string prog_name, string file_name,double* data1,doub
   file.close();
   return true; 
 }
+bool read_two_columns_file(string prog_name, string file_name,int* data1,double* data2, int num_lines)
+{ 
+  /* put the values of two-column file into an array */
+  ifstream file; 
+  file.open(file_name.c_str());
+  if (file.fail())
+    {
+      cerr << prog_name << ": unable to open " << file_name << '\n';
+      return false;
+    }
+  // check that the file has 2 columns
+  if (num_columns(file) != 2)
+    {
+      cerr << prog_name << ": "  << file_name  << " should have 2 columns\n";
+      file.close();
+      return false;
+    }
+  for(int i = 0; i < num_lines; i++)
+    {
+      file >> data1[i] >> data2[i];
+    }
+  file.close();
+  return true; 
+}
+
+
 bool read_three_columns_file(string prog_name, string file_name,int* data1,int* data2, int* data3, int num_lines)
 { 
   /* put the values of three-column file into an array */
@@ -290,6 +316,31 @@ bool read_three_columns_file(string prog_name, string file_name,int* data1,int* 
   return true; 
 }
 bool read_three_columns_file(string prog_name, string file_name,string* data1,double* data2, double* data3, int num_lines)
+{ 
+  /* put the values of three-column file into an array */
+  ifstream file; 
+  int num_col=3;
+  file.open(file_name.c_str());
+  if (file.fail())
+    {
+      cerr << prog_name << ": unable to open " << file_name << '\n';
+      return false;
+    }
+  // check that the file has 3 columns
+  if (num_columns(file) != num_col)
+    {
+      cerr << prog_name << ": "  << file_name  << " should have " << num_col << " columns\n";
+      file.close();
+      return false;
+    }
+  for(int i = 0; i < num_lines; i++)
+    {
+      file >> data1[i] >> data2[i] >> data3[i];
+    }
+  file.close();
+  return true; 
+}
+bool read_three_columns_file(string prog_name, string file_name,string* data1,int* data2, int* data3, int num_lines)
 { 
   /* put the values of three-column file into an array */
   ifstream file; 

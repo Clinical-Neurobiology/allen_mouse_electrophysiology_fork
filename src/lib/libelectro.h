@@ -220,8 +220,10 @@ bool read_one_column_file(string prog_name, string file_name,string* data, int n
 bool read_one_column_file(string prog_name, string file_name,double* data, int num_lines);
 bool read_two_columns_file(string prog_name, string file_name,int* data1,int* data2, int num_lines);
 bool read_two_columns_file(string prog_name, string file_name,double* data1,double* data2, int num_lines);
+bool read_two_columns_file(string prog_name, string file_name,int* data1,double* data2, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,int* data1,int* data2, int* data3, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,string* data1,int* data2, double* data3, int num_lines);
+bool read_three_columns_file(string prog_name, string file_name,string* data1,int* data2, int* data3, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,int* data1,int* data2, double* data3, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,string* data1,double* data2, double* data3, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,double* data1,double* data2, double* data3, int num_lines);
