@@ -26,21 +26,35 @@ int main(int argc, char *argv[])
   bool with_S_opt=false;
   bool with_I_opt=false;
   bool with_i_opt=false;
-  bool with_a_opt=false;
+  bool with_p_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=4;
   int non_opt_arguments; // given by the user
   int smooth=0;
   int smooth_position=0;
-  double min_epoch_duration_ms = 100;
+  double min_epoch_duration_ms = 4000;
+  double baseline_duration_ms = 1000;
   double linear_speed_immobility_threshold = 2; // cm per sec
   double angular_speed_immobility_threshold = 5; // deg per sec
+  double linear_speed_movement_threshold_baseline = 1; // cm per sec
+  double angular_speed_movement_threshold_baseline = 10; // deg per sec
+
   string interval_file_name;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "s:S:Ii:m:aA:L:")) != -1)
+  while ((opt=getopt(argc, argv, "s:S:Ii:m:pA:L:a:l:b:")) != -1)
     {
       switch (opt)
 	{
+	case  'a':
+	  {
+	    angular_speed_movement_threshold_baseline=atof(optarg);
+	    break;
+	  }
+	case  'l':
+	  {
+	    linear_speed_movement_threshold_baseline=atof(optarg);
+	    break;
+	  }
 	case  'A':
 	  {
 	    angular_speed_immobility_threshold=atof(optarg);
@@ -69,14 +83,20 @@ int main(int argc, char *argv[])
 	    break;
 	  }
 
+	case  'b':
+	  {
+	    baseline_duration_ms=atof(optarg);
+	    break;
+	  }
+
 	case  'I':
 	  {
 	    with_I_opt=true;
 	    break;
 	  }
-	case  'a':
+	case  'p':
 	  {
-	    with_a_opt=true;
+	    with_p_opt=true;
 	    break;
 	  }
 	case 'i':
@@ -95,19 +115,25 @@ int main(int argc, char *argv[])
   non_opt_arguments=argc-optind; // number of non-option argument required
   if ((non_opt_arguments) !=  num_arg_needed)
     {
+
       cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
       cerr << prog_name << ", prints intervals for behavioural epochs from the whd file\n";
       cerr 	<< prog_name << " takes 4 arguments\n" 
 		<<"whd_file pix_per_cm res_sampling_rate res_sampling_rate_hz [-s <smoothing>]\n" ;
       cerr << "example:" << prog_name << " ls97-07052014-0107.whd 10 20000 400" << "\n\n";
       cerr << "Option -s: to smooth the speed, give the standard deviation of smoothing kernel (in whl samples)\n";
-      cerr << "Option -S: to smooth the x and y position before calculating speed, give the standard deviation of smoothing kernel (in whl samples)\n";
-      cerr << "Option -I: detect immobility epochs\n";
+      cerr << "Option -S: to smooth the x and y positions and head direction before calculating speed, give the standard deviation of smoothing kernel (in whl samples)\n";
+      cerr << "Option -I: detect immobility epochs with a baseline with a minimal movement\n";
       cerr << "Option -i: only epochs within the intervals will be printed\n";
       cerr << "Option -m: minimum duration of an epoch in ms\n";
-      cerr << "Option -a: print angular speed\n";
+      cerr << "Option -b: baseline duration in ms\n";
+      cerr << "Option -p: print angular speed\n";
       cerr << "Option -A: set angular_speed_immobility_threshold\n";
       cerr << "Option -L: set linear_speed_immobility_threshold\n";
+      cerr << "Option -a: set angular_speed_movement_threshold\n";
+      cerr << "Option -l: set linear_speed_movement_threshold\n";
+      
+      
       cerr << "you gave: \n";
       for (int i = 0; i < argc; i++)
 	{
@@ -128,6 +154,7 @@ int main(int argc, char *argv[])
   double* hd=NULL;
   double* linear_speed=NULL;
   double* angular_speed=NULL;
+  double* speed_ptr=NULL;
   int* start_interval;
   int* end_interval;
   int interval_lines;
@@ -135,6 +162,11 @@ int main(int argc, char *argv[])
   int look_back_max =4; // for linear_speed in whl file
   int look_ahead_max =4; // for linear_speed in whl file
   int start_whd_index,end_whd_index;
+  
+  double max_linear_speed_baseline;
+  double max_angular_speed_baseline;
+  int whl_samples_in_baseline;
+
  
   double epoch_duration_ms;
   double ms_per_whd_sample;
@@ -160,6 +192,7 @@ int main(int argc, char *argv[])
     }
  
  ms_per_whd_sample=((double)res_samples_per_whl_sample/res_sampling_rate)*1000;
+ whl_samples_in_baseline=(int)(baseline_duration_ms/ms_per_whd_sample);
 
  // read whd file 
  if(! file_length(prog_name,whd_file_name,whd_lines))
@@ -191,8 +224,13 @@ int main(int argc, char *argv[])
 			    whd_lines,
 			    smooth_position,
 			    -1);
+     smooth_double_gaussian_degrees(prog_name,
+				    hd,
+				    whd_lines,
+				    smooth_position,
+				    -1);
    }
- 
+
  // get the linear_speed
  linear_speed = new double [whd_lines];
  speed_from_whl(x,
@@ -282,7 +320,7 @@ int main(int argc, char *argv[])
     }
 
 
-  if(with_a_opt)
+  if(with_p_opt)
     {
       for(int i = 0; i < whd_lines; i++)
 	{
@@ -290,30 +328,43 @@ int main(int argc, char *argv[])
 	}
     }
  
-  if(with_I_opt) //detect epochs of immobility
+  if(with_I_opt) //detect epochs of immobility periods that follow movement
     {
       num_epochs=0;
       // look how many epochs there are
-      for(int i = 0; i < whd_lines; i++)
+      for(int i = whl_samples_in_baseline; i < whd_lines; i++)
 	{
 	  if(linear_speed[i]!=-1.0&& 
 	     linear_speed[i] < linear_speed_immobility_threshold && 
 	     angular_speed[i] < angular_speed_immobility_threshold)
 	    {
+	      // look how long the animal stayed immobile
 	      start_whd_index=i;
-	      while(i<whd_lines && 
-		    linear_speed[i] != -1.0 &&
-		    linear_speed[i] < linear_speed_immobility_threshold && 
-		    angular_speed[i] < angular_speed_immobility_threshold)
+	      int j=i;
+	      while(j<whd_lines && 
+		    linear_speed[j] != -1.0 &&
+		    linear_speed[j] < linear_speed_immobility_threshold && 
+		    angular_speed[j] < angular_speed_immobility_threshold)
 		{
-		  i++;
+		  j++;
 		}
-	      end_whd_index=i-1;
+	      end_whd_index=j-1;
 	      epoch_duration_ms=(end_whd_index-start_whd_index)*ms_per_whd_sample;
 	      if(epoch_duration_ms>min_epoch_duration_ms)
-		{// valid epoch
-		  num_epochs++;
+		{// immobility long enough, check baseline for movement
+		  
+		  speed_ptr=linear_speed+(i-whl_samples_in_baseline);
+		  max_linear_speed_baseline=find_max(whl_samples_in_baseline,speed_ptr);
+		  speed_ptr=angular_speed+(i-whl_samples_in_baseline);
+		  max_angular_speed_baseline=find_max(whl_samples_in_baseline,speed_ptr);
+
+		  if(max_linear_speed_baseline>linear_speed_movement_threshold_baseline&&
+		     max_angular_speed_baseline>angular_speed_movement_threshold_baseline)
+		    {
+		      num_epochs++;
+		    }
 		}
+	      i=j;
 	    }
 	}
       if(num_epochs>0)
@@ -322,28 +373,41 @@ int main(int argc, char *argv[])
 	  end = new int[num_epochs];
 	  num_epochs=0;
 	  // look how many epochs there are
-	  for(int i = 0; i < whd_lines; i++)
+	  for(int i = whl_samples_in_baseline; i < whd_lines; i++)
 	    {
 	      if(linear_speed[i]!=-1.0&& 
 		 linear_speed[i] < linear_speed_immobility_threshold && 
 		 angular_speed[i] < angular_speed_immobility_threshold)
 		{
 		  start_whd_index=i;
-		  while(i<whd_lines && 
-			linear_speed[i] != -1.0 &&
-			linear_speed[i] < linear_speed_immobility_threshold && 
-			angular_speed[i] < angular_speed_immobility_threshold)
+		  int j=i;
+		  while(j<whd_lines && 
+			linear_speed[j] != -1.0 &&
+			linear_speed[j] < linear_speed_immobility_threshold && 
+			angular_speed[j] < angular_speed_immobility_threshold)
 		    {
-		      i++;
+		      j++;
 		    }
-		  end_whd_index=i-1;
+		  end_whd_index=j-1;
 		  epoch_duration_ms=(end_whd_index-start_whd_index)*ms_per_whd_sample;
 		  if(epoch_duration_ms>min_epoch_duration_ms)
 		    {
-		      start[num_epochs]=(start_whd_index+1)*res_samples_per_whl_sample;
-		      end[num_epochs]=(end_whd_index+1)*res_samples_per_whl_sample;
-		      num_epochs++;
+
+		      // immobility long enough, check baseline for movement
+		      speed_ptr= linear_speed + (i-whl_samples_in_baseline);
+		      max_linear_speed_baseline=find_max(whl_samples_in_baseline,speed_ptr);
+		      speed_ptr= angular_speed + (i-whl_samples_in_baseline);
+		      max_angular_speed_baseline=find_max(whl_samples_in_baseline,speed_ptr);
+
+		      if(max_linear_speed_baseline>linear_speed_movement_threshold_baseline&&
+			 max_angular_speed_baseline>angular_speed_movement_threshold_baseline)
+			{
+			  start[num_epochs]=(start_whd_index+1)*res_samples_per_whl_sample;
+			  end[num_epochs]=(end_whd_index+1)*res_samples_per_whl_sample;
+			  num_epochs++;
+			}
 		    }
+		  i=j;
 		}
 	    }
 	  // print the epochs that are within an interval

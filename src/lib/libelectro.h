@@ -158,6 +158,7 @@ double heading_delta(double h1, double h2);
 Functions defined in smooth_functions.cpp
 *****************************************************************/
 void smooth_double_gaussian(string prog_name,double* array, int array_size, double smooth, double invalid);
+void smooth_double_gaussian_degrees(string prog_name,double* array, int array_size,double smooth, double invalid);
 void smooth_double_gaussian_circular(string prog_name,double* array, int array_size, double smooth, double invalid);
 void smooth_double_gaussian(string prog_name,double* array, int x_size, int y_size, double smooth, double invalid);
 void smooth_gauss_x_only(double *data, int num_bins_x, int num_bins_y, int smoothing_factor,double invalid);

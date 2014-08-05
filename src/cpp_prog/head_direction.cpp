@@ -145,6 +145,7 @@ int main(int argc, char *argv[])
 
 
   // pointers to arrays for the data
+  double smooth_hd_whd_sd = 2; // 20 ms per samples, so sd is 40 ms
   int* res;
   int* clu;
   double* x_whl;
@@ -317,6 +318,9 @@ int main(int argc, char *argv[])
 	    }
 	}
     }
+
+  smooth_double_gaussian_degrees(prog_name,x_whl, whl_lines,smooth_hd_whd_sd,-1.0);
+
   ////////////////////////////////////////////////////////////
   //////////////// read the cell list file if needed//////////
   ////////////////////////////////////////////////////////////
