@@ -31,22 +31,30 @@ using namespace std;
 /////////////////////////main function ///////////////////////
 int main(int argc, char *argv[])
 {
+  bool with_S_opt=false;
   bool with_s_opt=false;
   bool with_a_opt=false;
   bool with_d_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=6;
   int non_opt_arguments; // given by the user
-  int smooth=0;
+  double smooth_speed=0;
+  double smooth_position_hd=0;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "s:ad")) != -1)
+  while ((opt=getopt(argc, argv, "S:s:ad")) != -1)
     {
       switch (opt)
 	{
+	case  'S':
+	  {
+	    with_s_opt=true;
+	    smooth_position_hd=atof(optarg);
+	    break;
+	  }
 	case  's':
 	  {
 	    with_s_opt=true;
-	    smooth=atoi(optarg);
+	    smooth_speed=atof(optarg);
 	    break;
 	  }
 	case  'a':
@@ -59,7 +67,6 @@ int main(int argc, char *argv[])
 	    with_d_opt=true;
 	    break;
 	  }
-
 	default : 
 	  {
 	    return 1;
@@ -76,6 +83,7 @@ int main(int argc, char *argv[])
 		<<"speed is in cm/sec\n";
       cerr << "here is an example\n";
       cerr << argv[0] << "whl_file 6.2 20000 512 5 100" << '\n';
+      cerr << "Option -S: smooth the position and head direction data with gausian kernel (size of which is the arg of -S option)\n";
       cerr << "Option -s: smooth the speed data with gausian kernel (size of which is the arg of -s option)\n";
       cerr << "Option -a: calculate the angular velocity instead of linear velocity\n";
       cerr << "Option -d: read a whd file instead of whl file\n";
@@ -148,6 +156,16 @@ int main(int argc, char *argv[])
     }
 
 
+
+  if(with_S_opt)
+    {
+      smooth_double_gaussian(prog_name,x_whl, whl_lines, smooth_speed, -1.0);
+      smooth_double_gaussian(prog_name,y_whl, whl_lines, smooth_speed, -1.0);
+      if(with_d_opt)
+	smooth_double_gaussian_degrees(prog_name,hd, whl_lines,smooth_position_hd, -1.0);
+    }
+
+
  // get the speed
  speed = new double [whl_lines];
  
@@ -180,7 +198,7 @@ int main(int argc, char *argv[])
      smooth_double_gaussian(prog_name,
 			    speed,
 			    whl_lines,
-			    smooth,
+			    smooth_speed,
 			    -1.0);
    }
 
