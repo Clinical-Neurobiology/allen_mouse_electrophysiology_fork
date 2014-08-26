@@ -21,5 +21,5 @@ ext=tetrode_id
 num_cells=`head -n 1 $1.clu`
 seq 2 $num_cells > /tmp/cells.$$
 num_tet=`head -n 3 $1.par | tail -n 1 | cut -d " " -f 1`
-clu_to_tetrode $1 /tmp/cells.$$ | cut -d " " -f 1 | awk '{print $1"-"'$num_tet'}' > $1.tetrode_id
+clu_to_tetrode $1 /tmp/cells.$$ | cut -d " " -f 1 | awk '{print "'$1'""-"$1}'  > $1.tetrode_id
 rm /tmp/*.$$
