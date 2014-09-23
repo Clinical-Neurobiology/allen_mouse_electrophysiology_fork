@@ -297,7 +297,7 @@ do
 	echo "$0, $positrack_file missing" > /tmp/positrack_missing.$$
     fi
 done
-if [ ! -e /tmp/whl_missing.$$ ]
+if [ ! -e /tmp/positrack_missing.$$ ]
 then
     echo "$0 running make_whl_file_from_positrack $session `date`"
     make_whl_file_from_positrack $session

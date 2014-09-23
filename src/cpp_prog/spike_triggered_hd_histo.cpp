@@ -383,9 +383,7 @@ int main(int argc, char *argv[])
   		<< num_valid_spikes[i] << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << ' ' << peak_rate << '\n';
   	 }
      }
-  
-
-    
+   
   delete[] res;
   delete[] clu;
   delete[] x_whd;

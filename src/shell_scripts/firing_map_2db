@@ -38,8 +38,8 @@ shift $(($OPTIND - 1))
 smooth=1.5
 space_pix=10
 cm_per_bin=2
-px_per_bin=12 # defalut, overwritten if $1.px_per_cm exists
-
+px_per_bin=12 # default, overwritten if $1.px_per_cm exists
+res_samples_per_whl_sample=512 # default, overwritten if $1.res_samples_per_whl_sample exists
 
 #check at least 1 arg
 if [ "$#" = "0" ]
@@ -67,6 +67,12 @@ then
     px_per_cm=`cat $1.px_per_cm`
     px_per_bin=`echo $px_per_cm $cm_per_bin | awk '{print $1*$2}' | cut -d "." -f 1`
 fi
+
+if [ -e $1.res_samples_per_whl_sample ]
+then
+    res_samples_per_whl_sample=`cat $1.res_samples_per_whl_sample`
+fi
+
 
 if [ "$eflag" != "" ] 
 then
@@ -99,19 +105,19 @@ fi
 
 if [ "$#" = "1" ]
 then
-    firing_map_2d $1.res $1.clu $1.whl_sel $smooth $px_per_bin $px_per_bin $option_to_add > map
+    firing_map_2d $1.res $1.clu $1.whl_sel $smooth $px_per_bin $px_per_bin $option_to_add -w $res_samples_per_whl_sample > map
 fi
 
 if [ "$#" = "2" ]
 then
-    firing_map_2d $1.res.$2 $1.clu.$2 $1.whl_sel $smooth $px_per_bin $px_per_bin $option_to_add > map
+    firing_map_2d $1.res.$2 $1.clu.$2 $1.whl_sel $smooth $px_per_bin $px_per_bin $option_to_add -w $res_samples_per_whl_sample > map
 fi
 if [ "$#" = "3" ]
 then
     cell_type=$2
     region=$3
     cell_selection $1 $cell_type $region > /tmp/cell.$$
-    firing_map_2d $1.res $1.clu $1.whl_sel $smooth $px_per_bin $px_per_bin $option_to_add -c /tmp/cell.$$ > map
+    firing_map_2d $1.res $1.clu $1.whl_sel $smooth $px_per_bin $px_per_bin $option_to_add -c /tmp/cell.$$ -w $res_samples_per_whl_sample > map
 fi
 print_postscript map -m > map.ps
 gv map.ps &

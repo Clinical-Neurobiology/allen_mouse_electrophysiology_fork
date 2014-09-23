@@ -752,7 +752,7 @@ void spike_triggered_occupancy_hd_histo(int num_bins,
   // set the map to 0
   for(int x = 0; x < num_bins; x++)
     histo[x] = 0;
-
+  
   // loop for each valid spike of the target cell (hd_spike != -1)
   for (int i = 0; i < res_lines; i++)
     {
@@ -5701,7 +5701,7 @@ void create_hd_firing_histo_spike_triggered(string prog_name,
 					    int time_ms_around_spike,
 					    int res_sampling_rate)
 {
-  /*This function is for cells, to do spike triggered hd histogram */
+  /*This function to do spike triggered rate x hd histogram of single cells */
   int target_cell;
   double* one_hd_histo; // pointer
   double* one_occ_histo; // pointer
@@ -5717,7 +5717,7 @@ void create_hd_firing_histo_spike_triggered(string prog_name,
 		       start_interval,
 		       end_interval,
 		       interval_lines);
-  
+    
   for(int i = 0; i < num_cells; i++)
     {
       // occupancy map is relative to spikes of first cell
