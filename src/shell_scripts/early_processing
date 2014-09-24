@@ -275,6 +275,8 @@ do
 done
 if [ ! -e /tmp/trk_missing.$$ ]
 then
+    echo "$0, making $session.res_samples_per_whl_sample with 512"
+    echo 512 > $processing$session.res_samples_per_whl_sample
     echo "$0 running make_whl_file $session `date`"
     make_whl_file $session
     echo "$0 running make_whl_file -d $session `date`"
@@ -299,6 +301,8 @@ do
 done
 if [ ! -e /tmp/positrack_missing.$$ ]
 then
+    echo "$0, making $session.res_samples_per_whl_sample with 400"
+    echo 400 > $processing$session.res_samples_per_whl_sample
     echo "$0 running make_whl_file_from_positrack $session `date`"
     make_whl_file_from_positrack $session
     echo "$0 running make_whl_file_from_positrack -d $session `date`"
