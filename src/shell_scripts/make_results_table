@@ -23,7 +23,7 @@ do
     if [ "$len" != "" ]
     then
 	echo "Number of columns in $file is not the same as header file ($nf_header)"
-	head $file
+	cat $ofile | awk '{if(NF!='$nf_header')print $0}' | head -n 10
     fi
 done
 rm *.$ext
