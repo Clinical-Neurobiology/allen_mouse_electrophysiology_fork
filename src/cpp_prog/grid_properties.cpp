@@ -49,7 +49,7 @@ Summary of the different options
     9) -k :print all the rotated maps that were used in the calculation of -h
 Arguments: resfile clufiel whlfile smoothing_factor pix_per_bin min_num_bins_per_field field_threshold
            [-c <filename>] [-i <filename>]  [-x <num_of_x_bins_in_map] [-y <num_of_y_bins_in_map]
-           [-a][-d][-s][-o][-g][-r][-f][-p][-z][-h][-k]
+           [-a][-d][-s][-o][-g][-r][-f][-p][-z][-h][-k][-w]
 Compile: g++ -Wall -g -o grid_properties grid_properties.cpp ../../lib/libelectro.a
 
 To package : 
@@ -98,9 +98,13 @@ int main(int argc, char *argv[])
   int number_fields_to_detect=40;
   int number_shufflings=100;
   int min_shift_ms=20000; // 20 sec shift minimum
+  int res_samples_per_whl_sample=512; 
+  int res_sampling_rate=20000; // in hz
   srand((unsigned)time(0)); // for the shuffling
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:S")) != -1)
+
+  
+  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:Sw:R:")) != -1)
     {
       switch (opt)
 	{
@@ -188,6 +192,17 @@ int main(int argc, char *argv[])
 	    with_S_opt=true;
 	    break;
 	  }
+	case 'w':
+	  {
+	    res_samples_per_whl_sample=atoi(optarg);
+	    break;
+	  }
+	case 'R':
+	  {
+	    res_sampling_rate=atoi(optarg);
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -220,8 +235,10 @@ int main(int argc, char *argv[])
 	   <<"option -k, print all the maps that are used if you give option -h (rotated maps)\n"
 	   <<"option -r, then give the number of degree for each step in the calculation of gridness\n"
 	   <<"option -S, will print grid scores after shifting the spikes on the animal's path, " << number_shufflings << " times\n"
-	   <<"option -f, then give the total number of fields to detect in autocorrelation (should be higher than 7)\n";
-     
+	   <<"option -f, then give the total number of fields to detect in autocorrelation (should be higher than 7)\n"
+	   <<"option -w, then give the res_samples_per_whl_sample, default = 512\n"
+	   <<"option -R, then give the res sampling rate, default = 20000\n";
+      
       cerr << "you gave:\n";	   
       for (int i = 0; i < argc; i++)
 	{
@@ -244,7 +261,7 @@ int main(int argc, char *argv[])
   sscanf(argv[optind+4], "%d", &pixels_per_bin);
   sscanf(argv[optind+5], "%d", &min_num_bins_per_field);
   sscanf(argv[optind+6], "%f", &field_threshold);
-
+  
   if (smoothing_factor < 0)
     {
       cerr << prog_name << ": smoothing factor should be higher than 0\n";
@@ -269,7 +286,21 @@ int main(int argc, char *argv[])
       cerr << "it was :" << field_threshold << '\n';
       return 1;
     }
+  if(res_sampling_rate < 10 || res_sampling_rate > 48000)
+    {
+      cerr << prog_name << ": res_sampling_rate should be between 10 and 48000\n";
+      cerr << "it was :" << res_sampling_rate << '\n';
+      return 1;
+    }
+
+  if(res_samples_per_whl_sample < 10 || res_samples_per_whl_sample > 1000)
+    {
+      cerr << prog_name << ": res_samples_per_whl_sample should be between 10 and 1000\n";
+      cerr << "it was :" << res_samples_per_whl_sample << '\n';
+      return 1;
+    }
   
+
   int* res;
   int* clu;
   int* cells; // cell list
@@ -298,8 +329,8 @@ int main(int argc, char *argv[])
   int num_bins_x; // number of bins in x dimension in each map
   int num_bins_y; // 
   int total_bins; // nummber of bins in one map
-  int res_samples_per_whl_sample=512; // relative to res sampling
-  int res_sampling_rate=20000; // in hz
+
+
   double ms_per_sample = (double)res_samples_per_whl_sample/((double)res_sampling_rate/1000); 
   // 512 samples per frame, 20 samples per ms
   double* one_auto_map;
@@ -366,7 +397,7 @@ int main(int argc, char *argv[])
       delete[] y_whl;
       return 1;
     }
-  
+
   // trick to make the firing maps and autocorrelations smaller
   normalize_min_to_0(prog_name,x_whl,whl_lines,-1.0);
   normalize_min_to_0(prog_name,y_whl,whl_lines,-1.0);
