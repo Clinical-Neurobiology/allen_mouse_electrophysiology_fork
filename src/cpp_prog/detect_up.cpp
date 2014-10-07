@@ -20,6 +20,7 @@ Date 09.08.2010
 using namespace std;
 
 void detect_up_square_wave(short* dat,int dat_size, int window_size, int treshold);
+void detect_down_square_wave(short* dat,int dat_size, int window_size, int treshold);
 void detect_up_and_down_square_wave(short* dat,int dat_size, int window_size, int treshold);
 
 /////////////////////////main function ///////////////////////
@@ -29,9 +30,10 @@ int main(int argc, char *argv[])
   int non_opt_arguments; // given by the user
   string prog_name=argv[0];
   bool with_i_opt=false; // flag
+  bool with_d_opt=false; // flag
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "i")) != -1)
+  while ((opt=getopt(argc, argv, "id")) != -1)
     {
       switch (opt)
 	{
@@ -40,6 +42,12 @@ int main(int argc, char *argv[])
 	    with_i_opt=true;
 	    break;
 	  }
+	case  'd':
+	  {
+	    with_d_opt=true;
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -55,6 +63,7 @@ int main(int argc, char *argv[])
 		<< prog_name << " dat_file num_channels channel voltage_diff window_size\n";
       cerr <<"Here is an example: " << prog_name << " jc24-1404_04.dat 64 63 10000 10" << '\n';
       cerr <<"opt -i: print the up and down of the square pulses\n";
+      cerr <<"opt -d: print the downs\n";
       cerr <<"in Heidelberg, a voltage_diff of 15000 and window of 10 is ok with the tracking system\n";
       cerr << "you gave " << argc <<" " << non_opt_arguments << " arguments\n";
       for (int i = 0; i < argc; i++)
@@ -75,53 +84,56 @@ int main(int argc, char *argv[])
  sscanf(argv[optind+1], "%d" , &num_channels);
  sscanf(argv[optind+2], "%d" , &synch_channel);
  sscanf(argv[optind+3], "%d" , &treshold);
-  sscanf(argv[optind+4], "%d" , &window_size);
-
-  if (num_channels<=0)
-    {
-      cerr << prog_name << ": number of channels should be larger than 0\n";
-      return 1;
-    }
-  if (synch_channel < 0 || synch_channel > num_channels -1)
-    {
-      cerr << prog_name << ": synch_channel sould be between 0 and " << num_channels-1 << "\n";
-      return 1;
-    }
-  if(window_size<=0)
-    {
-      cerr << prog_name << ": window size should be larger than 0 and an even number\n";
-      return 1;
-    }
-  
-  struct data_file_si df; // create the structure for file
-  if(init_data_file_si(&df,file_name,num_channels)!=0) // initialize
-    {
-      cerr << prog_name << ": problem initialisation of file " << file_name << '\n';
-      return 1;
-    }
-  // get the number of samples for the entire file
-  num_samples=df.num_samples_in_file;
-
-  // allocate memory for the tracking channel
-  data = new short [ num_samples ];
+ sscanf(argv[optind+4], "%d" , &window_size);
  
-  if(data_file_si_get_data_one_channel(&df,synch_channel,data,0,num_samples)!=0)
-    {
-      cerr << prog_name << ": problem getting data from " << file_name << "\n";
+ if (num_channels<=0)
+   {
+     cerr << prog_name << ": number of channels should be larger than 0\n";
+     return 1;
+   }
+ if (synch_channel < 0 || synch_channel > num_channels -1)
+   {
+     cerr << prog_name << ": synch_channel sould be between 0 and " << num_channels-1 << "\n";
+     return 1;
+   }
+ if(window_size<=0)
+   {
+     cerr << prog_name << ": window size should be larger than 0 and an even number\n";
+     return 1;
+   }
+ 
+ struct data_file_si df; // create the structure for file
+ if(init_data_file_si(&df,file_name,num_channels)!=0) // initialize
+   {
+     cerr << prog_name << ": problem initialisation of file " << file_name << '\n';
       return 1;
-    }
-
-  if (with_i_opt)
-    {
-      detect_up_and_down_square_wave(data, num_samples, window_size, treshold);
-    }
-  else
-    {
-      detect_up_square_wave(data, num_samples, window_size, treshold);
-    }
-
-  delete[] data;
-  return 0;
+   }
+ // get the number of samples for the entire file
+ num_samples=df.num_samples_in_file;
+ 
+ // allocate memory for the tracking channel
+ data = new short [ num_samples ];
+ 
+ if(data_file_si_get_data_one_channel(&df,synch_channel,data,0,num_samples)!=0)
+   {
+     cerr << prog_name << ": problem getting data from " << file_name << "\n";
+     return 1;
+   }
+ 
+ if (with_i_opt)
+   {
+     detect_up_and_down_square_wave(data, num_samples, window_size, treshold);
+   }
+ if(with_d_opt)
+   {
+     detect_down_square_wave(data, num_samples, window_size, treshold);
+   }
+ if(with_i_opt==false&&with_d_opt==false)
+   {
+     detect_up_square_wave(data, num_samples, window_size, treshold);
+   }
+ delete[] data;
+ return 0;
 }
 
 
@@ -181,6 +193,63 @@ void detect_up_square_wave(short* dat,int dat_size, int window_size, int treshol
 	}
     }
 }
+
+void detect_down_square_wave(short* dat,int dat_size, int window_size, int treshold)
+{
+  int half_window;
+  double mean_1=0;
+  double mean_2=0;
+  double sum_1=0;
+  double sum_2=0;
+  int index_max_change;
+  double max_change;
+  double change;
+
+  // window size needs to be even
+  if (window_size%2 != 0)
+    {
+      window_size++;
+    }
+  
+  half_window=window_size/2;
+  for (int i = 0 ; i < dat_size-window_size; i++)
+    {
+      sum_1=0;
+      sum_2=0;
+      for (int j = i ; j < i+half_window; j++)
+	{
+	  sum_1=sum_1+dat[j];
+	}
+      for (int j = i+half_window; j < i+window_size; j++)
+	{
+	  sum_2 = sum_2+dat[j];
+	}
+      mean_1=sum_1/half_window;
+      mean_2=sum_2/half_window;
+      // check for treshold
+      if (mean_1-mean_2 > treshold)
+	{
+	  // get the exact time of the largest negative deflection in window
+	  max_change=0;
+	  index_max_change=i;
+	  for (int k=1; k<window_size;k++)
+	    {
+	      change=dat[i+k-1]-dat[i+k];
+	      if(change>max_change)
+		{
+		  max_change=change;
+		  index_max_change=k+i;
+		}
+	    }
+	  // print time stamps where the largest negative change was detected
+	  cout << index_max_change<< '\n'; 
+	  // move forward in the data to avoid detecting twice the same event
+	  i=index_max_change; // the for loop will increment i by 1 in addition
+	}
+    }
+}
+
+
 void detect_up_and_down_square_wave(short* dat,int dat_size, int window_size, int treshold)
 {
   int half_window;

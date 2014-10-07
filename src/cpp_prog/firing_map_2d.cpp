@@ -242,7 +242,7 @@ int main(int argc, char *argv[])
       cerr <<"option -b, to define min_number_bins_in_field, set to " << min_bins_in_field << " \n";
       cerr <<"option -d, print the map after field detection\n";
       cerr <<"option -m, print the info_score sparsity fr_at_peak standard_deviation for each map\n";
-      cerr <<"option -r, print the correlation between a list of pairs of maps, arg file with list of cell pairs\n";
+      cerr <<"option -r, print the correlation between the maps of a list of cell pairs, arg file with list of cell pairs\n";
       cerr <<"option -U, print the correlation between a list of pairs after shifting spikes on path, does shuffling, should be used with -r but not -S\n"; 
       cerr <<"option -a, print the crosscorrelation between all possible pairs of maps\n";
       cerr <<"option -s, then give the sampling rate of the res file\n";
@@ -639,7 +639,6 @@ int main(int argc, char *argv[])
     }
 
 
-
  ///////////////////////////////////////////////////
  ////// calculate the size of the map //////////////
  ///////////////////////////////////////////////////
@@ -656,6 +655,23 @@ int main(int argc, char *argv[])
 	   num_bins_y, // to be assigned
 	   total_bins); // to be assigend
 
+  if(total_bins <= 0)
+    {
+      cerr << prog_name << ": total_bins <= 0\n";
+      cerr << prog_name << ": you might want to inspect the whl file\n";
+      delete[] res;
+      delete[] clu;
+      delete[] cells;
+      delete[] x_whl;
+      delete[] y_whl;
+      delete[] start_interval;
+      delete[] end_interval;
+      delete[] p1;
+      delete[] p2;
+      return(1);
+    }
+
+
 
   /////////////////////////////////////////////////////
   //// assigned the memory to make the firing maps ////
@@ -664,8 +680,7 @@ int main(int argc, char *argv[])
   y_spike = new double[res_lines];
   occ_map = new double[total_bins];
   all_place_maps = new double[total_bins * num_cells];
-
-
+  
 
   ///////////////////////////////////////////////////////////////////
   // shift the res values relative to original //

@@ -27,6 +27,8 @@ double mean(int num_data, double* data, double invalid);
 float mean(int num_data, float* data, float invalid);
 double mean(int num_data, short int* data); // depreciated
 double mean(int num_data, short int* data, short int invalid); 
+int compare_doubles (const void *a, const void *b);
+double median(int num_data, double* data, double invalid);
 double sum (int num_data, double* data); 
 double sum (int num_data, double* data, double invalid);
 double sum_of_absolute(string prog_name,double* data,int size,double invalid);
@@ -156,6 +158,8 @@ double heading_delta(double h1, double h2);
 Functions defined in smooth_functions.cpp
 *****************************************************************/
 void smooth_double_gaussian(string prog_name,double* array, int array_size, double smooth, double invalid);
+void smooth_double_gaussian_degrees(string prog_name,double* array, int array_size,double smooth, double invalid);
+void smooth_double_gaussian_circular(string prog_name,double* array, int array_size, double smooth, double invalid);
 void smooth_double_gaussian(string prog_name,double* array, int x_size, int y_size, double smooth, double invalid);
 void smooth_gauss_x_only(double *data, int num_bins_x, int num_bins_y, int smoothing_factor,double invalid);
 
@@ -217,8 +221,10 @@ bool read_one_column_file(string prog_name, string file_name,string* data, int n
 bool read_one_column_file(string prog_name, string file_name,double* data, int num_lines);
 bool read_two_columns_file(string prog_name, string file_name,int* data1,int* data2, int num_lines);
 bool read_two_columns_file(string prog_name, string file_name,double* data1,double* data2, int num_lines);
+bool read_two_columns_file(string prog_name, string file_name,int* data1,double* data2, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,int* data1,int* data2, int* data3, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,string* data1,int* data2, double* data3, int num_lines);
+bool read_three_columns_file(string prog_name, string file_name,string* data1,int* data2, int* data3, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,int* data1,int* data2, double* data3, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,string* data1,double* data2, double* data3, int num_lines);
 bool read_three_columns_file(string prog_name, string file_name,double* data1,double* data2, double* data3, int num_lines);
@@ -228,6 +234,8 @@ bool read_four_columns_file(string prog_name, string file_name,int* data1,double
 bool read_four_columns_file(string prog_name, string file_name,string* data1,string* data2, int* data3, double* data4, int num_lines);
 bool read_four_columns_file(string prog_name, string file_name,string* data1,double* data2, double* data3, double* data4, int num_lines);
 bool read_four_columns_file(string prog_name, string file_name,string* data1,string* data2, double* data3, double* data4, int num_lines);
+bool read_four_columns_file(string prog_name, string file_name, int* data1, string* data2, int* data3, int* data4, int num_lines);
+
 bool read_five_columns_file(string prog_name, string file_name,int* data1,int* data2, int* data3, int* data4, int* data5, int num_lines);
 bool read_clu_file(string prog_name, string file_name,int* data, int num_lines, int& num_cells);
 bool read_fet_file(string prog_name, string file_name,int** data, int num_lines);
@@ -293,6 +301,7 @@ bool instantaneous_firing_rate(string prog_name, int* res, int* clu, int res_lin
 bool  number_spikes_per_cell_in_windows(string prog_name,int* res, int* clu, int res_lines, int window_size_res, int * cell_list, int number_cells, double* firing_rate_in_windows, int firing_rate_in_windows_lines, int* start_interval_index, int* end_interval_index, int interval_lines, int & number_valid_windows);
 bool  number_spikes_per_cell_in_windows(string prog_name,int* res, int* clu, int res_lines, int window_size_res, int * cell_list, int number_cells, double* firing_rate_in_windows, int firing_rate_in_windows_lines, int* start_interval_index, int* end_interval_index, int interval_lines, int & number_valid_windows,int* window_res_time);
 bool  number_spikes_per_cell_in_windows(string prog_name,int* res, int* clu, int res_lines, int window_size_res, int * cell_list, int number_cells, double* firing_rate_in_windows, int firing_rate_in_windows_lines);
+bool  firing_rate_per_cells_time_windows(string prog_name, int* res, int* clu, int res_lines, int bin_size_res, double kernel_sd_res, int * cell_list, int number_cells,  double* firing_rate_in_bins, double* res_time_per_bin, int firing_rate_in_bins_lines, int& num_valid_bins, int* start_interval, int* end_interval, int* start_interval_index, int* end_interval_index, int interval_lines, int res_sampling_rate);
 int number_valid_windows(string prog_name,int* res, int res_lines,int* start_interval_index,int* end_interval_index,int interval_lines, int window_size_res);
 void autocorrelation(int clu_no, int* clu, int* res, int res_lines,int* histo,int histo_size, int window_size);
 int autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo, int histo_size, int window_size, int* start_interval_index, int* end_interval_index, int interval_lines);
@@ -344,12 +353,16 @@ void get_x_and_y_position_from_index(int x_bins,int y_bins,double x_pixels_per_b
 void get_x_and_y_position_from_res(string prog_name, int num_bins_x, int num_bins_y, int res, double *x_whl, double *y_whl, int whl_lines, int res_samples_per_whl_sample, double& x_position, double& y_position);
 void occupancy_map(int x_bins,int y_bins, double pixels_per_bin_x,double pixels_per_bin_y, double *x_whl,double *y_whl,int whl_lines, double *map, double ms_per_sample,int *start_interval, int *end_interval, int interval_lines, int res_samples_per_whl_sample);
 void spike_triggered_occupancy_map(int x_bins,int y_bins, double pixels_per_bin_x,double pixels_per_bin_y, double *x_whl,double *y_whl,int whl_lines, double *map, double ms_per_sample,int *start_interval, int *end_interval, int interval_lines, int res_samples_per_whl_sample,int* res, int* clu, int res_lines, int target_cell,int time_ms_around_spike,int res_sampling_rate, double* x_spike,double* y_spike);
+
+void spike_triggered_occupancy_hd_histo(int num_bins, double degrees_per_bin, double *hd_whl,int whl_lines, double *histo, double ms_per_sample,int *start_interval, int *end_interval, int interval_lines, int res_samples_per_whl_sample,int* res, int* clu, int res_lines, int target_cell,int time_ms_around_spike,int res_sampling_rate, double* hd_spike);
+
 void print_spike_triggered_path_per_cell(string prog_name,int* cells,int num_cells,double* x_whl,double* y_whl, int whl_lines,int* res, int* clu, int res_lines, double* x_spike, double* y_spike, int* start_interval, int* end_interval, int interval_lines, double ms_per_sample, int res_samples_per_whl_sample, int time_ms_around_spike,int res_sampling_rate);
 void print_spike_triggered_spikes_per_cell(string prog_name,int* cells,int num_cells,double* x_whl,double* y_whl, int whl_lines,int* res, int* clu, int res_lines, double* x_spike, double* y_spike, int* start_interval, int* end_interval, int interval_lines, double ms_per_sample, int res_samples_per_whl_sample, int time_ms_around_spike,int res_sampling_rate);
 void mean_speed_map(string prog_name, int num_bins_x,int num_bins_y, double pixels_per_bin_x, double pixels_per_bin_y, int  total_bins, double* x_whl, double* y_whl, int whl_lines, int* start_interval, int* end_interval, int interval_lines, double* speed_map, double ms_per_sample, int res_samples_per_whl_sample, int res_sampling_rate, double smoothing_factor, double pixels_per_cm);
 void update_occupancy_map(int x_bins, int y_bins, double pixels_per_bin_x, double pixels_per_bin_y, double *x_whl,  double *y_whl, int whl_lines, double *map, double ms_per_sample, int start_interval, int end_interval, int res_samples_per_whl_sample);
 void occupancy_histogram(int x_bins,double pixels_per_bin_x,double *x_whl, int whl_lines, double *map,  double ms_per_sample,int *start_interval, int *end_interval,int interval_lines, int res_samples_per_whl_sample, int num_repetitions);
 bool spike_head_direction(string prog_name, double *x_whl, int whl_lines, int *res, int res_lines, double *x_spike, int res_samples_per_whl_sample);
+bool spike_head_direction(string prog_name, double *x_whl, int whl_lines, int *res, int res_lines, double *x_spike, int res_samples_per_whl_sample,int* start_interval, int* end_interval, int interval_lines);
 bool spike_position(string prog_name, double *x_whl, double *y_whl, int whl_lines, int *res, int res_lines, double *x_spike, double *y_spike, int res_samples_per_whl_sample);
 bool spike_position(string prog_name, double *x_whl, double *y_whl, int whl_lines, int *res, int res_lines, double *x_spike, double *y_spike, int res_samples_per_whl_sample, int* start_interval,int* end_interval, int interval_lines);
 bool spike_position(string prog_name, double *x_whl, int whl_lines, int *res,int res_lines,double *x_spike, int res_samples_per_whl_sample);
@@ -359,10 +372,13 @@ void firing_map_from_spike_count_and_occ_maps(int* spike_count_map, double* occ_
 void get_limits_linear_field (int num_bins, double* field,int& start_x, int& peak_x,int& end_x, double& max_fr, int percent_of_peak_limit);
 void create_place_field(int x_bins,int y_bins, double pixels_per_bin_x, double pixels_per_bin_y, double *x_spike, double *y_spike, int *clu, int res_lines, int target_cell, double *occupancy_map, double *place_field);
 void spike_triggered_place_map(int x_bins,int y_bins, double pixels_per_bin_x, double pixels_per_bin_y, double *x_spike, double *y_spike, int* res, int *clu, int res_lines, int target_cell1,int target_cell2, double *occupancy_map, double *place_map, int time_ms_around_spike,int res_sampling_rate);
+void spike_triggered_hd_histo(int num_bins,double degrees_per_bin, double *hd_spike,int& num_valid_spikes, int* res, int *clu, int res_lines, int target_cell1,int target_cell2, double *occupancy_map, double *histo, int time_ms_around_spike,int res_sampling_rate);
+void spike_triggered_hd_histo(int num_bins,double degrees_per_bin, double *hd_spike,int& num_valid_spikes, int* res, int *clu, int res_lines, int target_cell,double *occupancy_map, double *histo, int time_ms_around_spike,int res_sampling_rate);
 void create_place_field_phase_band( int x_bins, int y_bins, double pixels_per_bin_x, double pixels_per_bin_y, double *x_spike,  double *y_spike, int *clu, int res_lines, int target_cell, double *occupancy_map,double *place_field, double min_phase, double max_phase, double* phase_spike);
 void create_place_field_linear( int x_bins, double pixels_per_bin,double *x_spike, int *clu,int res_lines,int target_cell,	double *occupancy_map,double *place_field,int num_repetitions);
 void create_spatio_temporal_map( int x_bins,int y_bins, double pixels_per_bin,int deg_per_bin,double *x_spike, double *deg_spike, int *clu, int res_lines, int target_cell, double *occupancy_map, double *map, int repetitions);
 void speed_from_whl(double* x_whl, double* y_whl, double* speed, int whl_lines, int look_back_max, int look_ahead_max, double px_per_cm, int res_sampling_rate, int res_samples_per_whl_sample);
+void angular_velocity_from_whd(double* hd, double* angular_velocity, int whl_lines, int look_back_max, int look_ahead_max, int res_sampling_rate, int res_samples_per_whl_sample);
 void speed_from_position(double* x, double* y, double* speed, int lines, int look_back_max, int look_ahead_max, double px_per_cm, double sampling_rate);
 void speed_from_whl(double* x_whl, double* speed, int whl_lines, int look_back_max, int look_ahead_max, double px_per_cm, int res_sampling_rate, int res_samples_per_whl_sample);
 double hux_heading(double delta_x, double delta_y); // depreciated
@@ -393,6 +409,8 @@ void pass_in_field_entry_exit_time(double* one_field, int num_x_bins, int num_y_
 void create_place_firing_maps(string prog_name, int num_bins_x,int num_bins_y,double pixels_per_bin_x, double pixels_per_bin_y, int total_bins, int* cells,int num_cells, double* x_whl, double* y_whl, int whl_lines, int* res,int* clu, int res_lines, double* x_spike, double* y_spike, int* start_interval, int* end_interval, int interval_lines, double* occ_map, double* all_place_fields, double ms_per_sample,int res_samples_per_whl_sample, double smoothing_factor);
 void create_place_firing_maps_spike_triggered(string prog_name,int num_bins_x,int num_bins_y, double pixels_per_bin_x,double pixels_per_bin_y,int total_bins,int* cells,int num_cells,double* x_whl,double* y_whl, int whl_lines,int* res, int* clu, int res_lines, double* x_spike, double* y_spike, int* start_interval, int* end_interval, int interval_lines, double* all_occ_maps, double* all_place_maps, double ms_per_sample, int res_samples_per_whl_sample, double smoothing_factor,int time_ms_around_spike,int res_sampling_rate);
 void create_place_cross_firing_maps_spike_triggered(string prog_name,int num_bins_x,int num_bins_y, double pixels_per_bin_x,double pixels_per_bin_y,int total_bins,int* pair1,int* pair2,int num_pairs,double* x_whl,double* y_whl, int whl_lines,int* res, int* clu, int res_lines, double* x_spike, double* y_spike, int* start_interval, int* end_interval, int interval_lines, double* all_occ_maps, double* all_place_maps, double ms_per_sample, int res_samples_per_whl_sample, double smoothing_factor,int time_ms_around_spike,int res_sampling_rate);
+void create_hd_cross_firing_histo_spike_triggered(string prog_name,int num_bins, int degrees_per_bin, int* pair1,int* pair2,int num_pairs,double* hd_whd, int whd_lines,int* res, int* clu, int res_lines, double* hd_spike,int* num_valid_spikes, int* start_interval, int* end_interval, int interval_lines, double* all_occ_histo, double* all_hd_histo, double ms_per_sample, int res_samples_per_whl_sample, double smoothing_factor,int time_ms_around_spike,int res_sampling_rate);
+void create_hd_firing_histo_spike_triggered(string prog_name,int num_bins, int degrees_per_bin, int* cells,int num_cells,double* hd_whd, int whd_lines,int* res, int* clu, int res_lines, double* hd_spike,int* num_valid_spikes, int* start_interval, int* end_interval, int interval_lines, double* all_occ_histo, double* all_hd_histo, double ms_per_sample, int res_samples_per_whl_sample, double smoothing_factor,int time_ms_around_spike,int res_sampling_rate);
 double field_overlap(string prog_name, double* map_one, double* map_two,int map_size,double min_peak, double treshold_field);
 double time_field_overlap(string prog_name, double* map_one, double* map_two,double* occ_map, int map_size,double min_peak, double treshold_field);
 bool speed_in_windows(string prog_name, int window_size_res, double* speed, int speed_lines, double* instantaneous_speed, int number_windows, int* start_interval, int* end_interval, int interval_lines, int& num_valid_windows);
@@ -464,6 +482,7 @@ bool make_butterworth_filter(int sampling_rate,int filter_length,double* filter_
 int band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int num_samples, int filtered_signal_size, int sampling_rate,double lower_pass, double higher_pass);
 int dual_band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int num_samples, int filtered_signal_size, int sampling_rate, double lower_pass_1, double higher_pass_1, double lower_pass_2, double higher_pass_2);
 int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, int sampling_rate,double* output_frequency, double* output_power);
+int power_spectrum_fftw_average_k_segments(char* prog_name, double* input_data, int num_samples, int segment_size, int sampling_rate,double* output_frequency, double* output_power);
 int power_spectrum_fftw_2d(char* prog_name, double* input_data, int input_size_x, int input_size_y,int sampling_rate, double* output_power);
 
 int band_pass_filter_one_channel(string prog_name, short* channel_data, int num_samples, int m, int sampling_rate, double lower_pass, double higher_pass); // depreciated for nr3 reasons

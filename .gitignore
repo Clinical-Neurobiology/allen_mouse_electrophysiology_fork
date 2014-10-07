@@ -52,6 +52,8 @@ src/cpp_prog/mahalanobis_distance_from_template
 src/cpp_prog/make_pairs
 src/cpp_prog/mk_whd_file
 src/cpp_prog/mk_whl_file
+src/cpp_prog/mk_whd_file_from_positrack
+src/cpp_prog/mk_whl_file_from_positrack
 src/cpp_prog/oscillation_power
 src/cpp_prog/oscillations_in_intervals
 src/cpp_prog/pass_through_field

@@ -3,6 +3,7 @@
 # arg : filebase
 if [ "$#"  != "1" ]
 then
+    echo "$0 print a tetrode id per cell, tetrode id: session-tetrode_no" >&2
     echo "$0 needs at 1 arg, filebase" >&2
     exit 1
 fi
@@ -20,5 +21,5 @@ ext=tetrode_id
 num_cells=`head -n 1 $1.clu`
 seq 2 $num_cells > /tmp/cells.$$
 num_tet=`head -n 3 $1.par | tail -n 1 | cut -d " " -f 1`
-clu_to_tetrode $1 /tmp/cells.$$ | cut -d " " -f 1 | awk '{print $1"-"'$num_tet'}' > $1.tetrode_id
+clu_to_tetrode $1 /tmp/cells.$$ | cut -d " " -f 1 | awk '{print "'$1'""-"$1}'  > $1.tetrode_id
 rm /tmp/*.$$

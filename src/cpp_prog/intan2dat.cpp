@@ -66,6 +66,7 @@ int main (int argc, char *argv[])
   float sampling_rate;
   off_t slength;
   short int number_temperature_sensors;
+  short int board_mode; //added for Version 1.3 onwards
   short int number_signal_groups;
 
   intan_file.open(intan_file_name.c_str(), std::ios::in | std::ios::binary);
@@ -151,6 +152,23 @@ int main (int argc, char *argv[])
     }
   cout << "Number of temperature sensors:" << number_temperature_sensors << '\n';
 
+  // jump the board mode; Version 1.3 and later save the "board mode"; 0 = ADC operate between 0 and 3.3V; 1=at 5V
+  intan_file.read((char*)&board_mode, sizeof(short int));
+  if(intan_file.fail())
+    {
+      cerr << prog_name << ": Unable to read board mode " << intan_file_name << '\n';
+      return(1);
+    }
+  cout << "Board mode:" << board_mode << '\n';
+  if(board_mode==0)
+    {
+      cout << "On-board ADCs operate between 0 and 3.3V\n";
+    }
+  if(board_mode==1)
+    {
+      cout << "On-board ADCs operate at over 5V\n";
+    }
+
   // read number of signal groups
   intan_file.read((char*)&number_signal_groups, sizeof(short int));
   if(intan_file.fail())
@@ -165,34 +183,34 @@ int main (int argc, char *argv[])
       cerr << prog_name << ": Number of signal groups is <= 0\n";
       return(1);
     }
-  if(number_signal_groups>6)
+  if(number_signal_groups>7) //used to be 6 before Version 1.3
     {
-      cerr << prog_name << ": Number of signal groups is > 6\n";
+      cerr << prog_name << ": Number of signal groups is > 7\n";
       return(1);
     }
 
-  // arrays to get data for each of the signal groups, 6 is the maximum we can have
-  string signal_group_names[6];
-  string signal_group_prefix[6];
-  short int signal_group_enabled[6];
-  short int signal_group_number_channels[6];
-  short int signal_group_number_amplifier_channels[6];
+  // arrays to get data for each of the signal groups, 6 is the maximum we can have before version 1.3; modified [6] to [7] thereafter
+  string signal_group_names[7];
+  string signal_group_prefix[7];
+  short int signal_group_enabled[7];
+  short int signal_group_number_channels[7];
+  short int signal_group_number_amplifier_channels[7];
   // 2d arrays for each channel of each signal group, max channels is 36
-  string custom_channel_names[6][36];
-  string native_channel_names[6][36];
-  short int native_channel_order[6][36];
-  short int custom_channel_order[6][36];
-  short int signal_type[6][36];
-  short int signal_enabled[6][36];
+  string custom_channel_names[7][36];
+  string native_channel_names[7][36];
+  short int native_channel_order[7][36];
+  short int custom_channel_order[7][36];
+  short int signal_type[7][36];
+  short int signal_enabled[7][36];
   // 2d arrays for each channel of each signal group, I don't care about them
-  short int cc[6][36];
-  short int bs[6][36];
-  short int ssvtm[6][36];
-  short int ssvt[6][36];
-  short int ssdtc[6][36];
-  short int ssdep[6][36];
-  float eim[6][36];
-  float eip[6][36];
+  short int cc[7][36];
+  short int bs[7][36];
+  short int ssvtm[7][36];
+  short int ssvt[7][36];
+  short int ssdtc[7][36];
+  short int ssdep[7][36];
+  float eim[7][36];
+  float eip[7][36];
   // variable to convert Qstring to c++ string
   char achar;
   
@@ -437,11 +455,11 @@ int main (int argc, char *argv[])
 	      }
 	    else
 	      {
-		// do bitwise operation to get whether a givent channel was 0 or 1
-		data_out[total_number_channels_in_dat_file*j+k]= 
-		  board_digital_input_voltage[intan_num_samples_amplifier_per_packet*(k-number_amplifier_channels)+j] &  
+		//do bitwise operation to get whether a givent channel was 0 or 1
+		data_out[total_number_channels_in_dat_file*j+k]=
+		  board_digital_input_voltage[j] &  
 		  1<< usb_digital_input_enabled[k-number_amplifier_channels];
-		if(data_out[total_number_channels_in_dat_file*j+k]==1)
+		if(data_out[total_number_channels_in_dat_file*j+k]!=0)
 		  {
 		    data_out[total_number_channels_in_dat_file*j+k]=30000;
 		  }

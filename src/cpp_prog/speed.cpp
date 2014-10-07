@@ -33,6 +33,7 @@ int main(int argc, char *argv[])
   bool with_h_opt=false;
   bool with_p_opt=false;
   bool with_d_opt=false;
+  bool with_a_opt=false;
   string prog_name=argv[0];
   string res_file_name;
   int num_arg_needed=3;
@@ -42,7 +43,7 @@ int main(int argc, char *argv[])
   double higher_speed=500;
   int res_samples_per_whl_sample=512;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "ds:fl:h:r:p:")) != -1)
+  while ((opt=getopt(argc, argv, "ds:fl:h:r:p:a")) != -1)
     {
       switch (opt)
 	{
@@ -85,6 +86,11 @@ int main(int argc, char *argv[])
 	    res_file_name=optarg;
 	    break;
 	  }
+	case  'a':
+	  {
+	    with_a_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -108,7 +114,8 @@ int main(int argc, char *argv[])
 	   << "Option -f: to filter the whl for speed and then print whl file (needs the -l and -h options)\n"
 	   << "Option -l: then give the lower limit of speed \"band pass\" filter\n"
 	   << "Option -h: then give the higher limit of speed \"band pass\" filter\n"
-	   << "Option -d: will read a whd file instead of a whl file (3 columns instead of 2, will print the 3 columns\n";
+	   << "Option -d: will read a whd file instead of a whl file (3 columns instead of 2, will print the 3 columns\n"
+	   << "Option -a: use the angular speed instead of linear speed\n";
       cerr << "Note: smoothing of speed is done before filtering the whl_file based on speed\n";
       cerr << "you gave: \n";
       for (int i = 0; i < argc; i++)
@@ -138,6 +145,12 @@ int main(int argc, char *argv[])
       cerr << prog_name << ": if you use the option -f, you need to also use -l and -h\n";
       return 1;
     }
+  if(with_a_opt==true)
+    if(with_d_opt==false)
+      {
+	cerr << "you need to use -d with -a, so that the whd file is read instead of the whl file\n";
+	return 1;
+      }
   if (with_f_opt==true)
     {
       if (lower_speed<0|| higher_speed<0)
@@ -153,6 +166,8 @@ int main(int argc, char *argv[])
 	  return 1;
 	}
     }
+
+
   if (res_samples_per_whl_sample < 0)
     {
       cerr << prog_name << ": res_samples_per_whl_sample is smaller than 0\n";
@@ -211,15 +226,29 @@ int main(int argc, char *argv[])
     }
   // get the speed
   speed = new double [whl_lines];
-  speed_from_whl( x_whl,
-		  y_whl,
-		  speed,
-		  whl_lines,
-		  look_back_max,
-		  look_ahead_max,
-		  px_per_cm,
-		  res_sampling_rate,
-		  res_samples_per_whl_sample);
+
+  if(with_a_opt)
+    { // angular speed
+      angular_velocity_from_whd(hd,
+				speed,
+				whl_lines,
+				look_back_max, 
+				look_ahead_max, 
+				res_sampling_rate,
+				res_samples_per_whl_sample);
+    }
+  else
+    { // linear speed
+      speed_from_whl( x_whl,
+		      y_whl,
+		      speed,
+		      whl_lines,
+		      look_back_max,
+		      look_ahead_max,
+		      px_per_cm,
+		      res_sampling_rate,
+		      res_samples_per_whl_sample);
+    }
   
   if (with_s_opt==true)
     {

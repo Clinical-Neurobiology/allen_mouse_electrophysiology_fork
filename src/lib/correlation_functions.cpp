@@ -643,6 +643,144 @@ bool  number_spikes_per_cell_in_windows(string prog_name,
   return true;
 }
 
+bool  firing_rate_per_cells_time_windows(string prog_name, 
+					 int* res, 
+					 int* clu, 
+					 int res_lines, 
+					 int bin_size_res, 
+					 double kernel_sd_res, 
+					 int * cell_list, 
+					 int number_cells, 
+					 double* firing_rate_in_bins, 
+					 double* time_of_bin,
+					 int firing_rate_in_bins_lines,
+					 int& num_valid_bins,
+					 int* start_interval,
+					 int* end_interval,
+					 int* start_interval_index,
+					 int* end_interval_index,
+					 int interval_lines,
+					 int res_sampling_rate)
+{
+  /*
+    To get an estimate of local spike density of
+    each cell i as a function of time bin t,
+    spike trains were convolved with Gaussian kernels 
+    and binned at x ms
+    
+    Similar to what Durstewitz seems to do
+    
+    calculate local spike density at each ms and then integrate it for 
+  */
+
+  
+  int res_per_data_point_to_fft=20;
+  int win=0;
+  int start_bin, end_bin;
+  int num_bins=firing_rate_in_bins_lines/number_cells;
+  double* pt;
+  double* pt_time;
+  double* local_spike_density; // each time point get local spike density from convol.
+  double* kernel;
+  double* padded_kernel;
+  double* spike_array;
+  int lsp_start;
+  int lsp_end;
+  int num_standard_deviations_in_kernel=5;
+  set_array_to_value (firing_rate_in_bins,firing_rate_in_bins_lines,0);
+  set_array_to_value (time_of_bin,firing_rate_in_bins_lines,-1);
+  int max_res=find_max(res_lines,res);
+  
+  // create a gaussian kernel for convolution
+  int kernel_size=((int)((kernel_sd_res/res_per_data_point_to_fft)*num_standard_deviations_in_kernel*2))+1;
+  if (kernel_size%2!=1) // should be an odd number
+    {
+      kernel_size++;
+    }
+  kernel=new double [kernel_size];
+  gaussian_kernel(prog_name,
+		  kernel,
+		  kernel_size,
+		  kernel_sd_res/res_per_data_point_to_fft);
+  
+  // find the size of array use for the fft
+  int size_for_fft=2; // 
+  while(size_for_fft< (max_res/res_per_data_point_to_fft) + kernel_size)
+    {
+      size_for_fft=size_for_fft*2;
+    }
+  local_spike_density = new double[size_for_fft]; // array for all samples
+  padded_kernel= new double[size_for_fft];
+  spike_array = new double[size_for_fft];
+  
+  set_array_to_value(padded_kernel,size_for_fft,0);
+  set_array_to_value(spike_array,size_for_fft,0);
+  // shift kernel so that peak is at position 0
+  for (int i = 0; i < kernel_size; i++)
+    {
+      if(i<kernel_size/2)
+	padded_kernel[size_for_fft-(kernel_size/2)+i]=kernel[i];
+      else
+	padded_kernel[i-(kernel_size/2)]=kernel[i];
+    }
+  
+  // we do it cell by cell
+  for (int i = 0; i < number_cells; i++)
+    {
+      // get the spikes in local spike density array
+      set_array_to_value(spike_array,max_res/res_per_data_point_to_fft,0);
+      for (int j = 0; j < res_lines;j++)
+  	{
+	  if(clu[j]==cell_list[i]&&res[j]!=-1)
+	    spike_array[res[j]/res_per_data_point_to_fft]=1;
+	}
+  
+      // do the convolution of local_spike_density with padded_kernel    
+      convolution(spike_array,
+       		  padded_kernel,
+		  size_for_fft,
+		  1,
+		  local_spike_density); // one data point each 20 res value
+      
+      // get pointers for the data of this cell
+      pt=firing_rate_in_bins+(i*num_bins);
+      pt_time=time_of_bin+(i*num_bins);
+      win=0;
+	  
+      // loop for each interval
+      for (int j = 0; j < interval_lines;j++)
+ 	{
+	  start_bin=start_interval[j];
+	  end_bin=start_bin+bin_size_res;
+	  while(end_bin<end_interval[j]) // all the bin needs to be in interval
+	    {
+	      // integrate for each bin the local spike density
+	      lsp_start=start_bin/res_per_data_point_to_fft;
+	      lsp_end=end_bin/res_per_data_point_to_fft;
+	      for(int k = lsp_start;k<lsp_end;k++)
+		{
+		  pt[win]+=local_spike_density[k];
+		}
+	      pt[win]=pt[win]*(res_sampling_rate/bin_size_res); // Hz
+	      pt_time[win]=(double)(start_bin+(end_bin-start_bin)/2)/res_sampling_rate; //Sec
+	      win++;
+	      start_bin=end_bin;
+	      end_bin=start_bin+bin_size_res;
+	    }
+	}
+    }
+  
+  num_valid_bins=win;
+  delete[] local_spike_density;
+  delete[] kernel;
+  delete[] padded_kernel;
+  delete[] spike_array;
+  return true;
+}
+
+
+
+
 bool  number_spikes_per_cell_in_windows(string prog_name,
 				       int* res,
 				       int* clu,

@@ -85,6 +85,185 @@ void smooth_double_gaussian(string prog_name,double* array, int array_size, doub
   delete[] kernel;
   delete[] results;
 }
+void smooth_double_gaussian_degrees(string prog_name,double* array, int array_size,double smooth, double invalid)
+{
+  /* Smooth a double array of size "arraysize" using a Gaussian kernal
+     Arguments:
+     double *array         pointer to data to be smoothed (memory must be pre-allocated)
+     int size              number of elements in original array
+     int smooth            standard deviation of the kernel
+     int invalid           invalid data value to be excluded from smoothing
+     
+     the gaussian kernel has a size of 3 standard deviation on both side of the middle
+
+     the degrees are changed to radians, then we get the cos and sin of the radians, then smooth the cos and sin, get back the radian with acos and asin and then the degree
+  */
+
+  double* s;
+  double* c;
+  if(array_size<=0)
+    return;
+  if(smooth<=0)
+    return;
+  
+  s = new double[array_size];
+  c = new double[array_size];
+  
+  // check on the input data
+  for(int i =0; i < array_size;i++)
+    {
+      if(array[i]!=-1.0&&array[i]<0)
+	{
+	  cerr << prog_name << ": function smooth_double_gaussian_degrees, there are values that are not -1 and negative\n";
+	  return;
+	}
+      if(array[i]>360)
+	{
+	  cerr << prog_name << ": function smooth_double_gaussian_degrees, there are values that are larger than 360\n";
+	  return;
+	}
+    }
+
+    for(int i =0; i < array_size;i++)
+    {
+      if(array[i]==-1.0)
+	{
+	  c[i]=-1.0;
+	  s[i]=-1.0;
+	}
+      else
+	{
+	  c[i]=cos(array[i]/180*M_PI);
+	  s[i]=sin(array[i]/180*M_PI);
+	}
+    }
+
+    // smooth the two linear arrays
+    smooth_double_gaussian(prog_name,c,array_size,smooth,invalid);
+    smooth_double_gaussian(prog_name,s,array_size,smooth,invalid);
+    
+    // get back the degree
+    for(int i =0; i < array_size;i++)
+    {
+      if(array[i]!=-1)
+	{
+	  if(s[i]>=0)
+	    array[i]=acos(c[i])*180/M_PI;
+	  if(s[i]<0)
+	    array[i]=360-(acos(c[i])*180/M_PI);
+	}
+    }
+    delete[] c;
+    delete[] s;
+    return;
+}
+
+
+
+
+
+
+
+
+void smooth_double_gaussian_circular(string prog_name,double* array, int array_size, double smooth, double invalid)
+{
+  /* Smooth a double array of size "arraysize" using a Gaussian kernal
+     Arguments:
+        double *array         pointer to data to be smoothed (memory must be pre-allocated)
+        int size              number of elements in original array
+        int smooth            standard deviation of the kernel
+        int invalid           invalid data value to be excluded from smoothing
+
+	the gaussian kernel has a size of 3 standard deviation on both side of the middle
+  */
+  if(array_size<=0)
+    {
+      cerr << prog_name << " in smooth_double_gaussian_circular size of data <=0\n"
+	   << "no smoothing applied\n";
+      return;
+    }
+  if(smooth==0)
+    {
+      return; // do nothing 
+    }
+  if(smooth<=0)
+    {
+      cerr << prog_name << " in smooth_double_gaussian_circular standard deviation of gaussian kernel is <= 0\n"
+	   << "no smoothing applied\n";
+      return;
+    }
+  int num_standard_deviations_in_kernel=3;
+  int kernel_size=((int)(smooth*num_standard_deviations_in_kernel*2))+1; // for both side
+  if (kernel_size%2!=1) // should be an odd number
+    {
+      kernel_size++;
+    }
+  double* kernel;
+  double* results;
+  double sum_weight;
+  double sum_value;
+  int index_value_for_kernel;
+  int index_value_for_kernel_wrapped;
+  // make a gaussian kernel
+  kernel=new double [kernel_size];
+  results = new double [array_size];
+  gaussian_kernel(prog_name,
+		  kernel,
+		  kernel_size,
+		  smooth);// standard deviation in kernel
+  // for each bin of the array
+  for(int i = 0; i < array_size; i++)
+    {
+      sum_weight=0;
+      sum_value=0;
+      // do the sum of kernel_weight*value_array
+      for (int j = 0; j < kernel_size; j++)
+	{
+	  index_value_for_kernel=i-((kernel_size-1)/2)+j;
+	  if (index_value_for_kernel>=0&&index_value_for_kernel<array_size)
+	    {
+	      if(array[index_value_for_kernel]!=invalid)
+		{
+		  sum_weight=sum_weight+kernel[j]; // to know the total weigth from kernel that was used
+		  sum_value=sum_value+(array[index_value_for_kernel]*kernel[j]); // sum of weigthed value
+		}
+	    }
+	  else // do some wrapping
+	    {
+	      if(index_value_for_kernel<0)
+		index_value_for_kernel_wrapped=array_size+index_value_for_kernel;
+	      if(index_value_for_kernel>=array_size)
+		index_value_for_kernel_wrapped=index_value_for_kernel%array_size;
+	      //     cerr << i << " " << j << " " << index_value_for_kernel_wrapped << " " << index_value_for_kernel << " " << array_size << "\n";
+	      if(index_value_for_kernel_wrapped<0||index_value_for_kernel_wrapped>=array_size)
+		{
+		  cerr << prog_name << " in smooth_double_gaussian_circular problem with wrapping function\n";
+		  cerr << index_value_for_kernel_wrapped << " " << index_value_for_kernel << " " << array_size << "\n";
+		  return;
+		}
+	      if(array[index_value_for_kernel]!=invalid)
+		{
+		  sum_weight=sum_weight+kernel[j]; // to know the total weigth from kernel that was used
+		  sum_value=sum_value+(array[index_value_for_kernel_wrapped]*kernel[j]); // sum of weigthed value
+		}
+	    }
+	}
+      results[i]=sum_value/sum_weight;
+    }
+  // copy the results to array
+  for(int i = 0; i < array_size; i++)
+    {
+      // if the value was invalid, then leave as it is
+      if (array[i]!=invalid)
+	{
+	  array[i]=results[i];
+	}
+    }
+  delete[] kernel;
+  delete[] results;
+}
+
+
 void smooth_double_gaussian(string prog_name,double* array, int x_size,int y_size, double smooth, double invalid)
 {
   /* Smooth a 2d array of size "x_size*y_size" using a Gaussian kernal

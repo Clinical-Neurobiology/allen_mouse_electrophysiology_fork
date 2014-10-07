@@ -81,7 +81,7 @@ bool make_butterworth_filter(int sampling_rate, // max freq is sr/2
   frequency=0;
   for (int i = 0; i < filter_length; i++)
     {      
-      function_low_pass[i]= 1/sqrt(1+pow((frequency/high_pass),2*n_low));
+      function_low_pass[i]= 1/sqrt(1+pow((frequency/high_pass),2*n_high));
       frequency=frequency+frequency_steps;
     }
   // make the function for high pass
@@ -148,6 +148,7 @@ int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, in
   for (i = 0; i < num_samples; i++)
     in[i]=input_data[i];
   fftw_execute(fftw_plan_forward);
+  // normalize
   output_power[0]=normalization*(out[0]*out[0]);  /* DC component */
   for (i = 1; i < (num_samples+1)/2; ++i)  /* (k < num_samples/2 rounded up) */
     output_power[i]=normalization*(out[i]*out[i] + out[num_samples-i]*out[num_samples-i]);
@@ -155,11 +156,127 @@ int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, in
     output_power[num_samples/2]=normalization*(out[num_samples/2]*out[num_samples/2]);  /* Nyquist freq. */
   for(i = 0; i < num_samples/2+1;i++)
     output_frequency[i]=frequency_steps*i;
+  
   fftw_destroy_plan(fftw_plan_forward);
   fftw_free(out);  
   fftw_free(in);
   return(0);
 }
+
+int power_spectrum_fftw_average_k_segments(char* prog_name, double* input_data, int num_samples, int segment_size, int sampling_rate,double* frequency, double* power)
+{
+  // calculate a psd for each segment and average all psd to get a mean psd
+   // output_frequency and output_power should have size of num_samples/2+1
+  int i;
+  if (num_samples <=0)
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw\n",prog_name);
+      fprintf(stderr,"num_samples should be larger than 0\n");
+      return -1;
+    }
+  if (sampling_rate <=0 || sampling_rate>=100000)
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw\n",prog_name);
+      fprintf(stderr,"sampling_rate should be between 0 and 100000 Hz\n You gave %d\n",sampling_rate);
+      return -1;
+    }
+  // num_samples should be a power of 2
+  if (!(((segment_size | (segment_size - 1)) + 1) / 2 == segment_size))
+    {
+      fprintf(stderr,"%s: power_spectrum_fftw_average_k_segments\n",prog_name);
+      fprintf(stderr,"segment_size should be a power of 2\nYou gave %d\n",segment_size);
+      fprintf(stderr,"try one of the following values\n");
+      for (i = 10; i < 18; i++)
+	{
+	  fprintf(stderr,"%d\n",(int)pow((double)2,(double)i));
+	}	
+      return -1; 
+    }
+  double frequency_steps=(double)(sampling_rate/2)/((double)segment_size/2+1); // Nyquist freq. 
+  double normalization=1/(double)(segment_size*segment_size);
+  int complete_segments = num_samples/segment_size;
+  int size_last_segment = num_samples%segment_size;
+  double *dptr;
+  double *in;
+  double *out; 
+
+  out= (double*) fftw_malloc(sizeof(double) * segment_size);
+  in= (double*) fftw_malloc(sizeof(double) * segment_size);
+  fftw_plan fftw_plan_forward; // plan to do the fft
+  fftw_plan_forward= fftw_plan_r2r_1d(segment_size,in,out,FFTW_R2HC,FFTW_MEASURE);
+
+  for (int i = 0; i < segment_size/2+1;i++)
+    power[i]=0;
+
+  for (int i = 0; i < complete_segments; i++)
+    {
+      // ideally, we would do data windowing, see page 656 NR
+      dptr=input_data+(i*segment_size);
+      for(int j = 0; j < segment_size;j++)
+	in[j]=dptr[j];
+      
+      // execute
+      fftw_execute(fftw_plan_forward);
+
+      // add normalized pds to power array
+      power[0]+=normalization*(out[0]*out[0]);  /* DC component */
+      for (int j = 1; j < (segment_size+1)/2; ++j)  /* (k < segment_size/2 rounded up) */
+	power[j]+=normalization*(out[j]*out[j] + out[segment_size-j]*out[segment_size-j]);
+      if (segment_size % 2 == 0) /* segment_size is even */
+	power[segment_size/2]+=normalization*(out[segment_size/2]*out[segment_size/2]);  /* Nyquist freq. */
+    }
+  
+  if(size_last_segment!=0)
+    {
+      dptr=input_data+(complete_segments*segment_size);
+      for(int j = 0; j < size_last_segment;j++)
+	in[j]=dptr[j];
+      for(int j = size_last_segment; j < segment_size;j++)
+	in[j]=0;
+      // execute
+      fftw_execute(fftw_plan_forward);
+      
+      // add normalized pds to power array
+      power[0]+=normalization*(out[0]*out[0]);  /* DC component */
+      for (i = 1; i < (segment_size+1)/2; ++i)  /* (k < segment_size/2 rounded up) */
+	power[i]+=normalization*(out[i]*out[i] + out[segment_size-i]*out[segment_size-i]);
+      if (segment_size % 2 == 0) /* segment_size is even */
+	power[segment_size/2]+=normalization*(out[segment_size/2]*out[segment_size/2]);  /* Nyquist freq. */
+    }
+
+  
+  // get the mean from the sum of psd
+  if(size_last_segment!=0)
+    for(int i = 0; i < segment_size/2+1;i++)
+      {
+	power[i]=power[i]/complete_segments+1;
+      }
+  else
+    for(int i = 0; i < segment_size/2+1;i++)
+      {
+	power[i]=power[i]/complete_segments;
+      }
+  
+  for(int i = 0; i < segment_size/2+1;i++)
+    frequency[i]=frequency_steps*i;  
+  
+  fftw_destroy_plan(fftw_plan_forward);
+  fftw_free(out);  
+  fftw_free(in);
+  return 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
 int power_spectrum_fftw_2d(char* prog_name, double* input_data, int input_size_x, int input_size_y,int sampling_rate, double* output_power)
 {
   // output_frequency and output_power should have a size of input_size_x*(input_size_y/2+1)??

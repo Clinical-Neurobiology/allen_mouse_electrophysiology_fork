@@ -32,6 +32,7 @@ int main(int argc, char *argv[])
   bool with_w_opt=false;
   bool with_v_opt=false;
   bool with_S_opt=false;
+  bool with_h_opt=false;
   // variables necessary to get the option argument
   int num_arg_needed=5;
   int non_opt_arguments; // given by the user
@@ -44,7 +45,7 @@ int main(int argc, char *argv[])
   srand((unsigned)time(0)); // for the shuffling
   int min_shift_ms=20000; // 20 sec shift minimum
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:s:r:w:vS")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:s:r:w:vSh")) != -1)
     {
       switch (opt)
 	{
@@ -88,6 +89,11 @@ int main(int argc, char *argv[])
 	    with_S_opt=true;
 	    break;
 	  }
+	case 'h':
+	  {
+	    with_h_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -110,8 +116,9 @@ int main(int argc, char *argv[])
       cerr <<"Option -s, then give the res sampling in Hz, default 20000\n";
       cerr <<"Option -w, then give the res samples per whd sample, default 512\n";
       cerr <<"Option -r, then give the number of repetions of output, default 2\n";
-      cerr <<"Option -v, will output clu num_spikes mean_direction mean_vector_length rayleigh_p\n";
-      cerr <<"Option -S, will do shuffling and output  clu num_spikes mean_direction mean_vector_length rayleigh_p\n";
+      cerr <<"Option -v, will output clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
+      cerr <<"Option -S, will do shuffling and output  clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
+      cerr <<"Option -h, will print clu time hd of the spikes of each cell\n";
       cerr <<"head_dir_whl file should contain the head direction of the animal, one or three columns (last column will be used";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
@@ -138,6 +145,7 @@ int main(int argc, char *argv[])
 
 
   // pointers to arrays for the data
+  double smooth_hd_whd_sd = 2; // 20 ms per samples, so sd is 40 ms
   int* res;
   int* clu;
   double* x_whl;
@@ -166,6 +174,7 @@ int main(int argc, char *argv[])
   double mean_direction; // to store the mean
   double mean_vector_length;
   double rayleigh_p;
+  double peak_rate;
   int target_cell; // clu no
   // values that depends on the sampling rate of whl and res
   double ms_per_sample = (double)res_samples_per_whl_sample/((double)res_sampling_rate/1000); 
@@ -309,6 +318,9 @@ int main(int argc, char *argv[])
 	    }
 	}
     }
+
+  smooth_double_gaussian_degrees(prog_name,x_whl, whl_lines,smooth_hd_whd_sd,-1.0);
+
   ////////////////////////////////////////////////////////////
   //////////////// read the cell list file if needed//////////
   ////////////////////////////////////////////////////////////
@@ -452,7 +464,8 @@ int main(int argc, char *argv[])
 		      res_samples_per_whl_sample,
 		      num_repetitions
 		      );
-  smooth_double_gaussian(prog_name,occ_map,num_bins,smoothing_factor,-1);
+
+  smooth_double_gaussian_circular(prog_name,occ_map,num_bins,smoothing_factor,-1);
   ///////////////////////////////////////////////////////////////////
   /// get the place field for every cell                           ////
   ////////////////////////////////////////////////////////////////////
@@ -472,10 +485,10 @@ int main(int argc, char *argv[])
 				one_place_field,
 				num_repetitions
 				);
-      smooth_double_gaussian(prog_name,one_place_field,num_bins,smoothing_factor,-1);
+      smooth_double_gaussian_circular(prog_name,one_place_field,num_bins,smoothing_factor,-1);
     }
   
-  if (with_v_opt == false&&with_S_opt==false)// user wants histogram
+  if (with_v_opt == false&&with_S_opt==false&&with_h_opt==false)// user wants histogram
     {
       ////////////////////////////////////////////////////////////////
       ///      print to std::cout                        ////
@@ -491,7 +504,21 @@ int main(int argc, char *argv[])
 	    }
 	}
     }
-  if (with_v_opt==true) // user wants the vector length of the circular distribution of firing rate
+
+  if(with_h_opt==true) // print clu res hd
+    {
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  target_cell = cells[i];
+	  for(int j = 0; j < res_lines; j++)
+	    {
+	      if(clu[j]==target_cell)
+		cout << target_cell << " " << res[j] << " " << x_spike[j] << '\n';
+	    }
+	}
+    }
+
+  if(with_v_opt==true) // user wants the vector length of the circular distribution of firing rate
     {
       for (int i = 0; i < cell_lines; i++)
 	{
@@ -500,7 +527,10 @@ int main(int argc, char *argv[])
 	  
 	  // get the number of valid spikes for that neuron
 	  num_valid_spikes=num_valid_spikes_for_cell(prog_name, x_spike, clu, res_lines,target_cell,-1);
-	 
+	  
+	  // get the maximum firing rate in the histogram, add this also to shuffled data
+	  peak_rate=find_max(num_bins,one_place_field);
+	  
 	  circ_stats_firing_rate_histogram(prog_name,
 					   one_place_field,
 					   num_bins/num_repetitions,
@@ -509,7 +539,7 @@ int main(int argc, char *argv[])
 					   mean_vector_length, rayleigh_p);
 	  
 	  cout << target_cell << ' ' 
-	       << num_valid_spikes << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << '\n';
+	       << num_valid_spikes << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << ' ' << peak_rate << '\n';
 	  
 	}
     }
@@ -548,7 +578,7 @@ int main(int argc, char *argv[])
 					occ_map,
 					one_place_field,
 					num_repetitions);
-	      smooth_double_gaussian(prog_name,one_place_field,num_bins,smoothing_factor,-1);
+	      smooth_double_gaussian_circular(prog_name,one_place_field,num_bins,smoothing_factor,-1);
 	    }
 	  for (int i = 0; i < cell_lines; i++)
 	    {
@@ -556,6 +586,7 @@ int main(int argc, char *argv[])
 	      one_place_field = all_place_fields+(num_bins*(target_cell-1));
 	      // get the number of valid spikes for that neuron
 	      num_valid_spikes=num_valid_spikes_for_cell(prog_name, x_spike, clu, res_lines,target_cell,-1);
+	      peak_rate=find_max(num_bins,one_place_field);
 	      circ_stats_firing_rate_histogram(prog_name,
 					       one_place_field,
 					       num_bins/num_repetitions,
@@ -563,7 +594,7 @@ int main(int argc, char *argv[])
 					       mean_direction,
 					       mean_vector_length, rayleigh_p);
 	      cout << target_cell << ' ' 
-		   << num_valid_spikes << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << '\n';
+		   << num_valid_spikes << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << ' ' << peak_rate << '\n';
 	    }
 	}
       delete[] ori_res;
