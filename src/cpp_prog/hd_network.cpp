@@ -1,0 +1,944 @@
+/**************************************************************
+Copyright (C) 2014 Kevin Allen
+Purpose: infer the orientation of the hd network from the iRate
+         of head direction cells
+
+Author:Kevin Allen
+Date:10.10.2014
+***************************************************************/
+#include <stdio.h>
+#include <stdlib.h>
+#include <string>
+#include <iostream>
+#include <fstream>
+#include <assert.h>
+#include <math.h>
+#include <iomanip>
+#include <unistd.h> // gnu c library
+#include "libelectro.h"
+#include "../../config.h"
+using namespace std;
+
+// function to sort double with qsort
+int cmp(const void *x, const void *y)
+{
+  double xx = *(double*)x, yy = *(double*)y;
+  if (xx < yy) return -1;
+  if (xx > yy) return  1;
+  return 0;
+}
+
+// structure to hold hiRate_event data
+struct hiRate_event
+{
+  int start_index;
+  int peak_index;
+  int end_index;
+  int event_length;
+  int peak_res;
+  int iRate_peak;
+  int clu;
+  double phase;
+  double hd;
+  double x;
+  double y;
+  double network_world_angle;
+};
+// function to sort hiRate_event based on peak_res with qsort
+static int cmp_hiRate(const void *p1, const void *p2)
+{
+  int y1 = ((const struct hiRate_event*)p1)->peak_res;
+  int y2 = ((const struct hiRate_event*)p2)->peak_res;
+  if (y1 < y2)
+    return -1;
+  if (y1 > y2)
+    return 1;
+  if (y1 == y2)
+    return 0;
+}
+
+
+
+
+/////////////////////////main function ///////////////////////
+int main(int argc, char *argv[])
+{
+  // parce the arguments from the command line
+  int num_arg_needed=7; // required
+  int non_opt_arguments; // given by the user
+  int res_samples_per_whd_sample=400; // relative to res sampling
+
+  double smooth_crosscorrelation_hd=1;
+  double smooth_hd_whd_sd=1;
+  int degrees_per_bin=10;
+  int range=360;
+  int time_ms_around_spike=5000;
+  bool with_i_opt=false;
+  bool with_c_opt=false;
+  bool with_p_opt=false;
+  bool with_e_opt=false;
+  string interval_file_name;
+  char *prog_name=argv[0];
+  int opt; // to get the option
+  // gnu getopt function to get the options 
+  while ((opt=getopt(argc, argv, "w:cpe")) != -1)
+    {
+      switch (opt)
+	{
+	case  'w':
+	  {
+	    res_samples_per_whd_sample=atoi(optarg);
+	    break;
+	  }
+	case 'c':
+	  {
+	    with_c_opt=true;
+	    break;
+	  }
+	case 'p':
+	  {
+	    with_p_opt=true;
+	    break;
+	  }
+	case 'e':
+	  {
+	    with_e_opt=true;
+	    break;
+	  }
+	default : 
+	  {
+	    return 1;
+	  }
+	}
+    }
+  non_opt_arguments=argc-optind; // number of non-option argument required
+  if ((non_opt_arguments) !=  num_arg_needed)
+    {
+      cerr << '\n';
+      cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
+      cerr << "Usage for " << prog_name << " is \n";
+      cerr << prog_name
+	   << "res.file clu.file whd.file cells.file iRate_file.names.file res_sampling_rate quantile.iRate.threshold\n";
+      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whd jc24-1404-0405.hd_cells jc24-1404-0405.iRate_names 20000 95" << '\n';
+      cerr <<"The time in iRate.file is assumed to be in res values\n";
+      cerr <<"option -w, will in addition output x y hd of each event peak\n";
+      cerr <<"option -c, will print the spike-triggered crosscorrelation histo\n";
+      cerr <<"option -p, will print phase of the neurons in the network\n";
+      cerr <<"option -e, will print the hiRate events of the network\n";
+      cerr << '\n';
+      cerr << "output:\n\n";
+      cerr << "you gave " << non_opt_arguments << " :\n";
+      for (int i = 0; i < argc; i++)
+	{
+	  cerr << argv[i] << '\n';
+	}
+	return (1);
+    }
+
+
+  // get the required, non-option arguments
+  string res_file_name = argv[optind];
+  string clu_file_name = argv[optind+1];
+  string whd_file_name = argv[optind+2];
+  string cell_file_name = argv[optind+3];
+  string iRate_file_name = argv[optind+4];
+  int res_sampling_rate;
+  double quantile_threshold;
+  sscanf(argv[optind+5], "%d", &res_sampling_rate);
+  sscanf(argv[optind+6], "%lf", &quantile_threshold);
+
+  int* res;
+  int res_lines;
+  int* clu;
+  int clu_lines;
+  double* whd;
+  int whd_lines;
+  int num_columns_whd;
+  double* xwhd;
+  double * ywhd;
+  int* cells;
+  int cell_lines;
+  int* start_interval; // store the values from the interval file
+  int* end_interval;
+  int interval_lines;
+  int num_bins_cross;
+
+  string* iRate_file_names; // to read the iRate files
+  int iRate_file_lines; // number of files to upload
+  double* all_iRate; // store all iRate vector
+  double* one_iRate; // for one individual vector
+  int iRate_lines; // for the individual vectors
+  int* all_iRate_time;
+  int* one_iRate_time;
+  double* iRate_threshold;
+  double* iRate_sorted;
+  int index_threshold;
+
+
+  int** pp_hiRate_start_index;
+  int** pp_hiRate_peak_index;
+  int** pp_hiRate_end_index;
+  int** pp_hiRate_event_length;
+  int** pp_hiRate_peak_res;
+  double** pp_hiRate_peak;
+  int* num_hiRate;
+  int event_index;
+  int ei1;
+  double* double_ptr;
+  int num_hiRate_network;
+  hiRate_event* hiRate_network;
+  int* res_hiRate;
+
+  double* x_event;
+  double* y_event;
+  double* hd_event;
+
+
+  int pair_lines;  
+  int* pair1;
+  int* pair2;
+  int target_cell1;
+  int target_cell2;
+  
+  double* all_occ_histo;
+  double* all_hd_histo;
+  double* one_hd_histo;
+  double* hd_spike;
+  int* num_valid_spikes;
+  double ms_per_sample = (double)res_samples_per_whd_sample/((double)res_sampling_rate/1000); 
+
+  int* neuron_phase;
+
+  if (res_sampling_rate<10)
+    {
+      cerr << prog_name << ", res_sampling_rate is below 10 Hz\n";
+      cerr << "res_sampling_rate: " << res_sampling_rate << '\n';
+      return (1);
+    }
+
+  if (quantile_threshold<=0|| quantile_threshold >= 100)
+    {
+      cerr << prog_name << ", quantile_threshold should be between 0 and 100\n";
+      cerr << "quantile_threshold: " << quantile_threshold << '\n';
+      return (1);
+    }
+  if (res_samples_per_whd_sample<10 || res_samples_per_whd_sample>2000)
+    {
+      cerr << prog_name << ", res_samples_per_whd_sample is not between 10 and 2000\n";
+      cerr << "res_samples_per_whd_sample: " << res_samples_per_whd_sample << '\n';
+      return(1);
+    }
+  if (degrees_per_bin < 1)
+    { 
+      cerr <<prog_name <<": degrees_per_bin should be an integer larger than 1\n";
+      return(1);
+    }
+  if(time_ms_around_spike<1)
+    {
+      cerr <<prog_name <<": time_ms_around_spike should be at least 1 ms\n";
+      return(1);
+    }
+
+
+  /////////////////////////////////////////////
+  //////////////// read the res file//////////
+  /////////////////////////////////////////////
+  if(! file_length(prog_name,res_file_name, res_lines))
+    {
+      return 1;
+    }
+  res = new int [res_lines];
+  if(! read_one_column_file(prog_name, res_file_name, res, res_lines))
+    {
+      delete[] res;
+      return 1;
+    }
+  ////////////////////////////////////////////
+  //////////////// read the clu file//////////
+  ////////////////////////////////////////////
+  if(! file_length(prog_name, clu_file_name, clu_lines))
+    {
+      delete[] res;
+      return 1;
+    }
+  clu = new int[clu_lines-1];
+  if(! read_clu_file(prog_name, clu_file_name, clu, clu_lines, cell_lines))
+    {
+      delete[] res;
+      delete[] clu;
+      return 1;
+    }
+  ////////////////  check for length of clu and res files ///////////////
+  if (res_lines != clu_lines -1)
+    {
+      cerr <<prog_name <<": problem with the length of " 
+	   << res_file_name << " and " << clu_file_name <<'\n';
+      delete[] res;
+      delete[] clu;
+      return 1;
+    }
+  ///////////////////////////////////////////////////////////
+  //////////////// read the whd file, three columns /////////
+  ///////////////////////////////////////////////////////////
+  if(! file_length(prog_name,whd_file_name, whd_lines))
+    {
+      delete[] res;
+      delete[] clu;
+      return 1;
+    }
+  // check if the file has one or 3 columns
+  file_num_columns(prog_name,whd_file_name, num_columns_whd);
+  if (num_columns_whd != 3)
+    {
+      cerr << prog_name << ": whd needs to be 3 columns\n";
+      cerr << "now it has " << num_columns_whd << '\n';
+      delete[] res;
+      delete[] clu;
+      return 1;
+    }
+  whd = new double[whd_lines];
+  xwhd = new double[whd_lines];
+  ywhd = new double[whd_lines];
+
+  if(! read_three_columns_file(prog_name, whd_file_name, xwhd,ywhd,whd, whd_lines))
+    {
+      delete[] res;
+      delete[] clu;
+      delete[] whd;
+      delete[] xwhd;
+      delete[] ywhd;
+      return 1;
+    }
+  
+  // check that values are -1 or between 0 and 360, there should be no 360
+  for (int i = 0; i < whd_lines; i++)
+    {
+      if (whd[i] != -1 && (whd[i] < 0 || whd[i] >= 360))
+	{
+	  if (whd[i]!=360)
+	    {
+	      cerr << prog_name << ": values in " << whd_file_name
+		   << " should be -1 or between 0 and 360 \n"
+		   << "value " << whd[i] << " set to -1\n";
+	      whd[i]=-1;
+	    }
+	  else
+	    {
+	      whd[i]=0; // 360 = 0, but we need 0 for array
+	    }
+	}
+    }
+
+  smooth_double_gaussian_degrees(prog_name,whd, whd_lines,smooth_hd_whd_sd,-1.0);
+
+  ////////////////////////////////////////////////////////////
+  //////////////// read the cell list file if needed//////////
+  ////////////////////////////////////////////////////////////
+  if(! file_length(prog_name,cell_file_name, cell_lines))
+    {
+      delete[] res;
+      delete[] clu;
+      delete[] whd;
+      delete[] xwhd;
+      delete[] ywhd;
+      return 1;
+    }
+  cells = new  int[cell_lines];
+  if(! read_one_column_file(prog_name, cell_file_name, cells, cell_lines))
+    {
+      delete[] res;
+      delete[] clu;
+      delete[] whd;
+      delete[] xwhd;
+      delete[] ywhd;
+      delete[] cells;
+      return 1;
+    }
+
+
+  /////////////////////////////////////////////////
+  //////////////// read the interval file//////////
+  /////////////////////////////////////////////////
+  if(with_i_opt==true)
+    {
+      if(! file_length(prog_name,interval_file_name, interval_lines))
+	{
+
+	  delete[] res;
+	  delete[] clu;
+	  delete[] whd;
+	  delete[] xwhd;
+	  delete[] ywhd;
+	  delete[] cells;
+	  return 1;
+	}
+      // get the data in the array res_data
+      start_interval = new  int[interval_lines];
+      end_interval = new int [interval_lines];
+      if(! read_two_columns_file(prog_name, interval_file_name, start_interval, end_interval, interval_lines))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] whd;
+	  delete[] xwhd;
+	  delete[] ywhd;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  return 1;
+	}
+    }
+  else // if the option interval was not given, make an interval covering all session
+    {
+      interval_lines=1;
+      start_interval = new  int[interval_lines];
+      end_interval = new int [interval_lines];
+      start_interval[0]= 0;
+      end_interval[0] = res[res_lines-1] + 1; // get the largest res value and add 1 to analys all spikes
+    }
+  
+  // make sure the intervals are sorted chronologically
+  if(! check_interval_chronology(prog_name,interval_lines,start_interval,end_interval))
+    {
+      delete[] res;
+      delete[] clu;
+      delete[] whd;
+      delete[] xwhd;
+      delete[] ywhd;
+      delete[] cells;
+      delete[] start_interval;
+      delete[] end_interval;
+      return 1;
+    }
+
+
+  /////////////////////////////////////////////////
+  //////////////// read the iRate file names file////
+  /////////////////////////////////////////////////
+  if(!file_length(prog_name,iRate_file_name,iRate_file_lines))
+    {
+      
+      delete[] res;
+      delete[] clu;
+      delete[] whd;
+      delete[] xwhd;
+      delete[] ywhd;
+      delete[] cells;
+      delete[] start_interval;
+      delete[] end_interval;
+      return 1;
+    }
+  // get the data in the array res_data
+  iRate_file_names = new string[iRate_file_lines];
+  if(! read_one_column_file(prog_name, iRate_file_name, iRate_file_names, iRate_file_lines))
+    {
+      delete[] res;
+      delete[] clu;
+      delete[] whd;
+      delete[] xwhd;
+      delete[] ywhd;
+      delete[] cells;
+      delete[] start_interval;
+      delete[] end_interval;
+      delete[] iRate_file_names;
+      return 1;
+    }
+  if(iRate_file_lines!=cell_lines)
+    {
+      cerr << prog_name << ": the number of iRate files is not equal to the number of cells\n";
+      delete[] res;
+      delete[] clu;
+      delete[] whd;
+      delete[] xwhd;
+      delete[] ywhd;
+      delete[] cells;
+      delete[] start_interval;
+      delete[] end_interval;
+      delete[] iRate_file_names;
+      return 1;
+    }
+
+
+  //////////////////////////////
+  ////////load iRate vectors  ////
+  //////////////////////////////
+
+  // check length of first file
+  if(!file_length(prog_name,iRate_file_names[0],iRate_lines))
+    {
+      delete[] res;
+      delete[] clu;
+      delete[] whd;
+      delete[] xwhd;
+      delete[] ywhd;
+      delete[] cells;
+      delete[] start_interval;
+      delete[] end_interval;
+      delete[] iRate_file_names;
+      return 1;
+    }
+
+  all_iRate= new double [iRate_lines*cell_lines];
+  all_iRate_time = new int [iRate_lines*cell_lines];
+  
+  for(int i = 0; i < iRate_file_lines;i++)
+    {
+      int len;
+      if(!file_length(prog_name,iRate_file_names[i],len))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] whd;
+	  delete[] xwhd;
+	  delete[] ywhd;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  delete[] iRate_file_names;
+	  delete[] all_iRate;
+	  return 1;
+	}
+      if(len!=iRate_lines)
+	{
+	  cerr << prog_name << ": the lenght of this iRate files is not all equal\n";
+	  delete[] res;
+	  delete[] clu;
+	  delete[] whd;
+	  delete[] xwhd;
+	  delete[] ywhd;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  delete[] iRate_file_names;
+	  delete[] all_iRate;
+	  return 1; 
+	}
+      one_iRate=all_iRate+(iRate_lines*i);
+      one_iRate_time=all_iRate_time+(iRate_lines*i);
+      if(!read_two_columns_file(prog_name,iRate_file_names[i],one_iRate_time,one_iRate,len))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] whd;
+	  delete[] xwhd;
+	  delete[] ywhd;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  delete[] iRate_file_names;
+	  delete[] all_iRate;
+	  delete[] all_iRate_time;
+	  return 1;
+	}
+    }
+  
+  if (range%degrees_per_bin!=0)
+    {
+      cerr << prog_name << ": "<< range << "/" << degrees_per_bin << " is not an integer\n";
+      while(range%degrees_per_bin!=0)
+	{degrees_per_bin++;}
+      cerr << "deg_per_bin adjusted to "<< degrees_per_bin << '\n'; 
+    }
+  num_bins_cross=range/degrees_per_bin;
+
+
+  
+  /////////////////////////////////////////////////////////////////
+  ///// calculate the spike-triggered cross histo firing rate /////
+  /////////////////////////////////////////////////////////////////
+  pair_lines=cell_lines-1; // only clu 1 vs other
+  pair1= new int[pair_lines];
+  pair2= new int[pair_lines];
+  for(int i = 0; i < pair_lines; i++)
+    {
+      pair1[i]=cells[0];
+      pair2[i]=cells[i+1];
+    }
+  all_occ_histo = new double[num_bins_cross*pair_lines];
+  all_hd_histo = new double[num_bins_cross*pair_lines];
+  hd_spike = new double[res_lines];
+  num_valid_spikes = new int[pair_lines];
+  
+  create_hd_cross_firing_histo_spike_triggered(prog_name,num_bins_cross, degrees_per_bin,
+					       pair1,pair2,pair_lines,
+					       whd, whd_lines,
+					       res, clu, res_lines, 
+					       hd_spike, 
+					       num_valid_spikes,
+					       start_interval, end_interval, interval_lines, 
+					       all_occ_histo, all_hd_histo, 
+					       ms_per_sample, res_samples_per_whd_sample, smooth_crosscorrelation_hd,time_ms_around_spike,res_sampling_rate);
+  
+  /////////////////////////////////////////////////////
+  ///// set the phase of each cell in the network /////
+  /////////////////////////////////////////////////////
+  neuron_phase= new int[cell_lines];
+  for(int i = 0; i < cell_lines; i++)
+    {
+      if(i==0)
+	neuron_phase[i]=0;
+      else
+	{
+	  one_hd_histo=all_hd_histo+(num_bins_cross*(i-1));
+	  find_max(num_bins_cross,one_hd_histo,neuron_phase[i]);
+	  neuron_phase[i]=(neuron_phase[i]*degrees_per_bin)-180;
+	  if(neuron_phase[i]<0)
+	    neuron_phase[i]=neuron_phase[i]+360;
+	}
+    }
+
+
+  ///////////////////////////////////////////////
+  /// find the iRate threshold of each neuron ///
+  ///////////////////////////////////////////////
+  iRate_threshold= new double [cell_lines];
+  iRate_sorted= new double[iRate_lines];
+  index_threshold=(int)(iRate_lines*(quantile_threshold/100));
+
+  for(int k = 0; k < cell_lines; k++) 
+    {
+      one_iRate=all_iRate+(iRate_lines*k);
+      for(int i=0; i < iRate_lines; i++)
+	iRate_sorted[i]=one_iRate[i];
+
+      qsort(iRate_sorted, iRate_lines, sizeof(one_iRate[0]), cmp);
+      iRate_threshold[k]=iRate_sorted[index_threshold];
+    }	
+
+  ///////////////////////////////////////////////////
+  /// get the number of 95-iRate events per cell  ///
+  ///////////////////////////////////////////////////
+  pp_hiRate_start_index = new int*[cell_lines];
+  pp_hiRate_peak_index = new int*[cell_lines];
+  pp_hiRate_end_index = new int*[cell_lines];
+  pp_hiRate_event_length = new int*[cell_lines];
+  pp_hiRate_peak_res = new int*[cell_lines];
+  pp_hiRate_peak = new double*[cell_lines];
+  num_hiRate = new int[cell_lines];
+  for(int k = 0; k < cell_lines; k++) 
+   {
+     one_iRate=all_iRate+(iRate_lines*k);
+     num_hiRate[k]=0;
+     event_index=0;
+     // get the number of events
+     for(int i=0; i<iRate_lines;i++)
+       {
+	 // find a pixel above the threshold
+	 if(one_iRate[i]>iRate_threshold[k])
+	   {
+	     // look forward until it goes below threshold or arrives at the end
+	     ei1=i;
+	     // if next bin is part of event, add the bin
+	     while(ei1+1<iRate_lines && one_iRate[ei1+1]>iRate_threshold[k])
+	       {
+		 ei1++;
+	       }
+	     num_hiRate[k]++;
+	     i=ei1;
+	   }
+       }
+     // allocate the memory for this cell
+     pp_hiRate_start_index[k] = new int[num_hiRate[k]];
+     pp_hiRate_peak_index[k] = new int[num_hiRate[k]];
+     pp_hiRate_end_index[k] = new int[num_hiRate[k]];
+     pp_hiRate_event_length[k] = new int[num_hiRate[k]];
+     pp_hiRate_peak_res[k] = new int[num_hiRate[k]];
+     pp_hiRate_peak[k] = new double[num_hiRate[k]];
+   }
+  ////////////////////////////////////////////
+  /// detect the 95-iRate events per cell  ///
+  ////////////////////////////////////////////
+  for(int k = 0; k < cell_lines; k++) 
+    {
+      one_iRate=all_iRate+(iRate_lines*k);
+      one_iRate_time=all_iRate_time+(iRate_lines*k);
+      event_index=0;
+      // get the events
+      for(int i=0; i<iRate_lines;i++)
+	{
+	  // find a pixel above the threshold
+	  if(one_iRate[i]>iRate_threshold[k])
+	    {
+	      // look forward until it goes below threshold or arrives at the end
+	      pp_hiRate_start_index[k][event_index]=i;
+	      pp_hiRate_end_index[k][event_index]=i;
+	      // if next bin is part of event, add the bin
+	      while(pp_hiRate_end_index[k][event_index]+1<iRate_lines && one_iRate[pp_hiRate_end_index[k][event_index]+1]>iRate_threshold[k])
+		{
+		  pp_hiRate_end_index[k][event_index]++;
+		}
+	       pp_hiRate_event_length[k][event_index]=pp_hiRate_end_index[k][event_index]-pp_hiRate_start_index[k][event_index]+1;
+	      double_ptr=one_iRate+i;
+	      pp_hiRate_peak_index[k][event_index]=find_max_index(pp_hiRate_event_length[k][event_index],double_ptr)+i;
+	      pp_hiRate_peak[k][event_index]=one_iRate[pp_hiRate_peak_index[k][event_index]];
+	      pp_hiRate_peak_res[k][event_index]=one_iRate_time[pp_hiRate_peak_index[k][event_index]];
+	      i=pp_hiRate_end_index[k][event_index];
+	      event_index++;
+	    }
+	}
+    }
+  
+  ///////////////////////////////////////////////////
+  /// get a single list of all 95-iRate events   ////
+  /// sorted according to the pp_hiRate_peak_res ////
+  ///////////////////////////////////////////////////
+  num_hiRate_network=0;
+  for(int k = 0; k < cell_lines; k++) 
+    {
+      num_hiRate_network=num_hiRate_network+num_hiRate[k];
+    }
+  hiRate_network = new hiRate_event[num_hiRate_network];
+  event_index=0;
+  for(int k = 0; k < cell_lines; k++) 
+    {
+      for(int i = 0; i < num_hiRate[k];i++)
+	{
+	  hiRate_network[event_index].start_index=pp_hiRate_start_index[k][i];
+	  hiRate_network[event_index].peak_index=pp_hiRate_peak_index[k][i];
+	  hiRate_network[event_index].end_index=pp_hiRate_end_index[k][i];
+	  hiRate_network[event_index].event_length=pp_hiRate_event_length[k][i];
+	  hiRate_network[event_index].peak_res=pp_hiRate_peak_res[k][i];
+	  hiRate_network[event_index].iRate_peak=pp_hiRate_peak[k][i];
+	  hiRate_network[event_index].clu=cells[k];
+	  hiRate_network[event_index].phase=neuron_phase[k];
+	  event_index++;
+	}
+    }
+  qsort(hiRate_network, num_hiRate_network, sizeof(hiRate_network[0]), cmp_hiRate);
+  for(int k = 0; k < cell_lines; k++) 
+    {
+      delete[] pp_hiRate_start_index[k];
+      delete[] pp_hiRate_peak_index[k];
+      delete[] pp_hiRate_end_index[k];
+      delete[] pp_hiRate_event_length[k];
+      delete[] pp_hiRate_peak_res[k];
+      delete[] pp_hiRate_peak[k];
+    }
+  delete[] pp_hiRate_start_index;
+  delete[] pp_hiRate_peak_index;
+  delete[] pp_hiRate_end_index;
+  delete[] pp_hiRate_event_length;
+  delete[] pp_hiRate_peak_res;
+  delete[] pp_hiRate_peak;
+
+  
+  ////////////////////////////////////////////
+  /// get the head direction and position ////
+  /// of all hiRate_network event         ////
+  ////////////////////////////////////////////
+
+  res_hiRate = new int[num_hiRate_network];
+  x_event = new double[num_hiRate_network];
+  y_event = new double[num_hiRate_network];
+  hd_event = new double[num_hiRate_network];
+  
+  // from the sturcture to an array
+  for(int i = 0; i < num_hiRate_network;i++)
+    res_hiRate[i]=hiRate_network[i].peak_res;
+  
+  // get fake intervals to call the function
+  int int_lines=1;
+  int* si;
+  int* ei;
+  si=new int[int_lines];
+  ei=new int[int_lines];
+  si[0]= 0;
+  ei[0]=res_hiRate[num_hiRate_network-1]+1; // get the largest res value and add 1 to analys all events
+  spike_position(prog_name,
+		 xwhd,
+		 ywhd,
+		 whd_lines,
+		 res_hiRate,
+		 num_hiRate_network,
+		 x_event,
+		 y_event,
+		 res_samples_per_whd_sample,
+		 start_interval,
+		 end_interval,
+		 interval_lines);
+  delete[] si;
+  delete[] ei;
+  spike_head_direction(prog_name,
+		       whd,
+		       whd_lines,
+		       res_hiRate,
+		       num_hiRate_network,
+		       hd_event,
+		       res_samples_per_whd_sample);
+  
+  // move the position data to the event structure
+  for(int i = 0; i < num_hiRate_network;i++)
+    {
+      hiRate_network[i].x=x_event[i];
+      hiRate_network[i].y=y_event[i];
+      hiRate_network[i].hd=hd_event[i];
+    }
+  delete[] x_event;
+  delete[] y_event;
+  delete[] hd_event;
+  
+  /////////////////////////////
+  /// network-world angle  ////
+  /////////////////////////////
+  
+  
+ for(int i = 0; i < num_hiRate_network;i++)
+    {
+
+      if(hiRate_network[i].hd!=-1.0)
+	{
+	  hiRate_network[i].network_world_angle=hiRate_network[i].phase - hiRate_network[i].hd;
+	  if(hiRate_network[i].network_world_angle<0)
+	    hiRate_network[i].network_world_angle=hiRate_network[i].network_world_angle+360;
+	}
+      else
+	{
+	  hiRate_network[i].network_world_angle=-1.0;
+	}
+    }
+
+
+  if(with_e_opt)
+    {
+      for(int i = 0; i < num_hiRate_network;i++)
+	{
+	  cout << hiRate_network[i].start_index << " " 
+	       << hiRate_network[i].peak_index << " " 
+	       << hiRate_network[i].end_index << " "
+	       << hiRate_network[i].peak_res << " "
+	       << hiRate_network[i].iRate_peak << " "
+	       << hiRate_network[i].clu << " "
+	       << hiRate_network[i].phase << " "
+	       << hiRate_network[i].hd << " "
+	       << hiRate_network[i].x << " "
+	       << hiRate_network[i].y << " "
+	       << hiRate_network[i].network_world_angle << '\n';
+	}
+    }
+  
+  if(with_p_opt)
+    {
+      for(int i = 0; i < cell_lines; i++)
+	cout << neuron_phase[i] << '\n';
+    }
+
+  if(with_c_opt)
+    {
+      for(int i = 0; i < pair_lines; i++)
+  	{
+  	  target_cell1 = pair1[i];
+  	  target_cell2 = pair2[i];
+	  one_hd_histo=all_hd_histo+(num_bins_cross*i);
+  	  for(int x = 0; x < num_bins_cross; x++)
+  	    {
+	      cout << target_cell1 << '_' << target_cell2 <<  ' ' 
+		   << (x*degrees_per_bin) - 180 << ' ' 
+		   << one_hd_histo[x] << '\n'; 
+	    }
+	}
+    }
+
+
+
+
+
+
+
+
+  delete[] res;
+  delete[] clu;
+		 delete[] whd;
+		 delete[] xwhd;
+      delete[] ywhd;
+
+  delete[] cells;
+  delete[] pair1;
+  delete[] pair2;
+  delete[] hd_spike;
+  delete[] all_occ_histo;  
+  delete[] all_hd_histo;
+  delete[] num_valid_spikes;
+  delete[] neuron_phase;
+  delete[] iRate_file_names;
+  delete[] all_iRate;
+  delete[] all_iRate_time;
+  delete[] iRate_threshold;
+  delete[] iRate_sorted;
+
+  delete[] hiRate_network;
+  delete[] res_hiRate;
+
+
+
+
+
+
+
+  
+  // if(with_t_opt)
+  //   {
+  //     trial_no_event = new int[num_events];
+  //     condition_event = new string[num_events];
+  //     within_trial_time_event = new int[num_events];
+  //     for(int i = 0; i < num_events;i++)
+  // 	{
+  // 	  trial_no_event[i]=-1;
+  // 	  condition_event[i]="na"; // by default
+  // 	  within_trial_time_event[i]=-1;
+  // 	}
+      
+  //     for(int i = 0; i < num_events;i++)
+  // 	{
+  // 	  for(int j =0; j < trial_lines;j++)
+  // 	    {
+  // 	      if(peak_res[i]>=start_trial[j]&&peak_res[i]<end_trial[j])
+  // 		{
+  // 		  trial_no_event[i]=trial_no[j];
+  // 		  condition_event[i]=condition[j];
+  // 		  within_trial_time_event[i]=peak_res[i]-start_trial[j];
+  // 		}
+  // 	    }
+  // 	}
+  //   }
+ 
+  // // print the events
+  // for(int i=0; i<num_events;i++)
+  //   {
+  //     cout << setprecision(12) << time_point_res[start_index[i]] << " " << time_point_res[peak_index[i]] << " " << time_point_res[end_index[i]] << " " << iRate_peak[i];
+  //     if(with_h_opt)
+  // 	cout << " " <<  x_event[i] << " " << y_event[i] << " " << hd_event[i];
+  //     if(with_t_opt)
+  // 	cout << " " <<  trial_no_event[i] << " " << condition_event[i] << " " << within_trial_time_event[i];
+  //     cout << "\n";
+  //   }
+
+  // if(with_t_opt)
+  //   {
+  //     delete[] trial_no;
+  //     delete[] condition;
+  //     delete[] start_trial;
+  //     delete[] end_trial;
+  //     delete[] trial_no_event;
+  //     delete[] condition_event;
+  //     delete[] within_trial_time_event;
+  //   }
+  // if(with_h_opt)
+  //   {
+  //     delete[] x_whd;
+  //     delete[] y_whd;
+  //     delete[] hd_whd;
+  //     delete[] x_event;
+  //     delete[] y_event;
+  //     delete[] hd_event;
+  //   }
+  // delete[] start_index;
+  // delete[] end_index;
+  // delete[] peak_index;
+  // delete[] event_length;
+  // delete[] iRate_peak;
+  // delete[] peak_res;
+  // delete[] iRate;
+  // delete[] iRate_sorted;
+  // delete[] time_point_res;
+  return 0;
+}

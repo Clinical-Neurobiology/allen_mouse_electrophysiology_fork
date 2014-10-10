@@ -733,7 +733,7 @@ void spike_triggered_occupancy_hd_histo(int num_bins,
      spend in a bin for it to be valid; see variable min_occ
  
   ********************************************************************************/
-  int min_occ = 100; // minimum time spent in a bin
+  int min_occ = 500; // minimum time spent in a bin
     // variable to deal with the intervals
   int res_value_for_whl_sample; // time in res associated with a whl sample
   int start_res_value; // starting time of a whl sample in res value
