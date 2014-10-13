@@ -36,13 +36,15 @@ struct hiRate_event
   int end_index;
   int event_length;
   int peak_res;
-  int iRate_peak;
+  double iRate_peak;
   int clu;
   double phase;
   double hd;
   double x;
   double y;
   double network_world_angle;
+  int trial_no;
+  double trial_time_sec;
 };
 // function to sort hiRate_event based on peak_res with qsort
 static int cmp_hiRate(const void *p1, const void *p2)
@@ -77,11 +79,15 @@ int main(int argc, char *argv[])
   bool with_c_opt=false;
   bool with_p_opt=false;
   bool with_e_opt=false;
+  bool with_t_opt=false;
+  bool with_h_opt=false;
+  bool with_I_opt=false;
   string interval_file_name;
+  string trial_file_name;
   char *prog_name=argv[0];
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "w:cpe")) != -1)
+  while ((opt=getopt(argc, argv, "hw:cpet:I")) != -1)
     {
       switch (opt)
 	{
@@ -105,6 +111,22 @@ int main(int argc, char *argv[])
 	    with_e_opt=true;
 	    break;
 	  }
+	case 't':
+	  {
+	    with_t_opt=true;
+	    trial_file_name=optarg;
+	    break;
+	  }
+	case 'h':
+	  {
+	    with_h_opt=true;
+	    break;
+	  }
+	case 'I':
+	  {
+	    with_I_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -121,10 +143,13 @@ int main(int argc, char *argv[])
 	   << "res.file clu.file whd.file cells.file iRate_file.names.file res_sampling_rate quantile.iRate.threshold\n";
       cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whd jc24-1404-0405.hd_cells jc24-1404-0405.iRate_names 20000 95" << '\n';
       cerr <<"The time in iRate.file is assumed to be in res values\n";
-      cerr <<"option -w, will in addition output x y hd of each event peak\n";
+      cerr <<"option -w, set res_samples_per_whl_sample\n";
       cerr <<"option -c, will print the spike-triggered crosscorrelation histo\n";
       cerr <<"option -p, will print phase of the neurons in the network\n";
       cerr <<"option -e, will print the hiRate events of the network\n";
+      cerr <<"option -t, will add trial number to most outputs\n";
+      cerr <<"option -h, will print trial trial_time_sec hd\n";
+      cerr <<"option -I, will output the iRate of cells per trials\n";
       cerr << '\n';
       cerr << "output:\n\n";
       cerr << "you gave " << non_opt_arguments << " :\n";
@@ -161,6 +186,10 @@ int main(int argc, char *argv[])
   int* start_interval; // store the values from the interval file
   int* end_interval;
   int interval_lines;
+  int* start_trial;
+  int* end_trial;
+  int trial_lines;
+
   int num_bins_cross;
 
   string* iRate_file_names; // to read the iRate files
@@ -396,21 +425,53 @@ int main(int argc, char *argv[])
       start_interval[0]= 0;
       end_interval[0] = res[res_lines-1] + 1; // get the largest res value and add 1 to analys all spikes
     }
-  
-  // make sure the intervals are sorted chronologically
-  if(! check_interval_chronology(prog_name,interval_lines,start_interval,end_interval))
+
+   /////////////////////////////////////////////////
+  //////////////// read the trial file//////////
+  /////////////////////////////////////////////////
+  if(with_t_opt==true)
     {
-      delete[] res;
-      delete[] clu;
-      delete[] whd;
-      delete[] xwhd;
-      delete[] ywhd;
-      delete[] cells;
-      delete[] start_interval;
-      delete[] end_interval;
-      return 1;
+      if(! file_length(prog_name,trial_file_name, trial_lines))
+	{
+
+	  delete[] res;
+	  delete[] clu;
+	  delete[] whd;
+	  delete[] xwhd;
+	  delete[] ywhd;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  return 1;
+	}
+      // get the data in the array res_data
+      start_trial = new  int[trial_lines];
+      end_trial = new int [trial_lines];
+      if(! read_two_columns_file(prog_name, trial_file_name, start_trial, end_trial, trial_lines))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] whd;
+	  delete[] xwhd;
+	  delete[] ywhd;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  delete[] start_trial;
+	  delete[] end_trial;
+	  return 1;
+	}
+    }
+  else // if the option trial was not given, make an trial covering all session
+    {
+      trial_lines=1;
+      start_trial = new  int[trial_lines];
+      end_trial = new int [trial_lines];
+      start_trial[0]= 0;
+      end_trial[0] = res[res_lines-1] + 1; // get the largest res value and add 1 to analys all spikes
     }
 
+  
 
   /////////////////////////////////////////////////
   //////////////// read the iRate file names file////
@@ -780,9 +841,7 @@ int main(int argc, char *argv[])
   /////////////////////////////
   /// network-world angle  ////
   /////////////////////////////
-  
-  
- for(int i = 0; i < num_hiRate_network;i++)
+  for(int i = 0; i < num_hiRate_network;i++)
     {
 
       if(hiRate_network[i].hd!=-1.0)
@@ -798,30 +857,43 @@ int main(int argc, char *argv[])
     }
 
 
-  if(with_e_opt)
+  ////////////////////////////////////////////
+  ///// get the trial no and trial time  /////
+  ///// for each iRate-95 event          /////
+  ////////////////////////////////////////////
+  for(int i = 0; i < num_hiRate_network;i++)
     {
-      for(int i = 0; i < num_hiRate_network;i++)
+      hiRate_network[i].trial_no=-1;
+      hiRate_network[i].trial_time_sec=-1.0;
+    }
+  for(int i = 0; i < num_hiRate_network;i++)
+    {
+      for(int j = 0; j < trial_lines;j++)
 	{
-	  cout << hiRate_network[i].start_index << " " 
-	       << hiRate_network[i].peak_index << " " 
-	       << hiRate_network[i].end_index << " "
-	       << hiRate_network[i].peak_res << " "
-	       << hiRate_network[i].iRate_peak << " "
-	       << hiRate_network[i].clu << " "
-	       << hiRate_network[i].phase << " "
-	       << hiRate_network[i].hd << " "
-	       << hiRate_network[i].x << " "
-	       << hiRate_network[i].y << " "
-	       << hiRate_network[i].network_world_angle << '\n';
+	  if(hiRate_network[i].peak_res>=start_trial[j]&&hiRate_network[i].peak_res<end_trial[j])
+	    {
+	      hiRate_network[i].trial_no=j+1;
+	      hiRate_network[i].trial_time_sec=(hiRate_network[i].peak_res-start_trial[j])/(double)res_sampling_rate;
+	      j=trial_lines;
+	    }
 	}
     }
   
+
+
+
+  //////////////////////
+  /// output section ///
+  //////////////////////
+
+  // phase of neurons in the network
   if(with_p_opt)
     {
       for(int i = 0; i < cell_lines; i++)
 	cout << neuron_phase[i] << '\n';
     }
 
+  // spike-triggered crosscorrelation histogram
   if(with_c_opt)
     {
       for(int i = 0; i < pair_lines; i++)
@@ -838,8 +910,106 @@ int main(int argc, char *argv[])
 	}
     }
 
+  // head direction of the animal: trial trial_time_sec hd
+  if(with_h_opt)
+    {
+      // get the within trial time for each whl sample
+      int* trial_no_hd = new int[whd_lines];
+      double* time_hd = new double[whd_lines];
+      int one_res;
+      set_array_to_value (trial_no_hd, whd_lines,-1);
+      set_array_to_value (time_hd, whd_lines,-1.0);
+      // find in which trial is each whl sample
+      for(int i = 0; i < whd_lines;i++)
+	{
+	  one_res=(i*res_samples_per_whd_sample)+res_samples_per_whd_sample;
+	  for(int j = 0; j < trial_lines;j++)
+	    {
+	      if(one_res>=start_trial[j]&&one_res<end_trial[j])
+		{
+		  trial_no_hd[i]=j+1;
+		  time_hd[i]=(one_res-start_trial[j])/(double)res_sampling_rate;
+		  j=trial_lines;
+		}
+	    }
+	}
+      
+      for(int i = 0; i < whd_lines;i++)
+	{
+	  cout << trial_no_hd[i] << " " << time_hd[i] << " " << whd[i] << '\n';
+	}
+      delete[] trial_no_hd;
+      delete[] time_hd;
+    }
+  
+  // print iRate of all cells with trial and time within trials
+  if(with_I_opt)
+    {
+      int* trial_no = new int[iRate_lines];
+      double* time = new double[iRate_lines];
+
+      // for each cell
+      for(int k = 0; k < cell_lines; k++) 
+	{
+	  set_array_to_value (trial_no, iRate_lines,-1);
+	  set_array_to_value (time, iRate_lines,-1.0);
+	  
+	  one_iRate=all_iRate+(iRate_lines*k);
+	  one_iRate_time=all_iRate_time+(iRate_lines*k);
+	  
+	  // get the time and trial of iRate
+	  for(int i = 0; i < iRate_lines;i++)
+	    {
+	      for(int j = 0; j < trial_lines;j++)
+		{
+		  if(one_iRate_time[i]>=start_trial[j]&&one_iRate_time[i]<end_trial[j])
+		    {
+		      trial_no[i]=j+1;
+		      time[i]=(one_iRate_time[i]-start_trial[j])/(double)res_sampling_rate;
+		      j=trial_lines;
+		    }
+		}
+	    }
+	  // print the iRate
+	  for(int i = 0; i < iRate_lines;i++)
+	    {
+	      cout << cells[k] << " " << one_iRate[i] << " " << trial_no[i] << " " << time[i] << '\n';
+	    }
+	}
+     
+      delete[] trial_no;
+      delete[] time;
+    }
 
 
+
+
+
+
+
+
+  
+  // high iRate events
+  if(with_e_opt)
+   {
+     for(int i = 0; i < num_hiRate_network;i++)
+       {
+	 cout << hiRate_network[i].start_index << " " 
+	      << hiRate_network[i].peak_index << " " 
+	      << hiRate_network[i].end_index << " "
+	      << hiRate_network[i].peak_res << " "
+	      << hiRate_network[i].iRate_peak << " "
+	      << hiRate_network[i].clu << " "
+	      << hiRate_network[i].phase << " "
+	      << hiRate_network[i].hd << " "
+	      << hiRate_network[i].x << " "
+	      << hiRate_network[i].y << " "
+	      << hiRate_network[i].network_world_angle << " " 
+	      << hiRate_network[i].trial_no << " "
+	      << hiRate_network[i].trial_time_sec  << "\n";
+       }
+   }
+ 
 
 
 
@@ -847,10 +1017,9 @@ int main(int argc, char *argv[])
 
   delete[] res;
   delete[] clu;
-		 delete[] whd;
-		 delete[] xwhd;
-      delete[] ywhd;
-
+  delete[] whd;
+  delete[] xwhd;
+  delete[] ywhd;
   delete[] cells;
   delete[] pair1;
   delete[] pair2;
@@ -864,13 +1033,8 @@ int main(int argc, char *argv[])
   delete[] all_iRate_time;
   delete[] iRate_threshold;
   delete[] iRate_sorted;
-
   delete[] hiRate_network;
   delete[] res_hiRate;
-
-
-
-
 
 
 
