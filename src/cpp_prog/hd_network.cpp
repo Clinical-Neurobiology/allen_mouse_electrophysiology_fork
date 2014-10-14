@@ -843,7 +843,6 @@ int main(int argc, char *argv[])
   /////////////////////////////
   for(int i = 0; i < num_hiRate_network;i++)
     {
-
       if(hiRate_network[i].hd!=-1.0)
 	{
 	  hiRate_network[i].network_world_angle=hiRate_network[i].phase - hiRate_network[i].hd;
@@ -855,7 +854,6 @@ int main(int argc, char *argv[])
 	  hiRate_network[i].network_world_angle=-1.0;
 	}
     }
-
 
   ////////////////////////////////////////////
   ///// get the trial no and trial time  /////
@@ -879,6 +877,39 @@ int main(int argc, char *argv[])
 	}
     }
   
+  /////////////////////////////////////////////////
+  /// remove 0 360 jumps in newtork-world angle ///
+  /////////////////////////////////////////////////
+  event_index=0;
+  double previous_angle;
+  for(int i = 0; i < trial_lines;i++)
+    {
+      event_index=0;
+      for(int j=0;j< num_hiRate_network;j++)
+	{
+	  if(hiRate_network[j].trial_no==i+1) //right trial
+	    {
+	      if(hiRate_network[j].hd!=-1.0)
+		{
+		  if(event_index==0)
+		    {
+		      previous_angle=hiRate_network[j].network_world_angle;
+		      event_index++;
+		    }
+		  else
+		    { // we have valid previous angle
+		      while(previous_angle-hiRate_network[j].network_world_angle<-180)
+			hiRate_network[j].network_world_angle=hiRate_network[j].network_world_angle-360;
+		      while(previous_angle-hiRate_network[j].network_world_angle>180)
+			hiRate_network[j].network_world_angle=hiRate_network[j].network_world_angle+360;
+		      previous_angle=hiRate_network[j].network_world_angle;
+		    }
+		}
+	    }
+	}
+    }
+
+
 
 
 
@@ -890,7 +921,7 @@ int main(int argc, char *argv[])
   if(with_p_opt)
     {
       for(int i = 0; i < cell_lines; i++)
-	cout << neuron_phase[i] << '\n';
+	cout << cells[i] << " " << neuron_phase[i] << '\n';
     }
 
   // spike-triggered crosscorrelation histogram
@@ -980,24 +1011,13 @@ int main(int argc, char *argv[])
       delete[] trial_no;
       delete[] time;
     }
-
-
-
-
-
-
-
-
   
   // high iRate events
   if(with_e_opt)
    {
      for(int i = 0; i < num_hiRate_network;i++)
        {
-	 cout << hiRate_network[i].start_index << " " 
-	      << hiRate_network[i].peak_index << " " 
-	      << hiRate_network[i].end_index << " "
-	      << hiRate_network[i].peak_res << " "
+	 cout  << hiRate_network[i].peak_res << " "
 	      << hiRate_network[i].iRate_peak << " "
 	      << hiRate_network[i].clu << " "
 	      << hiRate_network[i].phase << " "
