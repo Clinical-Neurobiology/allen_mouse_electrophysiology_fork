@@ -43,6 +43,8 @@ struct hiRate_event
   double x;
   double y;
   double network_world_angle;
+  double network_world_angle_linear;
+  double drift;
   int trial_no;
   double trial_time_sec;
 };
@@ -877,10 +879,13 @@ int main(int argc, char *argv[])
 	}
     }
   
-  /////////////////////////////////////////////////
-  /// remove 0 360 jumps in newtork-world angle ///
-  /////////////////////////////////////////////////
+  //////////////////////////////////////////////////////////////////////
+  /// always get the smallest possible change of network-world angle ///
+  /// network angle linear /////////////////////////////////////////////
+  //////////////////////////////////////////////////////////////////////
   event_index=0;
+  for(int i =0; i < num_hiRate_network;i++)
+    hiRate_network[i].network_world_angle_linear=hiRate_network[i].network_world_angle;
   double previous_angle;
   for(int i = 0; i < trial_lines;i++)
     {
@@ -893,21 +898,57 @@ int main(int argc, char *argv[])
 		{
 		  if(event_index==0)
 		    {
-		      previous_angle=hiRate_network[j].network_world_angle;
+		      previous_angle=hiRate_network[j].network_world_angle_linear;
 		      event_index++;
 		    }
 		  else
 		    { // we have valid previous angle
-		      while(previous_angle-hiRate_network[j].network_world_angle<-180)
-			hiRate_network[j].network_world_angle=hiRate_network[j].network_world_angle-360;
-		      while(previous_angle-hiRate_network[j].network_world_angle>180)
-			hiRate_network[j].network_world_angle=hiRate_network[j].network_world_angle+360;
-		      previous_angle=hiRate_network[j].network_world_angle;
+		      while(previous_angle-hiRate_network[j].network_world_angle_linear<-180)
+			hiRate_network[j].network_world_angle_linear=hiRate_network[j].network_world_angle_linear-360;
+		      while(previous_angle-hiRate_network[j].network_world_angle_linear>180)
+			hiRate_network[j].network_world_angle_linear=hiRate_network[j].network_world_angle_linear+360;
+
+		      previous_angle=hiRate_network[j].network_world_angle_linear;
 		    }
 		}
 	    }
 	}
     }
+
+  ///////////////////////////////////////////////////////////////
+  /// calculate the drift between subsequent nwa_linear ////////
+  //////////////////////////////////////////////////////////////
+  event_index=0;
+  for(int i =0; i < num_hiRate_network;i++)
+      hiRate_network[i].drift=-1.0;
+
+  for(int i = 0; i < trial_lines;i++)
+    {
+      event_index=0;
+      for(int j=0;j< num_hiRate_network;j++)
+	{
+	  if(hiRate_network[j].trial_no==i+1) //right trial
+	    {
+	      if(hiRate_network[j].network_world_angle_linear!=-1.0)
+		{
+		  if(event_index==0)
+		    {
+		      previous_angle=hiRate_network[j].network_world_angle_linear;
+		      event_index++;
+		    }
+		  else
+		    {
+		      hiRate_network[j].drift=hiRate_network[j].network_world_angle_linear-previous_angle;
+		      previous_angle=hiRate_network[j].network_world_angle_linear;
+		    }
+		}
+	    }
+	}
+    }
+
+
+
+
 
 
 
@@ -1018,15 +1059,17 @@ int main(int argc, char *argv[])
      for(int i = 0; i < num_hiRate_network;i++)
        {
 	 cout  << hiRate_network[i].peak_res << " "
-	      << hiRate_network[i].iRate_peak << " "
-	      << hiRate_network[i].clu << " "
-	      << hiRate_network[i].phase << " "
-	      << hiRate_network[i].hd << " "
-	      << hiRate_network[i].x << " "
-	      << hiRate_network[i].y << " "
-	      << hiRate_network[i].network_world_angle << " " 
-	      << hiRate_network[i].trial_no << " "
-	      << hiRate_network[i].trial_time_sec  << "\n";
+	       << hiRate_network[i].iRate_peak << " "
+	       << hiRate_network[i].clu << " "
+	       << hiRate_network[i].phase << " "
+	       << hiRate_network[i].hd << " "
+	       << hiRate_network[i].x << " "
+	       << hiRate_network[i].y << " "
+	       << hiRate_network[i].network_world_angle << " " 
+	       << hiRate_network[i].network_world_angle_linear << " " 
+	       << hiRate_network[i].drift << " " 
+	       << hiRate_network[i].trial_no << " "
+	       << hiRate_network[i].trial_time_sec  << "\n";
        }
    }
  
