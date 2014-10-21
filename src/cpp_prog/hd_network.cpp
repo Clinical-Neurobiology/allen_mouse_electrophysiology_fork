@@ -47,6 +47,8 @@ struct hiRate_event
   double drift;
   int trial_no;
   double trial_time_sec;
+  int pre_clu;
+  int jump;
 };
 // function to sort hiRate_event based on peak_res with qsort
 static int cmp_hiRate(const void *p1, const void *p2)
@@ -57,8 +59,7 @@ static int cmp_hiRate(const void *p1, const void *p2)
     return -1;
   if (y1 > y2)
     return 1;
-  if (y1 == y2)
-    return 0;
+  return 0;
 }
 
 
@@ -84,12 +85,13 @@ int main(int argc, char *argv[])
   bool with_t_opt=false;
   bool with_h_opt=false;
   bool with_I_opt=false;
+  bool with_n_opt=false;
   string interval_file_name;
   string trial_file_name;
   char *prog_name=argv[0];
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "hw:cpet:I")) != -1)
+  while ((opt=getopt(argc, argv, "nhw:cpet:I")) != -1)
     {
       switch (opt)
 	{
@@ -111,6 +113,11 @@ int main(int argc, char *argv[])
 	case 'e':
 	  {
 	    with_e_opt=true;
+	    break;
+	  }
+	case 'n':
+	  {
+	    with_n_opt=true;
 	    break;
 	  }
 	case 't':
@@ -152,6 +159,7 @@ int main(int argc, char *argv[])
       cerr <<"option -t, will add trial number to most outputs\n";
       cerr <<"option -h, will print trial trial_time_sec hd\n";
       cerr <<"option -I, will output the iRate of cells per trials\n";
+      cerr <<"option -n, will output the phase and neighbor of the clu in the network (clu phase neighbor_c neighbor_cc\n";
       cerr << '\n';
       cerr << "output:\n\n";
       cerr << "you gave " << non_opt_arguments << " :\n";
@@ -239,6 +247,8 @@ int main(int argc, char *argv[])
   double ms_per_sample = (double)res_samples_per_whd_sample/((double)res_sampling_rate/1000); 
 
   int* neuron_phase;
+  int* next_clu_clockwise;
+  int* next_clu_counterclockwise;
 
   if (res_sampling_rate<10)
     {
@@ -651,6 +661,54 @@ int main(int argc, char *argv[])
     }
 
 
+  /////////////////////////////////////////////////////////
+  //// set the next clu clockwise and counterclockwise ////
+  //// in the network                                  ////
+  /////////////////////////////////////////////////////////
+  next_clu_clockwise = new int[cell_lines];
+  next_clu_counterclockwise = new int[cell_lines];
+  for(int i = 0; i < cell_lines; i++)
+    {
+      next_clu_clockwise[i]=-1;
+      next_clu_counterclockwise[i]=-1;
+    }
+
+  int diff_c, diff_cc;
+  int min_diff_c, min_diff_cc;
+  for(int i = 0; i < cell_lines; i++) // x1
+    {
+      min_diff_c=360;
+      min_diff_cc=360;
+      for(int j = 0; j < cell_lines;j++) // x2
+	{
+	  if(i!=j) // don't calculate distance from one cell to itself
+	    {
+	      if(neuron_phase[i]<neuron_phase[j])
+		{
+		  diff_c=neuron_phase[j]-neuron_phase[i];
+		  diff_cc=360-diff_c;
+		}
+	      else
+		{
+		  diff_cc=neuron_phase[i]-neuron_phase[j];
+		  diff_c=360-diff_cc;
+		}
+		  
+	      if(diff_c<min_diff_c)
+		{
+		  next_clu_clockwise[i]=cells[j];
+		  min_diff_c=diff_c;
+		}
+	      if(diff_cc<min_diff_cc)
+		{
+		  next_clu_counterclockwise[i]=cells[j];
+		  min_diff_cc=diff_cc;
+		}
+	    }
+	}
+    }
+  
+
   ///////////////////////////////////////////////
   /// find the iRate threshold of each neuron ///
   ///////////////////////////////////////////////
@@ -946,14 +1004,47 @@ int main(int argc, char *argv[])
 	}
     }
 
+  //////////////////////////////////////////////////////////////////////////
+  //// calculate the cluster that was active previously for each hiRate ////
+  //// and check for jump to non-adjacent neurons in the network        ////
+  //////////////////////////////////////////////////////////////////////////
+  for(int i = 0; i < num_hiRate_network; i++)
+    {
+      if(i==0)
+	{
+	hiRate_network[i].pre_clu=-1;
+	hiRate_network[i].jump=0;
+	}
+      else
+	{
+	  hiRate_network[i].pre_clu=hiRate_network[i-1].clu;
 
-
-
-
-
-
-
-
+	  if(hiRate_network[i].pre_clu==hiRate_network[i].clu)
+	    {
+	      hiRate_network[i].jump=0;
+	    }
+	  else
+	    {
+	      // find if this is a jump in the network
+	      for(int j =0; j< cell_lines;j++)
+		{
+		  if(cells[j]==hiRate_network[i].clu)
+		    {
+		      if(hiRate_network[i].pre_clu==next_clu_clockwise[j] || 
+			 hiRate_network[i].pre_clu==next_clu_counterclockwise[j])
+			{
+			  hiRate_network[i].jump=0;
+			}
+		      else
+			{
+			  hiRate_network[i].jump=1;
+			}
+		    }
+		}
+	    }
+	}
+    }
+  
   //////////////////////
   /// output section ///
   //////////////////////
@@ -964,6 +1055,14 @@ int main(int argc, char *argv[])
       for(int i = 0; i < cell_lines; i++)
 	cout << cells[i] << " " << neuron_phase[i] << '\n';
     }
+
+  // print phase and neighbors in the network
+  if(with_n_opt)
+    {
+      for(int i = 0; i < cell_lines; i++)
+	cout << cells[i] << " " << neuron_phase[i] << " " << next_clu_clockwise[i] << " " << next_clu_counterclockwise[i] << '\n';
+    }
+
 
   // spike-triggered crosscorrelation histogram
   if(with_c_opt)
@@ -1068,6 +1167,8 @@ int main(int argc, char *argv[])
 	       << hiRate_network[i].network_world_angle << " " 
 	       << hiRate_network[i].network_world_angle_linear << " " 
 	       << hiRate_network[i].drift << " " 
+	       << hiRate_network[i].pre_clu << " "
+	       << hiRate_network[i].jump << " "
 	       << hiRate_network[i].trial_no << " "
 	       << hiRate_network[i].trial_time_sec  << "\n";
        }
@@ -1098,6 +1199,8 @@ int main(int argc, char *argv[])
   delete[] iRate_sorted;
   delete[] hiRate_network;
   delete[] res_hiRate;
+  delete[] next_clu_clockwise;
+  delete[] next_clu_counterclockwise;
 
 
 
