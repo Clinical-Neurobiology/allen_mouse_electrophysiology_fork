@@ -34,6 +34,7 @@ double sum (int num_data, double* data, double invalid);
 double sum_of_absolute(string prog_name,double* data,int size,double invalid);
 double sum_of_product_vectors(string prog_name,double* vector_1,double* vector_2,int size);
 double sum_of_product_vectors(string prog_name,short int* vector_1,double* vector_2,int size);
+double sum_angular_mvt(string prog_name, double* hd, int size, double invalid);
 bool check_data_chronology(string prog_name, int* data, int num_lines);
 double standard_deviation(int num_data, double* data, double invalid);
 double standard_deviation(int num_data, double* data); // depreciated

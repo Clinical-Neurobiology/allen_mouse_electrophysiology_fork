@@ -19,13 +19,16 @@ double mean(int num_data, double* data)
   int valid = 0;
   for(int i = 0; i < num_data; i++)
     {
-      if (data[i] != -1)
+      if (data[i] != -1.0)
 	{
 	  sum = sum + data[i];
 	  valid++;
 	}
     }
-  mean = sum/valid;
+  if(valid!=0)
+    mean = sum/valid;
+  else
+    mean=-1.0;
   return mean;
 }
 double mean(int num_data, double* data, double invalid)
@@ -51,7 +54,7 @@ double mean(int num_data, double* data, double invalid)
     }
   if(valid==0)
     {
-      return -1;
+      return -1.0;
     }
   mean = sum/valid;
   return mean;
@@ -225,6 +228,32 @@ double sum_of_product_vectors(string prog_name,
   for (int i = 0; i < size; i++)
     {
       sum=sum+vector_1[i]*vector_2[i];
+    }
+  return sum;
+}
+
+double sum_angular_mvt(string prog_name, double* hd, int size, double invalid)
+{
+  double sum=0;
+  double diff;
+  for (int i = 1; i < size; i++)
+    {
+      if(hd[i]!=-1.0&&hd[i-1]!=-1.0)
+	{
+	  if(hd[i]>hd[i-1])
+	    {
+	      diff=hd[i]-hd[i-1]; // calculate in clockwise
+	      if(diff>180)// shorter counterclokwise, set to negative value
+		diff=0-(360-diff);
+	    }
+	  else
+	    {
+	      diff=0-(hd[i-1]-hd[i]); // this is counterclockwise
+	      if(diff < -180) // shorter clockwise
+		diff=360+diff;
+	    }
+	  sum=sum+diff;
+	}
     }
   return sum;
 }

@@ -1,6 +1,6 @@
 /****************************************************************************
 Copyright (C) 2014 Kevin Allen
-speed.cpp
+path_characteristics.cpp
 Purpose: analyze paths
 
 Author:Kevin Allen
@@ -237,9 +237,6 @@ int main(int argc, char *argv[])
 	  << mean_angular_velocity << " " 
 	  << median_angular_velocity << " " << '\n';
    }
-
-
-
 
   
  delete[] x;

@@ -49,7 +49,18 @@ struct hiRate_event
   double trial_time_sec;
   int pre_clu;
   int jump;
+
+  // path variable for each event
+  double path_duration_ms; // 
+  double path_distance_cm;
+  double mean_linear_velocity;
+  double median_linear_velocity;
+  double angular_distance;
+  double mean_angular_velocity;
+  double median_angular_velocity;
+  double sum_angular_mvt; 
 };
+
 // function to sort hiRate_event based on peak_res with qsort
 static int cmp_hiRate(const void *p1, const void *p2)
 {
@@ -75,6 +86,10 @@ int main(int argc, char *argv[])
 
   double smooth_crosscorrelation_hd=1;
   double smooth_hd_whd_sd=1;
+  double smooth_xy_whd_sd=1;
+  double smooth_angular_speed_sd=1;
+  double smooth_linear_speed_sd=1;
+  double px_per_cm=10;
   int degrees_per_bin=10;
   int range=360;
   int time_ms_around_spike=5000;
@@ -91,13 +106,18 @@ int main(int argc, char *argv[])
   char *prog_name=argv[0];
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "nhw:cpet:I")) != -1)
+  while ((opt=getopt(argc, argv, "P:nhw:cpet:I")) != -1)
     {
       switch (opt)
 	{
 	case  'w':
 	  {
 	    res_samples_per_whd_sample=atoi(optarg);
+	    break;
+	  }
+	case  'P':
+	  {
+	    px_per_cm=atof(optarg);
 	    break;
 	  }
 	case 'c':
@@ -160,6 +180,7 @@ int main(int argc, char *argv[])
       cerr <<"option -h, will print trial trial_time_sec hd\n";
       cerr <<"option -I, will output the iRate of cells per trials\n";
       cerr <<"option -n, will output the phase and neighbor of the clu in the network (clu phase neighbor_c neighbor_cc\n";
+      cerr <<"option -P, set pixels per cm\n";
       cerr << '\n';
       cerr << "output:\n\n";
       cerr << "you gave " << non_opt_arguments << " :\n";
@@ -201,6 +222,14 @@ int main(int argc, char *argv[])
   int trial_lines;
 
   int num_bins_cross;
+
+  double* linear_speed;
+  double* angular_speed;
+  int look_back_max =4; // for linear_speed in whl file
+  int look_ahead_max =4; // for linear_speed in whl file
+  int start_whd_index,end_whd_index;
+  int path_whd_lines;
+  int start,end;
 
   string* iRate_file_names; // to read the iRate files
   int iRate_file_lines; // number of files to upload
@@ -371,7 +400,7 @@ int main(int argc, char *argv[])
     }
 
   smooth_double_gaussian_degrees(prog_name,whd, whd_lines,smooth_hd_whd_sd,-1.0);
-
+  
   ////////////////////////////////////////////////////////////
   //////////////// read the cell list file if needed//////////
   ////////////////////////////////////////////////////////////
@@ -1045,10 +1074,125 @@ int main(int argc, char *argv[])
 	}
     }
   
+  ////////////////////////////////////////////////////////////
+  /// calculate the characteristics of the path leading to ///
+  /// each hiRate event                                    ///
+  /// from previous hiRate to the current                  ///
+  ////////////////////////////////////////////////////////////
+
+  // smooth the x and y, hd was already smoothed above
+  smooth_double_gaussian(prog_name,
+			 xwhd,
+			 whd_lines,
+			 smooth_xy_whd_sd,
+			 -1);
+  smooth_double_gaussian(prog_name,
+			 ywhd,
+			 whd_lines,
+			 smooth_xy_whd_sd,
+			 -1);
+  
+  // get angular and linear speed
+  linear_speed = new double [whd_lines];
+  speed_from_whl(xwhd,
+		 ywhd,
+		 linear_speed,
+		 whd_lines,
+		 look_back_max,
+		 look_ahead_max,
+		 px_per_cm,
+		 res_sampling_rate,
+		 res_samples_per_whd_sample);
+  smooth_double_gaussian(prog_name,
+			 linear_speed,
+			 whd_lines,
+			 smooth_linear_speed_sd,
+			 -1);
+  // get the angular speed
+  angular_speed = new double [whd_lines];
+  angular_velocity_from_whd(whd,
+			    angular_speed,
+			    whd_lines,
+			    look_back_max,
+			    look_ahead_max,
+			    res_sampling_rate,
+			    res_samples_per_whd_sample);
+  smooth_double_gaussian(prog_name,
+			 angular_speed,
+			 whd_lines,
+			 smooth_angular_speed_sd,
+			 -1);
+  
+  // we don't have valid data for the first one  
+  hiRate_network[0].path_duration_ms=-1;
+  hiRate_network[0].path_distance_cm=-1;
+  hiRate_network[0].mean_linear_velocity=-1;
+  hiRate_network[0].median_linear_velocity=-1;  
+  hiRate_network[0].angular_distance=-1;
+  hiRate_network[0].mean_angular_velocity=-1;
+  hiRate_network[0].median_angular_velocity=-1;
+  hiRate_network[0].sum_angular_mvt=-1;
+  
+  
+
+  // get the path characteristics for each hiRate event
+
+  for(int i = 1; i < num_hiRate_network; i++)
+    {
+      start=hiRate_network[i-1].peak_res;
+      end=hiRate_network[i].peak_res;
+      
+      hiRate_network[i].path_duration_ms=(double)(end-start)/(double)res_sampling_rate*1000;
+      start_whd_index=(start/res_samples_per_whd_sample)-1;
+      if(start_whd_index<0)
+	start_whd_index=0;
+      end_whd_index=(end/res_samples_per_whd_sample)-1;
+      if(end_whd_index>=whd_lines)
+	{
+	  cerr << prog_name << ": end_index>=whd_lines\n";
+	  return 1;
+       }
+      path_whd_lines=end_whd_index-start_whd_index;
+      
+      // linear
+      double_ptr=linear_speed+start_whd_index; // use a pointer to access the path data
+      hiRate_network[i].mean_linear_velocity=mean(path_whd_lines, double_ptr,-1.0);
+      if(hiRate_network[i].mean_linear_velocity==-1.0)
+	{
+	  hiRate_network[i].path_distance_cm=-1.0;
+	  hiRate_network[i].median_linear_velocity=-1.0;
+	}
+      else
+	{
+	  hiRate_network[i].path_distance_cm=hiRate_network[i].mean_linear_velocity*(hiRate_network[i].path_duration_ms/1000);
+	  hiRate_network[i].median_linear_velocity=median(path_whd_lines,double_ptr,-1.0);
+	}
+      // angular
+      double_ptr=angular_speed+start_whd_index; // use a pointer to access the path data
+      hiRate_network[i].mean_angular_velocity=mean(path_whd_lines,double_ptr,-1.0);
+      if(hiRate_network[i].mean_angular_velocity==-1.0)
+	{
+	  hiRate_network[i].angular_distance=-1.0;
+	  hiRate_network[i].median_angular_velocity=-1.0;
+	}
+      else
+	{
+	  hiRate_network[i].angular_distance=hiRate_network[i].mean_angular_velocity*(hiRate_network[i].path_duration_ms/1000);
+	  hiRate_network[i].median_angular_velocity=median(path_whd_lines,double_ptr,-1.0);
+	}
+      double_ptr=whd+start_whd_index; // use a pointer to access the path data
+      hiRate_network[i].sum_angular_mvt=sum_angular_mvt(prog_name,double_ptr,path_whd_lines,-1.0); 
+    }
+
+
+
+  //////////////////////
+  //////////////////////
   //////////////////////
   /// output section ///
   //////////////////////
-
+  //////////////////////
+  //////////////////////
   // phase of neurons in the network
   if(with_p_opt)
     {
@@ -1170,7 +1314,15 @@ int main(int argc, char *argv[])
 	       << hiRate_network[i].pre_clu << " "
 	       << hiRate_network[i].jump << " "
 	       << hiRate_network[i].trial_no << " "
-	       << hiRate_network[i].trial_time_sec  << "\n";
+	       << hiRate_network[i].trial_time_sec  << " "
+	       << hiRate_network[i].path_duration_ms << " " 
+	       << hiRate_network[i].path_distance_cm  << " " 
+	       << hiRate_network[i].mean_linear_velocity  << " " 
+	       << hiRate_network[i].median_linear_velocity << " " 
+	       << hiRate_network[i].angular_distance << " " 
+	       << hiRate_network[i].mean_angular_velocity << " " 
+	       << hiRate_network[i].median_angular_velocity << " " 
+	       << hiRate_network[i].sum_angular_mvt << "\n";
        }
    }
  
@@ -1201,7 +1353,8 @@ int main(int argc, char *argv[])
   delete[] res_hiRate;
   delete[] next_clu_clockwise;
   delete[] next_clu_counterclockwise;
-
+  delete[] angular_speed;
+  delete[] linear_speed;
 
 
   
