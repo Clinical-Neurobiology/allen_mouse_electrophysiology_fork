@@ -61,6 +61,28 @@ struct hiRate_event
   double sum_angular_mvt; 
 };
 
+struct time_window
+{
+  int trial_no;
+  int num_hiRate;
+  double mid_time;
+  double start_time;
+  double end_time;
+  double network_slope;
+  double network_r;
+  double network_intercept;
+  double path_distance_cm;
+  double mean_linear_velocity;
+  double median_linear_velocity;
+  double angular_distance;
+  double mean_angular_velocity;
+  double median_angular_velocity;
+  double sum_angular_mvt;
+};
+
+
+
+
 // function to sort hiRate_event based on peak_res with qsort
 static int cmp_hiRate(const void *p1, const void *p2)
 {
@@ -85,14 +107,16 @@ int main(int argc, char *argv[])
   int res_samples_per_whd_sample=400; // relative to res sampling
 
   double smooth_crosscorrelation_hd=1;
-  double smooth_hd_whd_sd=1;
-  double smooth_xy_whd_sd=1;
-  double smooth_angular_speed_sd=1;
-  double smooth_linear_speed_sd=1;
+  double smooth_hd_whd_sd=5;
+  double smooth_xy_whd_sd=5;
+  double smooth_angular_speed_sd=5;
+  double smooth_linear_speed_sd=5;
   double px_per_cm=10;
   int degrees_per_bin=10;
   int range=360;
   int time_ms_around_spike=5000;
+  double window_size_ms = 30000;
+  double sliding_ms = 10000;
   bool with_i_opt=false;
   bool with_c_opt=false;
   bool with_p_opt=false;
@@ -101,20 +125,38 @@ int main(int argc, char *argv[])
   bool with_h_opt=false;
   bool with_I_opt=false;
   bool with_n_opt=false;
+  bool with_W_opt=false;
   string interval_file_name;
   string trial_file_name;
   char *prog_name=argv[0];
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "P:nhw:cpet:I")) != -1)
+  while ((opt=getopt(argc, argv, "P:nhw:cpet:IWs:l:")) != -1)
     {
       switch (opt)
 	{
+	case  's':
+	  {
+	    window_size_ms=atof(optarg);
+	    break;
+	  }
+	case  'l':
+	  {
+	    sliding_ms=atof(optarg);
+	    break;
+	  }
+
 	case  'w':
 	  {
 	    res_samples_per_whd_sample=atoi(optarg);
 	    break;
 	  }
+	case  'W':
+	  {
+	    with_W_opt=true;
+	    break;
+	  }
+
 	case  'P':
 	  {
 	    px_per_cm=atof(optarg);
@@ -180,6 +222,10 @@ int main(int argc, char *argv[])
       cerr <<"option -h, will print trial trial_time_sec hd\n";
       cerr <<"option -I, will output the iRate of cells per trials\n";
       cerr <<"option -n, will output the phase and neighbor of the clu in the network (clu phase neighbor_c neighbor_cc\n";
+      cerr <<"option -n, will analyse network-world angle and path in sliding time windows\n";
+      cerr <<"option -s, give the window size in ms\n";
+      cerr <<"option -l, give the step of the window in ms\n";
+      
       cerr <<"option -P, set pixels per cm\n";
       cerr << '\n';
       cerr << "output:\n\n";
@@ -278,6 +324,14 @@ int main(int argc, char *argv[])
   int* neuron_phase;
   int* next_clu_clockwise;
   int* next_clu_counterclockwise;
+
+  time_window* tw;
+  int window_size_res = (window_size_ms/1000)*res_sampling_rate;
+  int sliding_res=(sliding_ms/1000)*res_sampling_rate;
+  int num_windows;
+  int start_window, end_window;
+  double* tw_time;
+  double* tw_network;
 
   if (res_sampling_rate<10)
     {
@@ -1132,11 +1186,9 @@ int main(int argc, char *argv[])
   hiRate_network[0].mean_angular_velocity=-1;
   hiRate_network[0].median_angular_velocity=-1;
   hiRate_network[0].sum_angular_mvt=-1;
-  
-  
+   
 
   // get the path characteristics for each hiRate event
-
   for(int i = 1; i < num_hiRate_network; i++)
     {
       start=hiRate_network[i-1].peak_res;
@@ -1182,6 +1234,137 @@ int main(int argc, char *argv[])
 	}
       double_ptr=whd+start_whd_index; // use a pointer to access the path data
       hiRate_network[i].sum_angular_mvt=sum_angular_mvt(prog_name,double_ptr,path_whd_lines,-1.0); 
+    }
+
+
+  ////////////////////////////////
+  /// analysis on time windows ///
+  ////////////////////////////////
+  if(with_W_opt)
+    {
+      // find how many time windows there are
+      num_windows=0;
+      for(int i = 0; i < trial_lines; i++)
+	{
+	  start_window=start_trial[i];
+	  end_window=start_window+window_size_res;
+	  while(end_window<=end_trial[i])
+	    {
+	      num_windows++;
+	      end_window=end_window+sliding_res;
+	    }
+	}
+      // allocate memory
+      tw = new time_window[num_windows];
+      tw_time = new double[num_hiRate_network];
+      tw_network = new double[num_hiRate_network];
+
+      // loop for windows
+      int wi=0; // window index
+      for(int i = 0; i < trial_lines; i++)
+	{
+	  start_window=start_trial[i];
+	  end_window=start_window+window_size_res;
+	  while(end_window<=end_trial[i])
+	    {
+	      tw[wi].num_hiRate=0;
+	      tw[wi].trial_no=i+1;
+	      tw[wi].mid_time=((start_window-start_trial[i])+(end_window-start_window)/2)/(double)res_sampling_rate;
+	      tw[wi].start_time=(start_window-start_trial[i])/(double)res_sampling_rate;
+	      tw[wi].end_time=(end_window-start_trial[i])/(double)res_sampling_rate;
+	      
+	      // calculate the slope and r of network in window
+	      for(int j = 0; j < num_hiRate_network;j++) // get the hiRate event within the time window
+		{
+		  if(hiRate_network[j].trial_no==i+1&&hiRate_network[j].peak_res >= start_window && hiRate_network[j].peak_res < end_window)
+		    {
+		      tw_time[tw[wi].num_hiRate]=hiRate_network[j].trial_time_sec;
+		      tw_network[tw[wi].num_hiRate]=hiRate_network[j].network_world_angle_linear;
+		      tw[wi].num_hiRate++;
+		    }
+		}
+	      if(tw[wi].num_hiRate<3)
+		{
+		  tw[wi].network_r=-1.0;
+		  tw[wi].network_slope=-1.0;
+		  tw[wi].network_intercept=-1.0;
+		}
+	      else
+		{
+		  tw[wi].network_r=correlation(prog_name,tw_time,tw_network, tw[wi].num_hiRate,-1.0);
+		  regression_line(prog_name, tw_time, tw_network, tw[wi].num_hiRate, -1.0, tw[wi].network_intercept,tw[wi].network_slope);
+		}
+	      
+
+	      // get path characteristics
+	      start_whd_index=(start_window/res_samples_per_whd_sample)-1;
+	      if(start_whd_index<0)
+		start_whd_index=0;
+	      end_whd_index=(end_window/res_samples_per_whd_sample)-1;
+	      if(end_whd_index>=whd_lines)
+		{
+		  cerr << prog_name << ": end_index>=whd_lines\n";
+		  return 1;
+		}
+	      path_whd_lines=end_whd_index-start_whd_index;
+	      // linear
+	      double_ptr=linear_speed+start_whd_index; // use a pointer to access the path data
+	      tw[wi].mean_linear_velocity=mean(path_whd_lines, double_ptr,-1.0);
+	      if(tw[wi].mean_linear_velocity==-1.0)
+		{
+		  tw[wi].path_distance_cm=-1.0;
+		  tw[wi].median_linear_velocity=-1.0;
+		}
+	      else
+		{
+		  tw[wi].path_distance_cm=tw[wi].mean_linear_velocity*(window_size_ms/1000);
+		  tw[wi].median_linear_velocity=median(path_whd_lines,double_ptr,-1.0);
+		}
+	      // angular
+	      double_ptr=angular_speed+start_whd_index; // use a pointer to access
+	      tw[wi].mean_angular_velocity=mean(path_whd_lines,double_ptr,-1.0);
+	      if(tw[wi].mean_angular_velocity==-1.0)
+		{
+		  tw[wi].angular_distance=-1.0;
+		  tw[wi].median_angular_velocity=-1.0;
+		}
+	      else
+		{
+		  tw[wi].angular_distance=tw[wi].mean_angular_velocity*(window_size_ms/1000);
+		  tw[wi].median_angular_velocity=median(path_whd_lines,double_ptr,-1.0);
+		}
+	      double_ptr=whd+start_whd_index; // use a pointer to access the path data
+	      tw[wi].sum_angular_mvt=sum_angular_mvt(prog_name,double_ptr,path_whd_lines,-1.0); 
+	      
+	      // increase window counter
+	      end_window=end_window+sliding_res;
+	      start_window=start_window+sliding_res;
+	      wi++;
+	    }
+	}
+
+      // print output
+      for(int i = 0; i < num_windows;i++)
+	cout << tw[i].trial_no << " " 
+	     << tw[i].start_time << " "
+	     << tw[i].mid_time << " " 
+	     << tw[i].end_time << " "
+	     << tw[i].num_hiRate << " " 
+	     << tw[i].network_r <<  " " 
+	     << tw[i].network_slope << " " 
+	     << tw[i].network_intercept << " "
+	     << tw[i].path_distance_cm << " "
+	     << tw[i].mean_linear_velocity << " "
+	     << tw[i].median_linear_velocity << " " 
+	     << tw[i].angular_distance << " "
+	     << tw[i].mean_angular_velocity << " "
+	     << tw[i].median_angular_velocity << " "
+	     << tw[i].sum_angular_mvt << "\n";
+  
+
+      delete[] tw_time;
+      delete[] tw_network;
+      delete[] tw;
     }
 
 

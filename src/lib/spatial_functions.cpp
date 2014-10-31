@@ -2677,10 +2677,18 @@ void angular_velocity_from_whd(double* hd, double* angular_velocity, int whl_lin
 	  if(hd[before_index] != -1.0 && hd[after_index] != -1.0)
 	   {
 	     //get the difference in degrees
-	     diff_deg=sqrt(pow(hd[after_index]-hd[before_index],2));
-	     if(diff_deg>180)
-	       diff_deg=360-diff_deg;
-	     
+	     if(hd[after_index]>hd[before_index])
+	       {
+		 diff_deg=hd[after_index]-hd[before_index];
+		 if(diff_deg>180)
+		   diff_deg=360-diff_deg;
+	       }
+	     else
+	       {
+		 diff_deg=hd[before_index]-hd[after_index];
+		 if(diff_deg>180)
+		   diff_deg=360-diff_deg;
+	       }
 	     diff_deg=diff_deg/(after_distance+before_distance); // take into account time before and after, so we get deg per sample
 	     angular_velocity[i] = diff_deg*samples_per_sec;
 	   }
