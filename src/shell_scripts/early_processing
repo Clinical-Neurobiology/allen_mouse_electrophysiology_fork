@@ -72,6 +72,17 @@ do
 done
 
 ###
+### check if there are empty lines in the par file
+###
+if grep "^$" $processing$session.par > /dev/null
+then
+    echo "$0; you have emtpy lines in $processing$session.par" >&2
+    exit 1
+fi
+
+
+
+###
 ### check if there is enough space left on the file system
 ### in bindata: need space for .dat file
 #find out on which file system the data are on
