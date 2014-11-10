@@ -470,7 +470,7 @@ int main(int argc, char *argv[])
   //////////////////////////////////////
   
   // get the number of train bins needed
-  train_bins=(int)(ms_per_sample*whl_lines)/ms_per_train_bin;
+  train_bins=(int)(ms_per_sample*(whl_lines-1))/ms_per_train_bin;
   int res_samples_per_train_bin = ms_per_train_bin * res_sampling_rate/1000;
   double bin_fr;
   double bin_prob;
