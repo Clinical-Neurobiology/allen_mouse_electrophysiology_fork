@@ -155,6 +155,8 @@ int wilcoxon_matched_pairs_signed_rank_test(string prog_name,double* data_1,int 
 void wilcoxon_rank_sum_test(string prog_name, double* data_1, int n_1, double* data_2, int n_2,double invalid, double& res_w,double& res_w_prime, int& res_n_1,int& res_n_2, double& res_p_one_tailed, double& res_p_two_tailed);
 int comparison_function_double(const void *x, const void *y); 
 double heading_delta(double h1, double h2);
+void linearize_circular_data(double* hd,double* hd_lin, int size, double invalid);
+void linear_interpolation_minus_one(double *data, int size);
 /*****************************************************************
 Functions defined in smooth_functions.cpp
 *****************************************************************/
@@ -427,6 +429,9 @@ int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,i
 int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
 int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_map,double* one_place_field, int num_x_bins_shift_per_cell);
 void shrink_map(double* map, int x_size, int y_size, double* smap, int& sx, int& sy, double invalid);
+int detect_head_turns_peak(double* hd, int size, int window_size, int window_slide, double threshold, double* amplitude, int* whl_index,int& num_ht);
+int detect_head_turns_trough(double* hd, int size, int window_size, int window_slide, double threshold, double* amplitude, int* whl_index,int& num_ht);
+
 #endif
 /***************************************************************************
 functions defined in clustassist_functions.cpp
@@ -481,6 +486,7 @@ functions defined in filter_functions.cpp
 ******************************************************************/
 bool make_butterworth_filter(int sampling_rate,int filter_length,double* filter_function, double low_pass, double high_pass);
 int band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int num_samples, int filtered_signal_size, int sampling_rate,double lower_pass, double higher_pass);
+int band_pass_filter_one_channel_fftw(char* prog_name, double* channel_data, int num_samples, int filtered_signal_size, int sampling_rate,double lower_pass, double higher_pass);
 int dual_band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int num_samples, int filtered_signal_size, int sampling_rate, double lower_pass_1, double higher_pass_1, double lower_pass_2, double higher_pass_2);
 int power_spectrum_fftw(char* prog_name, double* input_data, int num_samples, int sampling_rate,double* output_frequency, double* output_power);
 int power_spectrum_fftw_average_k_segments(char* prog_name, double* input_data, int num_samples, int segment_size, int sampling_rate,double* output_frequency, double* output_power);

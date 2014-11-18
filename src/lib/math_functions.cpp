@@ -3196,3 +3196,104 @@ double heading_delta(double h1, double h2)
   
   return h;
 }
+
+void linearize_circular_data(double* hd,double* hd_lin, int size, double invalid)
+{
+  double pre_angle=-1.0;
+  int valid_num=0;
+
+  // check that values are between 0 and 360
+  for(int i = 0; i < size; i++)
+    {
+      if(hd[i]>360 || (hd[i]<0 && hd[i]!= -1.0))
+	{
+	  cerr << "invalid data point in linearize_circular_data: " << hd[i] << '\n';
+	  cerr << "array not linearized\n";
+	  return;
+	}
+    }
+
+
+  hd_lin[0]=hd[0];
+  for(int i = 1; i < size; i++)
+    {
+      if(hd[i]!=-1.0)
+	{
+	  if(valid_num==0) // first valid data point
+	    {
+	      hd_lin[i]=hd[i];
+	      pre_angle=hd_lin[i];
+	      valid_num++;
+	    }
+	  else // not first valid data point
+	    {
+	      hd_lin[i]=hd[i];
+	      while(pre_angle-hd_lin[i]< -180)
+		hd_lin[i]=hd_lin[i]-360;
+	      while(pre_angle-hd_lin[i]>180)
+		hd_lin[i]=hd_lin[i]+360;
+	      pre_angle=hd_lin[i];
+	      valid_num++;
+	    }
+	}
+      else
+	{
+	  hd_lin[i]=-1.0;
+	}
+    }
+}
+void linear_interpolation_minus_one(double *data, int size)
+{
+  int index;
+  int step_back;
+  int step_forth;
+  int total_steps;
+  double pre=0;
+  double post=0;
+  double diff;
+  for (int i = 0; i < size; i++)
+    {
+     
+      if(data[i]==-1)
+	{
+	  pre=data[i];
+	  post=data[i];
+	  // find the previous valid if possible
+	  index=i;
+	  while(index>0&&data[index]==-1.0)
+	    index--;
+	  pre=data[index];
+	  if(pre!=-1.0) // we found pre valid data
+	    step_back=i-index;
+	  else
+	    step_back=0; // signals that no valid pre was found
+	  	  
+	  // find the next valid if possible
+	  index=i;
+	  while(index<size-1&&data[index]==-1.0)
+	    index++;
+	  post=data[index];
+	  if(post!=-1.0) // we found post valid data
+	    step_forth=index-i;
+	  else
+	    step_forth=0;
+	  // no interpolation if
+	  if(step_forth==0&&step_back==0)
+	    data[i]=-1.0;
+	  if(step_forth!=0&&step_back==0)
+	    data[i]=post;
+	  if(step_forth==0&&step_back!=0)
+	    data[i]=pre;
+	  // interpolation if
+	  if(step_forth!=0&&step_back!=0)
+	    {
+	      diff=post-pre;
+	      total_steps=step_forth+step_back;
+	      if(diff==0)
+		data[i]=pre;
+	      else
+		data[i]=pre+ (diff*((double)step_back/(double)total_steps));
+	    }
+	}
+    }
+}

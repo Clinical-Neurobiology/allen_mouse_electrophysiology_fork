@@ -571,6 +571,224 @@ int band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int 
   fftw_free(filtered_signal); fftw_free(out);
   return 0;
 }
+/****************************************************************************
+band_pass_filter_one_channel_fftw, for DOUBLE
+Take the raw data from one channel, do the fft and then band pass filter 
+uses the fftw code
+*****************************************************************************/
+int band_pass_filter_one_channel_fftw(char* prog_name, double* channel_data, int num_samples, int filtered_signal_size, int sampling_rate,double lower_pass, double higher_pass)
+{
+  /////////////////////////////////////////////////////////////////////////////////////////////////
+  // Because FFTW3 works faster with n is a pow of 2              //
+  // we need to do the entire channel in a few steps                //
+  // use windows that overlap                                                   //
+  // **********                                                   //
+  //        **********                                            //
+  //               ***********                                    //
+  //                       ***********                            //
+  //                                                              //
+  // the overlap prevent the artefacts that occurs at the end of  //
+  // the filtered segment                                         //
+  //                                                              //
+  // or if the segment is too short, then pad with 0              //
+  //////////////////////////////////////////////////////////////////
+  int i, j; // counters
+  // checks for arguments
+  if (num_samples <=0)
+    {
+      fprintf(stderr,"%s: band_pass_filter_one_channel_fftw\n",prog_name);
+      fprintf(stderr,"num_samples should be larger than 0\n");
+      return -1;
+    }
+  if (sampling_rate <=0 || sampling_rate>=100000)
+    {
+      fprintf(stderr,"%s: band_pass_filter_one_channel_fftw\n",prog_name);
+      fprintf(stderr,"sampling_rate should be between 0 and 100000 Hz\n You gave %d\n",sampling_rate);
+      return -1;
+    }
+  // should be a power of 2
+  if (!(((filtered_signal_size | (filtered_signal_size - 1)) + 1) / 2 == filtered_signal_size))
+    {
+      fprintf(stderr,"%s: band_pass_filter_one_channel_fftw\n",prog_name);
+      fprintf(stderr,"filtered_signal_size should be a power of 2\nYou gave %d\n",filtered_signal_size);
+      fprintf(stderr,"try one of the following values\n");
+      for (i = 10; i < 18; i++)
+	{
+	  fprintf(stderr,"%d\n",(int)pow((double)2,(double)i));
+	}	
+      return -1; 
+    }
+  if(lower_pass <=0 || lower_pass>=sampling_rate/2)
+    {
+      // if lower_pass is set at 0, the filtered signal will be at 0
+      fprintf(stderr,"%s: band_pass_filter_one_channel_fftw\n",prog_name);
+      fprintf(stderr,"lower_pass needs to be between 0 and %d Hz\n You gave %lf\n",sampling_rate/2,lower_pass);
+      return -1;
+    }
+  if(higher_pass > sampling_rate/2)
+    {
+      fprintf(stderr,"%s: band_pass_filter_one_channel_fftw\n",prog_name);
+      fprintf(stderr,"higher_pass is larger than sampling_rate/2\n You gave %lf\n",higher_pass);
+      return -1;
+    }
+  if(lower_pass >= higher_pass)
+    {
+      fprintf(stderr,"%s: band_pass_filter_one_channel_fftw\n",prog_name);
+      fprintf(stderr,"lower_pass should be smaller than higher_pass\n You gave %lf as min and %lf as max\n",lower_pass,higher_pass);
+      return -1;
+    }
+  // in fftw3, m has a different meaning than NR3
+  // in fftw3 it is the size of the complex array returned by 
+  // the fft
+  int m = filtered_signal_size/2+1;
+  int overlap; // size of overlap between two windows at one end
+  if (filtered_signal_size < 10000)
+    {
+      overlap=filtered_signal_size/2; // to minimise artefacts
+    }
+  else
+    {
+      overlap=filtered_signal_size/3; 
+    }
+  int non_overlap=filtered_signal_size-overlap; // the beginning of window until overlap
+  int window_end_chopped=overlap/2; //what will not be in the data in the end 
+  int num_windows;
+  double* filter_function; // kernel to do the filtering after the fft
+  filter_function = (double*) malloc(sizeof(double)*m);
+  fftw_complex *out; // complex array return by fft forward
+  double* filtered_signal; // will go in and out of the fft
+  fftw_plan fft_plan_forward; // plan to do fft forward,
+  fftw_plan fft_plan_backward; 
+  out= (fftw_complex*) fftw_malloc(sizeof(fftw_complex) * filtered_signal_size);
+  filtered_signal=(double*) fftw_malloc(sizeof(double) * filtered_signal_size);
+  // create the plan to do the fft
+  fft_plan_forward= fftw_plan_dft_r2c_1d(filtered_signal_size, filtered_signal, out,FFTW_MEASURE);
+  fft_plan_backward= fftw_plan_dft_c2r_1d(filtered_signal_size, out, filtered_signal,FFTW_MEASURE);
+  make_butterworth_filter(sampling_rate, // max freq is sr/2
+			  m, // m
+			  filter_function, // size m
+			  lower_pass, // lower cut-off frequency
+			  higher_pass); // higher cut-off frequency
+  int start, end; // index for start and end of window
+  if (num_samples>filtered_signal_size)// there is more than one window for the fft
+    {
+      // calculate the number of windows needed to fft channel //
+      end=filtered_signal_size-window_end_chopped; // first window has that size
+      num_windows=1;
+      while (end < num_samples)
+	{
+	  end=end+non_overlap; // the subsequent windows are smaller because cut at both ends
+	  num_windows++;
+	}
+      // loop and do fft and filtering for each window and then copy in 
+      // channel data
+      for (i = 0; i < num_windows; i++)
+	{
+	  if (i==0)
+	    {
+	      start=0;
+	      end=filtered_signal_size-window_end_chopped;
+	    }
+	  if (i != num_windows-1&&i!=0)
+	    {// not the last, not the first
+	      start = (i * non_overlap)-window_end_chopped; // first window is window_end_chopped smaller than other
+	      end = start + filtered_signal_size;
+	    }
+	  if (i== num_windows-1) // last block
+	    {
+	      // needs to be correct size but ends at the end of data
+	      end = num_samples - 1;
+	      start = end - filtered_signal_size;
+	    }
+	  // put the data into the vector
+	  for (j = 0; j < filtered_signal_size; j++)
+	    {
+	      filtered_signal[j] =  channel_data[start+j];
+	    }
+	  // do the fft forward, will give us an array of complex values
+	  fftw_execute(fft_plan_forward); // results is stored in out array
+	  
+	  // do the filtering, array out has a size of m
+	  for(j=0; j < m;j++)
+	    {
+	      out[j][0]=out[j][0]*filter_function[j];
+	      out[j][1]=out[j][1]*filter_function[j];
+	    }
+	  // reverse the fft
+	  fftw_execute(fft_plan_backward);
+	  // rescale the results by the factor of filtered_signal_size
+	  for (j=0;j < filtered_signal_size;j++)
+	    {
+	      filtered_signal[j]=filtered_signal[j]/filtered_signal_size;
+	    }
+	  // copy the filtered data back to channel_data array
+	  if (i==0 && i != num_windows-1) // first window but not last window
+	    {
+	      for (j = 0; j < filtered_signal_size-window_end_chopped; j++)
+		{
+		  // from beginning but not the end that will be in the next segment
+		  channel_data[start+j] = (short)filtered_signal[j];
+		}
+	    }
+	  if (i!=0 && i != num_windows-1) // middle window
+	    {
+	      for (j = window_end_chopped; j < filtered_signal_size - window_end_chopped; j++)
+		{
+		  channel_data[start+j] = (short)filtered_signal[j];
+		}
+	    }
+	  if (i==num_windows-1) // last window
+	    {
+	      for (j = window_end_chopped; j <= filtered_signal_size; j++)
+		{
+		  channel_data[start+j] = (short)filtered_signal[j];
+		}
+	    } 
+	}
+    }
+  /// that means that we just do one shot padded with 0
+  if (filtered_signal_size>num_samples)
+    {
+      // read the data and then padd with 00000
+      for (j = 0; j < num_samples; j++)
+	{
+	  filtered_signal[j] = channel_data[j];
+	}
+      for (j = num_samples; j < filtered_signal_size; j++)
+	{
+	  filtered_signal[j] =  0;
+	}
+      // do the fft forward, will give us an array of complex values
+      fftw_execute(fft_plan_forward); // results is stored in out array
+      // do the filtering, array out has a size of m
+      for(j=0; j < m;j++)
+	{
+	  out[j][0]=out[j][0]*filter_function[j];
+	  out[j][1]=out[j][1]*filter_function[j];
+	}
+      // reverse the fft
+      fftw_execute(fft_plan_backward);
+      // rescale the results by the factor of filtered_signal_size
+      for (j=0;j < filtered_signal_size;j++)
+	{
+	  filtered_signal[j]=filtered_signal[j]/filtered_signal_size;
+	}
+      for (j=0; j < num_samples; j++)
+	{
+	  channel_data[j]=(short)filtered_signal[j];
+	}
+    }
+  free(filter_function);
+  fftw_destroy_plan(fft_plan_forward);
+  fftw_destroy_plan(fft_plan_backward);
+  fftw_free(filtered_signal); fftw_free(out);
+  return 0;
+}
+
+
+
+
+
 int dual_band_pass_filter_one_channel_fftw(char* prog_name, short* channel_data, int num_samples, int filtered_signal_size, int sampling_rate, double lower_pass_1, double higher_pass_1, double lower_pass_2, double higher_pass_2)
 {
   // this is exactly like band_pass_filter_one_channel_fftw() but with 

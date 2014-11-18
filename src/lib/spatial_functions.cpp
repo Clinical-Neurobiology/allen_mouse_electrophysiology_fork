@@ -6403,6 +6403,93 @@ void shrink_map(double* map, int x_size, int y_size, double* smap, int& sx, int&
   return;
 }
 
+int detect_head_turns_peak(double* hd, 
+			   int size, 
+			   int window_size, 
+			   int window_slide, 
+			   double threshold, 
+			   double* amplitude, 
+			   int* whl_index,
+			   int& num_ht)
+{
+  double bl1; // baseline
+  double bl2;
+  double peak;
+  int total_windows=window_size*3;
+  double* ptr;
+  int index=0;
+  num_ht=0;
+
+  while(index<size-total_windows)
+    {
+      ptr=hd+index;
+      bl1=find_min(window_size,ptr);
+      ptr=hd+index+window_size;
+      peak=find_max(window_size,ptr);
+      ptr=hd+index+(window_size*2);
+      bl2=find_min(window_size,ptr);
+
+      if(peak-bl1>threshold&&peak-bl2>threshold) // event detected
+	{
+	  ptr=hd+index+window_size;
+	  whl_index[num_ht]=find_max_index(window_size,ptr)+index+window_size;
+	  amplitude[num_ht]= ((peak-bl1)+(peak-bl2))/2;
+	  //cerr << bl1 << " " << peak << " " << bl2 << " diff1:" << peak-bl1 << " diff2:" << peak-bl2 << " whl_index:" << whl_index[num_ht] << " amplitude:" << amplitude[num_ht] << " num:" << num_ht << "\n";
+	  num_ht++;
+	  index=index+window_size*2; // the peak should not be counted twice
+	}
+      else
+	{
+	  index=index+window_slide;
+	}
+    }
+  return 0;
+}
+int detect_head_turns_trough(double* hd, 
+			     int size, 
+			     int window_size, 
+			     int window_slide, 
+			     double threshold, 
+			     double* amplitude, 
+			     int* whl_index,
+			     int& num_ht)
+{
+  double bl1; // baseline
+  double bl2;
+  double trough;
+  int total_windows=window_size*3;
+  double* ptr;
+  int index=0;
+  num_ht=0;
+
+  while(index<size-total_windows)
+    {
+      ptr=hd+index;
+      bl1=find_max(window_size,ptr);
+      ptr=hd+index+window_size;
+      trough=find_min(window_size,ptr);
+      ptr=hd+index+(window_size*2);
+      bl2=find_max(window_size,ptr);
+
+      if(bl1-trough>threshold&&bl2-trough>threshold) // event detected
+	{
+	  ptr=hd+index+window_size;
+	  whl_index[num_ht]=find_min_index(window_size,ptr)+index+window_size;
+	  amplitude[num_ht]= ((bl1-trough)+(bl2-trough))/2;
+	  //cerr << bl1 << " " << peak << " " << bl2 << " diff1:" << peak-bl1 << " diff2:" << peak-bl2 << " whl_index:" << whl_index[num_ht] << " amplitude:" << amplitude[num_ht] << " num:" << num_ht << "\n";
+	  num_ht++;
+	  index=index+window_size*2; // the peak should not be counted twice
+	}
+      else
+	{
+	  index=index+window_slide;
+	}
+    }
+  return 0;
+}
+
+
+
 
 /*
 bool speed_in_windows(string prog_name,
