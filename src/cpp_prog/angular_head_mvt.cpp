@@ -25,6 +25,7 @@ struct head_turn
   double amplitude;
   int whl_index;
   int res_index;
+  int trial;
 };
 
 
@@ -38,15 +39,17 @@ int main(int argc, char *argv[])
   bool with_f_opt=false;
   bool with_t_opt=false;
   bool with_p_opt=false;
+  bool with_T_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=4;
   int non_opt_arguments; // given by the user
   double smooth_hd=0;
   double min_frequency=0;
   double max_frequency=0;
+  string trial_file_name;
   int print_samples=50;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "p:ls:fm:M:t")) != -1)
+  while ((opt=getopt(argc, argv, "p:ls:fm:M:tT:")) != -1)
     {
       switch (opt)
 	{
@@ -87,6 +90,13 @@ int main(int argc, char *argv[])
 	    print_samples=atoi(optarg);
 	    break;
 	  }
+	case 'T':
+	  {
+	    with_T_opt=true;
+	    trial_file_name=optarg;
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -106,6 +116,7 @@ int main(int argc, char *argv[])
       cerr << "Option -f: will filter the linearized hd data, use -m and -M to give min and max frequency of bandpass filter\n";
       cerr << "Option -t: will print the detected angular head turns\n";
       cerr << "Option -p: will print the path surrounding detected events, give the numper of samples to print before and after the detected event\n";
+      cerr <<"option -T, will add trial number to most outputs\n";
       cerr << "you gave: \n";
       for (int i = 0; i < argc; i++)
 	{
@@ -136,6 +147,11 @@ int main(int argc, char *argv[])
   double peak_threshold=25;
   int num_ht;
   double normalize_path=0;
+
+  int* start_trial;
+  int* end_trial;
+  int trial_lines;
+
 
   // read arguments
   whd_file_name =  argv[optind];
@@ -192,6 +208,38 @@ int main(int argc, char *argv[])
      delete[] hd;
      return 1;
    }
+ 
+ // read the trial file
+ if(with_T_opt==true)
+   {
+     if(! file_length(prog_name,trial_file_name, trial_lines))
+       {
+	 delete[] x;
+	 delete[] y;
+	 delete[] hd;
+	 return 1;
+       }
+      // get the data in the array res_data
+      start_trial = new  int[trial_lines];
+      end_trial = new int [trial_lines];
+      if(! read_two_columns_file(prog_name, trial_file_name, start_trial, end_trial, trial_lines))
+	{
+	  delete[] x;
+	  delete[] y;
+	  delete[] hd;
+	  delete[] start_trial;
+	  delete[] end_trial;
+	  return 1;
+	}
+   }
+ else // if the option trial was not given, make an trial covering all session
+   {
+     trial_lines=1;
+     start_trial = new  int[trial_lines];
+     end_trial = new int [trial_lines];
+     start_trial[0]= 0;
+     end_trial[0] = (whd_lines+1)*res_samples_per_whl_sample;
+       }
  
  hd_lin = new double[whd_lines];
  hd_lin_fil = new double[whd_lines];
@@ -255,6 +303,22 @@ int main(int argc, char *argv[])
    }
  num_head_turns=num_head_turns+num_ht;
 
+
+ // assign a trial to each detected mvt
+ for(int i = 0; i < num_head_turns;i++)
+   head_turns[i].trial=-1;
+ for(int i = 0; i < num_head_turns;i++)
+   {
+     for(int j = 0; j < trial_lines;j++)
+       {
+	 if(head_turns[i].res_index>=start_trial[j]&&head_turns[i].res_index<end_trial[j])
+	   {
+	     head_turns[i].trial=j+1;
+	     j=trial_lines;
+	   }
+       }
+   }
+
  if(with_t_opt)
    {
      for(int i = 0; i < num_head_turns;i++)
@@ -263,7 +327,15 @@ int main(int argc, char *argv[])
 	      << head_turns[i].type << " " 
 	      << head_turns[i].amplitude << " " 
 	      << head_turns[i].whl_index << " "
-	      << head_turns[i].res_index << '\n';
+	      << head_turns[i].res_index ;
+	 if(with_T_opt)
+	   {
+	     cout << head_turns[i].trial << '\n';
+	   }
+	 else
+	   {
+	     cout << '\n';
+	   }
        }
    }
  
@@ -281,7 +353,13 @@ int main(int argc, char *argv[])
 	 
 	 for(int j =0; j < print_samples*2; j++)
 	   {
-	     cout << i << " " << head_turns[i].type << " " << j-print_samples << " " << ptrd[j]-normalize_path << '\n';
+	     cout << i << " " ;
+	     if(with_T_opt)
+	       {
+		 cout << head_turns[i].trial << " " ;
+	       }
+
+	     cout << head_turns[i].type << " " << j-print_samples << " " << ptrd[j]-normalize_path << '\n';
 	   }
        }
    }
@@ -295,5 +373,7 @@ int main(int argc, char *argv[])
  delete[] head_turns;
  delete[] amplitude;
  delete[] whl_index;
+ delete[] start_trial;
+ delete[] end_trial;
  return (0);
 }
