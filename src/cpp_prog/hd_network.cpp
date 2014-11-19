@@ -81,8 +81,6 @@ struct time_window
 };
 
 
-
-
 // function to sort hiRate_event based on peak_res with qsort
 static int cmp_hiRate(const void *p1, const void *p2)
 {
@@ -126,12 +124,14 @@ int main(int argc, char *argv[])
   bool with_I_opt=false;
   bool with_n_opt=false;
   bool with_W_opt=false;
+  bool with_H_opt=false;
   string interval_file_name;
+  string head_turns_file_name;
   string trial_file_name;
   char *prog_name=argv[0];
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "P:nhw:cpet:IWs:l:")) != -1)
+  while ((opt=getopt(argc, argv, "H:P:nhw:cpet:IWs:l:")) != -1)
     {
       switch (opt)
 	{
@@ -198,6 +198,13 @@ int main(int argc, char *argv[])
 	    with_I_opt=true;
 	    break;
 	  }
+	case 'H':
+	  {
+	    with_H_opt=true;
+	    head_turns_file_name=optarg;
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -225,8 +232,8 @@ int main(int argc, char *argv[])
       cerr <<"option -n, will analyse network-world angle and path in sliding time windows\n";
       cerr <<"option -s, give the window size in ms\n";
       cerr <<"option -l, give the step of the window in ms\n";
-      
       cerr <<"option -P, set pixels per cm\n";
+      cerr <<"option -H, print crosscorrelation between head turns and network angle\n";
       cerr << '\n';
       cerr << "output:\n\n";
       cerr << "you gave " << non_opt_arguments << " :\n";
@@ -307,7 +314,7 @@ int main(int argc, char *argv[])
   double* y_event;
   double* hd_event;
 
-
+  
   int pair_lines;  
   int* pair1;
   int* pair2;
@@ -332,6 +339,16 @@ int main(int argc, char *argv[])
   int start_window, end_window;
   double* tw_time;
   double* tw_network;
+
+
+ 
+  int ht_lines; // head turns
+  int* ht_no=NULL;
+  char* ht_type=NULL;
+  double* ht_amplitude=NULL;
+  int* ht_whl_index=NULL;
+  int* ht_res_index=NULL;
+
 
   if (res_sampling_rate<10)
     {
@@ -687,7 +704,53 @@ int main(int argc, char *argv[])
 	  return 1;
 	}
     }
+
+  if(with_H_opt) // read head turns file
+    {
+      if(!file_length(prog_name,head_turns_file_name,ht_lines))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] whd;
+	  delete[] xwhd;
+	  delete[] ywhd;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  delete[] iRate_file_names;
+	  delete[] all_iRate;
+	  delete[] all_iRate_time;
+	  return 1;
+	}  
+      ht_no = new int[ht_lines];
+      ht_type = new char[ht_lines];
+      ht_amplitude = new double [ht_lines];
+      ht_whl_index = new int [ht_lines];
+      ht_res_index = new int [ht_lines];
+      
+      if(!read_five_columns_file(prog_name,head_turns_file_name,ht_no,ht_type,ht_amplitude,ht_whl_index,ht_res_index,ht_lines))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] whd;
+	  delete[] xwhd;
+	  delete[] ywhd;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  delete[] iRate_file_names;
+	  delete[] all_iRate;
+	  delete[] all_iRate_time;
+	  delete[] ht_no;
+	  delete[] ht_type;
+	  delete[] ht_amplitude;
+	  delete[] ht_whl_index;
+	  delete[] ht_res_index;
+	  return 1;
+	}
+    }
   
+ 
   if (range%degrees_per_bin!=0)
     {
       cerr << prog_name << ": "<< range << "/" << degrees_per_bin << " is not an integer\n";
@@ -1237,6 +1300,71 @@ int main(int argc, char *argv[])
     }
 
 
+
+
+
+
+
+
+  //////////////////////
+  //////////////////////
+  //////////////////////
+  /// output section ///
+  //////////////////////
+  //////////////////////
+  //////////////////////
+
+
+  ////////////////////////////////////////////////////////////////////////////////////
+  //// get a crosscorrelation between detected head turns and network orientation ////
+  ////////////////////////////////////////////////////////////////////////////////////
+  if(with_H_opt)
+    {
+      int ht_window_size_ms=4000;
+      int ht_window_size_res=(ht_window_size_ms/1000)*res_sampling_rate;
+      int min_diff=0-ht_window_size_res/2;
+      int max_diff=ht_window_size_res/2;
+      int res_diff;
+      double ms_diff;
+      // print single events that falls around the detected head turns, use 2 sec on each side
+      // hd_trial_id  hd_time_cross hd_nwa hd_drift
+      for(int i = 0; i < ht_lines; i++)
+	{
+	  for(int j =0; j < num_hiRate_network;j++)
+	    {
+	      res_diff=hiRate_network[j].peak_res-ht_res_index[i];
+	      if(res_diff>min_diff&&res_diff<max_diff)
+		{
+		  ms_diff=(double)res_diff*1000.0/(double)res_sampling_rate;
+		  cout << ht_no[i] << " "
+		       << ht_type[i] << " " 
+		       << ht_amplitude[i] << " "
+		       << ht_res_index[i] << " " 
+		       << hiRate_network[j].peak_res << " "
+		       << ms_diff << " "
+		       << hiRate_network[j].hd << " "
+		       << hiRate_network[j].network_world_angle_linear << " "
+		       << hiRate_network[j].drift << " "
+		       << hiRate_network[j].trial_no << " "
+		       << hiRate_network[j].trial_time_sec  << "\n";
+		}
+	    }
+	}
+      delete[] ht_no;
+      delete[] ht_type;
+      delete[] ht_amplitude;
+      delete[] ht_whl_index;
+      delete[] ht_res_index;
+    }
+
+
+
+
+
+
+
+
+
   ////////////////////////////////
   /// analysis on time windows ///
   ////////////////////////////////
@@ -1368,14 +1496,6 @@ int main(int argc, char *argv[])
     }
 
 
-
-  //////////////////////
-  //////////////////////
-  //////////////////////
-  /// output section ///
-  //////////////////////
-  //////////////////////
-  //////////////////////
   // phase of neurons in the network
   if(with_p_opt)
     {
@@ -1538,73 +1658,5 @@ int main(int argc, char *argv[])
   delete[] next_clu_counterclockwise;
   delete[] angular_speed;
   delete[] linear_speed;
-
-
-  
-  // if(with_t_opt)
-  //   {
-  //     trial_no_event = new int[num_events];
-  //     condition_event = new string[num_events];
-  //     within_trial_time_event = new int[num_events];
-  //     for(int i = 0; i < num_events;i++)
-  // 	{
-  // 	  trial_no_event[i]=-1;
-  // 	  condition_event[i]="na"; // by default
-  // 	  within_trial_time_event[i]=-1;
-  // 	}
-      
-  //     for(int i = 0; i < num_events;i++)
-  // 	{
-  // 	  for(int j =0; j < trial_lines;j++)
-  // 	    {
-  // 	      if(peak_res[i]>=start_trial[j]&&peak_res[i]<end_trial[j])
-  // 		{
-  // 		  trial_no_event[i]=trial_no[j];
-  // 		  condition_event[i]=condition[j];
-  // 		  within_trial_time_event[i]=peak_res[i]-start_trial[j];
-  // 		}
-  // 	    }
-  // 	}
-  //   }
- 
-  // // print the events
-  // for(int i=0; i<num_events;i++)
-  //   {
-  //     cout << setprecision(12) << time_point_res[start_index[i]] << " " << time_point_res[peak_index[i]] << " " << time_point_res[end_index[i]] << " " << iRate_peak[i];
-  //     if(with_h_opt)
-  // 	cout << " " <<  x_event[i] << " " << y_event[i] << " " << hd_event[i];
-  //     if(with_t_opt)
-  // 	cout << " " <<  trial_no_event[i] << " " << condition_event[i] << " " << within_trial_time_event[i];
-  //     cout << "\n";
-  //   }
-
-  // if(with_t_opt)
-  //   {
-  //     delete[] trial_no;
-  //     delete[] condition;
-  //     delete[] start_trial;
-  //     delete[] end_trial;
-  //     delete[] trial_no_event;
-  //     delete[] condition_event;
-  //     delete[] within_trial_time_event;
-  //   }
-  // if(with_h_opt)
-  //   {
-  //     delete[] x_whd;
-  //     delete[] y_whd;
-  //     delete[] hd_whd;
-  //     delete[] x_event;
-  //     delete[] y_event;
-  //     delete[] hd_event;
-  //   }
-  // delete[] start_index;
-  // delete[] end_index;
-  // delete[] peak_index;
-  // delete[] event_length;
-  // delete[] iRate_peak;
-  // delete[] peak_res;
-  // delete[] iRate;
-  // delete[] iRate_sorted;
-  // delete[] time_point_res;
   return 0;
 }

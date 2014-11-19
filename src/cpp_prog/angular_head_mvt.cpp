@@ -37,14 +37,16 @@ int main(int argc, char *argv[])
   bool with_l_opt=false;
   bool with_f_opt=false;
   bool with_t_opt=false;
+  bool with_p_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=4;
   int non_opt_arguments; // given by the user
   double smooth_hd=0;
   double min_frequency=0;
   double max_frequency=0;
+  int print_samples=50;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "ls:fm:M:t")) != -1)
+  while ((opt=getopt(argc, argv, "p:ls:fm:M:t")) != -1)
     {
       switch (opt)
 	{
@@ -79,7 +81,12 @@ int main(int argc, char *argv[])
 	    with_t_opt=true;
 	    break;
 	  }
-
+	case 'p':
+	  {
+	    with_p_opt=true;
+	    print_samples=atoi(optarg);
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -98,6 +105,7 @@ int main(int argc, char *argv[])
       cerr << "Option -l: print the original and linearized whd data\n";
       cerr << "Option -f: will filter the linearized hd data, use -m and -M to give min and max frequency of bandpass filter\n";
       cerr << "Option -t: will print the detected angular head turns\n";
+      cerr << "Option -p: will print the path surrounding detected events, give the numper of samples to print before and after the detected event\n";
       cerr << "you gave: \n";
       for (int i = 0; i < argc; i++)
 	{
@@ -122,11 +130,12 @@ int main(int argc, char *argv[])
   int whd_lines;
 
   head_turn* ptr;
+  double* ptrd;
   int window_size_peak=25; // 25 samples so 500 ms 
   int window_slide=5; // so 100 ms
   double peak_threshold=25;
   int num_ht;
-
+  double normalize_path=0;
 
   // read arguments
   whd_file_name =  argv[optind];
@@ -257,6 +266,26 @@ int main(int argc, char *argv[])
 	      << head_turns[i].res_index << '\n';
        }
    }
+ 
+ if(with_p_opt)
+   {
+     for(int i = 0; i < num_head_turns;i++)
+       {
+	 ptrd=hd_lin_fil+head_turns[i].whl_index-print_samples;
+	 
+	 // normalise to peak or trough
+	 if(head_turns[i].type=='p')
+	   normalize_path=find_max(print_samples*2,ptrd);
+	 if(head_turns[i].type=='t')
+	   normalize_path=find_min(print_samples*2,ptrd);
+	 
+	 for(int j =0; j < print_samples*2; j++)
+	   {
+	     cout << i << " " << head_turns[i].type << " " << j-print_samples << " " << ptrd[j]-normalize_path << '\n';
+	   }
+       }
+   }
+
 
  delete[] x;
  delete[] y;

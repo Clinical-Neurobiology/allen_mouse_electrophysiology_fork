@@ -6431,10 +6431,9 @@ int detect_head_turns_peak(double* hd,
 
       if(peak-bl1>threshold&&peak-bl2>threshold) // event detected
 	{
-	  ptr=hd+index+window_size;
+	  ptr=hd+index+window_size; // get the middle window
 	  whl_index[num_ht]=find_max_index(window_size,ptr)+index+window_size;
 	  amplitude[num_ht]= ((peak-bl1)+(peak-bl2))/2;
-	  //cerr << bl1 << " " << peak << " " << bl2 << " diff1:" << peak-bl1 << " diff2:" << peak-bl2 << " whl_index:" << whl_index[num_ht] << " amplitude:" << amplitude[num_ht] << " num:" << num_ht << "\n";
 	  num_ht++;
 	  index=index+window_size*2; // the peak should not be counted twice
 	}
