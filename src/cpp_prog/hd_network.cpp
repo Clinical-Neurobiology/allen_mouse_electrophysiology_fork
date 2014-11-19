@@ -236,7 +236,7 @@ int main(int argc, char *argv[])
       cerr <<"option -H, print crosscorrelation between head turns and network angle\n";
       cerr << '\n';
       cerr << "output:\n\n";
-      cerr << "you gave " << non_opt_arguments << " :\n";
+      cerr << "you gave " << non_opt_arguments << " arguments but it needs " << num_arg_needed << "\n";
       for (int i = 0; i < argc; i++)
 	{
 	  cerr << argv[i] << '\n';
@@ -1327,7 +1327,6 @@ int main(int argc, char *argv[])
       int res_diff;
       double ms_diff;
       // print single events that falls around the detected head turns, use 2 sec on each side
-      // hd_trial_id  hd_time_cross hd_nwa hd_drift
       for(int i = 0; i < ht_lines; i++)
 	{
 	  for(int j =0; j < num_hiRate_network;j++)
