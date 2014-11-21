@@ -109,6 +109,7 @@ int main(int argc, char *argv[])
   double smooth_xy_whd_sd=5;
   double smooth_angular_speed_sd=5;
   double smooth_linear_speed_sd=5;
+  double smooth_occ_histo=1;
   double px_per_cm=10;
   int degrees_per_bin=10;
   int range=360;
@@ -125,13 +126,15 @@ int main(int argc, char *argv[])
   bool with_n_opt=false;
   bool with_W_opt=false;
   bool with_H_opt=false;
+  bool with_r_opt=false;
+  bool with_R_opt=false;
   string interval_file_name;
   string head_turns_file_name;
   string trial_file_name;
   char *prog_name=argv[0];
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "H:P:nhw:cpet:IWs:l:")) != -1)
+  while ((opt=getopt(argc, argv, "H:P:nhw:cpet:Ii:Ws:l:rR")) != -1)
     {
       switch (opt)
 	{
@@ -198,10 +201,26 @@ int main(int argc, char *argv[])
 	    with_I_opt=true;
 	    break;
 	  }
+	case 'i':
+	  {
+	    with_i_opt=true;
+	    interval_file_name=optarg;
+	    break;
+	  }
 	case 'H':
 	  {
 	    with_H_opt=true;
 	    head_turns_file_name=optarg;
+	    break;
+	  }
+	case 'r':
+	  {
+	    with_r_opt=true;
+	    break;
+	  }
+	case 'R':
+	  {
+	    with_R_opt=true;
 	    break;
 	  }
 
@@ -234,6 +253,8 @@ int main(int argc, char *argv[])
       cerr <<"option -l, give the step of the window in ms\n";
       cerr <<"option -P, set pixels per cm\n";
       cerr <<"option -H, print crosscorrelation between head turns and network angle\n";
+      cerr <<"option -r, will rescue the tuning curve of hd cells by rotating hd data using the network-world angle, and print the tuning curves\n";
+      cerr <<"option -R, will do like -r but without changing the hd data. To be used as control condition\n";
       cerr << '\n';
       cerr << "output:\n\n";
       cerr << "you gave " << non_opt_arguments << " arguments but it needs " << num_arg_needed << "\n";
@@ -275,6 +296,7 @@ int main(int argc, char *argv[])
   int trial_lines;
 
   int num_bins_cross;
+  int num_bins;
 
   double* linear_speed;
   double* angular_speed;
@@ -307,7 +329,9 @@ int main(int argc, char *argv[])
   int ei1;
   double* double_ptr;
   int num_hiRate_network;
+  int num_hiRate_network_cp;
   hiRate_event* hiRate_network;
+  hiRate_event* hiRate_network_cp;
   int* res_hiRate;
 
   double* x_event;
@@ -325,9 +349,11 @@ int main(int argc, char *argv[])
   double* all_hd_histo;
   double* one_hd_histo;
   double* hd_spike;
+  double* occ_histo=NULL;
+  double* rate_histo=NULL;
   int* num_valid_spikes;
   double ms_per_sample = (double)res_samples_per_whd_sample/((double)res_sampling_rate/1000); 
-
+  double* whd_adjust=NULL;
   int* neuron_phase;
   int* next_clu_clockwise;
   int* next_clu_counterclockwise;
@@ -349,6 +375,11 @@ int main(int argc, char *argv[])
   int* ht_whl_index=NULL;
   int* ht_res_index=NULL;
 
+  if(with_R_opt==true&&with_r_opt==false)
+    {
+      cerr << prog_name << ", -R can only be used with -r\n";
+      return (1);
+    }
 
   if (res_sampling_rate<10)
     {
@@ -537,6 +568,12 @@ int main(int argc, char *argv[])
       start_interval[0]= 0;
       end_interval[0] = res[res_lines-1] + 1; // get the largest res value and add 1 to analys all spikes
     }
+
+  
+
+
+
+
 
    /////////////////////////////////////////////////
   //////////////// read the trial file//////////
@@ -1051,7 +1088,7 @@ int main(int argc, char *argv[])
     {
       if(hiRate_network[i].hd!=-1.0)
 	{
-	  hiRate_network[i].network_world_angle=hiRate_network[i].phase - hiRate_network[i].hd;
+	  hiRate_network[i].network_world_angle= hiRate_network[i].hd-hiRate_network[i].phase;
 	  if(hiRate_network[i].network_world_angle<0)
 	    hiRate_network[i].network_world_angle=hiRate_network[i].network_world_angle+360;
 	}
@@ -1356,7 +1393,112 @@ int main(int argc, char *argv[])
       delete[] ht_res_index;
     }
 
+  if(with_r_opt)
+    {
 
+      int swhd_index;
+      int ewhd_index;
+      double nwa;
+      whd_adjust= new double[whd_lines];
+      num_bins=360/degrees_per_bin;
+      occ_histo = new double[num_bins];
+      rate_histo = new double[num_bins];
+      hiRate_network_cp = new hiRate_event[num_hiRate_network];
+     
+
+      // for each cell, 
+      for(int i = 0; i < cell_lines; i++)
+	{
+
+	  for(int j = 0; j < whd_lines;j++)
+	    whd_adjust[j]=whd[j];
+
+	  // get hiRate_network events that do not include the cell of interest
+	  num_hiRate_network_cp=0;
+	  for(int j = 0; j < num_hiRate_network;j++)
+	    {
+	      if(hiRate_network[j].clu!=cells[i])
+		{
+		  hiRate_network_cp[num_hiRate_network_cp]=hiRate_network[j];
+		  num_hiRate_network_cp++;
+		}
+	    }
+
+	  if(with_R_opt==false)
+	    {
+	      // mess up the whl file
+	      for(int j =0; j < num_hiRate_network_cp-1;j++) // no treatment after the last one
+		{ 
+		  if(hiRate_network_cp[j].clu!=cells[i])
+		    {
+		      swhd_index=(hiRate_network_cp[j].peak_res/res_samples_per_whd_sample)-1; // minus 1 because whl[0] is sample 400 for historical reason
+		      ewhd_index=(hiRate_network_cp[j+1].peak_res/res_samples_per_whd_sample)-1;
+		      nwa=hiRate_network_cp[j].network_world_angle;
+		      for(int k = swhd_index;k<ewhd_index;k++)
+			{
+			  if(whd_adjust[k]!=-1.0&&nwa!=-1.0)
+			    whd_adjust[k]=(whd_adjust[k]-nwa);
+			  if(whd_adjust[k]<0)
+			    whd_adjust[k]=whd_adjust[k]+360;
+			}
+		    }
+ 		}
+	    }
+	  // set the spike hd
+	  spike_head_direction(prog_name,
+			       whd_adjust,
+			       whd_lines,
+			       res,
+			       res_lines,
+			       hd_spike,
+			       res_samples_per_whd_sample,
+			       start_interval,
+			       end_interval,
+			       interval_lines);
+ 	  
+	  
+	  // calculate the occupancy histogram
+	  occupancy_histogram(num_bins,
+			      degrees_per_bin,
+			      whd_adjust,
+			      whd_lines,
+			      occ_histo,
+			      ms_per_sample,
+			      start_interval,
+			      end_interval,
+			      interval_lines,
+			      res_samples_per_whd_sample,
+			      1);
+	  smooth_double_gaussian_circular(prog_name,occ_histo,num_bins,smooth_occ_histo,-1);
+	  // create the rate histogram
+	  create_place_field_linear(num_bins,
+				    degrees_per_bin, 
+				    hd_spike, 
+				    clu,
+				    res_lines,
+				    cells[i],
+				    occ_histo,
+				    rate_histo,
+				    1);
+	  smooth_double_gaussian_circular(prog_name,rate_histo,num_bins,smooth_occ_histo,-1);
+      
+	  // print the histogram
+	  for(int x = 0; x < num_bins; x++)
+	    {
+	      cout << cells[i] << ' '
+		   << x*degrees_per_bin << ' ' 
+		   <<  rate_histo[x] << '\n'; 
+	    }
+
+
+	}
+
+
+      delete[] whd_adjust;
+      delete[] occ_histo;
+      delete[] rate_histo;
+      delete[] hiRate_network_cp;
+    }
 
 
 
