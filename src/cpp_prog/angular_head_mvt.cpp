@@ -343,23 +343,29 @@ int main(int argc, char *argv[])
    {
      for(int i = 0; i < num_head_turns;i++)
        {
-	 ptrd=hd_lin_fil+head_turns[i].whl_index-print_samples;
 	 
 	 // normalise to peak or trough
 	 if(head_turns[i].type=='p')
-	   normalize_path=find_max(print_samples*2,ptrd);
+	   {
+	     normalize_path=hd_lin_fil[head_turns[i].whl_index];
+	   }
 	 if(head_turns[i].type=='t')
-	   normalize_path=find_min(print_samples*2,ptrd);
-	 
+	   {
+	     normalize_path=hd_lin_fil[head_turns[i].whl_index];
+	   }
+	 ptrd=hd_lin_fil+head_turns[i].whl_index-print_samples;
 	 for(int j =0; j < print_samples*2; j++)
 	   {
-	     cout << i << " " ;
-	     if(with_T_opt)
+	     if(j%2==0)
 	       {
-		 cout << head_turns[i].trial << " " ;
+		 cout << i << " " ;
+		 if(with_T_opt)
+		   {
+		     cout << head_turns[i].trial << " " ;
+		   }
+		 
+		 cout << head_turns[i].type << " " << ((j-print_samples)*res_samples_per_whl_sample)/(double)res_sampling_rate*1000.00 << " " << ptrd[j]-normalize_path << '\n';
 	       }
-
-	     cout << head_turns[i].type << " " << j-print_samples << " " << ptrd[j]-normalize_path << '\n';
 	   }
        }
    }
