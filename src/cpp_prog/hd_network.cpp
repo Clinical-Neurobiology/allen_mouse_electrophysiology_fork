@@ -128,13 +128,14 @@ int main(int argc, char *argv[])
   bool with_H_opt=false;
   bool with_r_opt=false;
   bool with_R_opt=false;
+  bool with_S_opt=false;
   string interval_file_name;
   string head_turns_file_name;
   string trial_file_name;
   char *prog_name=argv[0];
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "H:P:nhw:cpet:Ii:Ws:l:rR")) != -1)
+  while ((opt=getopt(argc, argv, "H:P:nhw:cpet:Ii:Ws:l:rRS")) != -1)
     {
       switch (opt)
 	{
@@ -223,6 +224,11 @@ int main(int argc, char *argv[])
 	    with_R_opt=true;
 	    break;
 	  }
+	case 'S':
+	  {
+	    with_S_opt=true;
+	    break;
+	  }
 
 	default : 
 	  {
@@ -255,6 +261,7 @@ int main(int argc, char *argv[])
       cerr <<"option -H, print crosscorrelation between head turns and network angle\n";
       cerr <<"option -r, will rescue the tuning curve of hd cells by rotating hd data using the network-world angle, and print the tuning curves\n";
       cerr <<"option -R, will do like -r but without changing the hd data. To be used as control condition\n";
+      cerr <<"option -S, will print status of the tuning curves after rescue\n";
       cerr << '\n';
       cerr << "output:\n\n";
       cerr << "you gave " << non_opt_arguments << " arguments but it needs " << num_arg_needed << "\n";
@@ -1405,7 +1412,6 @@ int main(int argc, char *argv[])
       rate_histo = new double[num_bins];
       hiRate_network_cp = new hiRate_event[num_hiRate_network];
      
-
       // for each cell, 
       for(int i = 0; i < cell_lines; i++)
 	{
@@ -1482,18 +1488,38 @@ int main(int argc, char *argv[])
 				    1);
 	  smooth_double_gaussian_circular(prog_name,rate_histo,num_bins,smooth_occ_histo,-1);
       
-	  // print the histogram
-	  for(int x = 0; x < num_bins; x++)
-	    {
-	      cout << cells[i] << ' '
-		   << x*degrees_per_bin << ' ' 
-		   <<  rate_histo[x] << '\n'; 
+	  
+	  if(with_S_opt)
+	    {// print the stats 
+	      double peak_rate;
+	      double num_valid_spikes;
+	      double mean_direction;
+	      double mean_vector_length;
+	      double rayleigh_p;
+
+	      num_valid_spikes=num_valid_spikes_for_cell(prog_name, hd_spike, clu,res_lines,cells[i],-1.0);
+	      peak_rate=find_max(num_bins,rate_histo);
+	      circ_stats_firing_rate_histogram(prog_name,
+					       rate_histo,
+					       num_bins,
+					       num_valid_spikes, 
+					       mean_direction,
+					       mean_vector_length, 
+					       rayleigh_p);
+	      
+	      cout << cells[i] << ' ' 
+		   << num_valid_spikes << ' ' << mean_direction << ' ' << mean_vector_length << ' ' << rayleigh_p << ' ' << peak_rate << '\n';
 	    }
-
-
+	  else
+	    {// print the histogram
+	      for(int x = 0; x < num_bins; x++)
+		{
+		  cout << cells[i] << ' '
+		       << x*degrees_per_bin << ' ' 
+		       <<  rate_histo[x] << '\n'; 
+		}
+	    }
 	}
-
-
       delete[] whd_adjust;
       delete[] occ_histo;
       delete[] rate_histo;
