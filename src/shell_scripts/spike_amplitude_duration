@@ -24,9 +24,10 @@ do
 done
 
 window_size_ms=3
-number_spikes=300
+number_spikes=500
 low_filter=500
 high_filter=5000
+min_iti_between_spikes_ms=15 ## don't include spikes that are within a burst (previous spikes less than 15 ms)
 sampling_rate_res=`get_sampling_rate_dat $1`
 divisor_to_microvolt=`get_divisor_to_microvolt $1`
 ext=spike_amplitude_duration
@@ -70,8 +71,9 @@ do
 	channel_no=`cat /tmp/tetrode_line.$$ | cut -d " " -f $((1+wire))`
 	## print wave form information (amplitude, duration)
 	## use bandpass filter to calculate the amplitude and duration of spike waveform
-	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -v | awk '{print '$wire',$0}'
-	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -t -y 0.05 > /tmp/wave.$wire.$$
+	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -v -r $min_iti_between_spikes_ms | awk '{print '$wire',$0}'
+	wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -l $low_filter -h $high_filter -t -y  0.05 -r $min_iti_between_spikes_ms > /tmp/wave.$wire.$$
+
 	cat /tmp/wave.$wire.$$ | awk '{print '$wire',$0}' >> $1.wave_form_all.$clu
 	## don't use bandpass filter to show the spike waveform, but normalize so that mean is 0
         ##wave_form -d $divisor_to_microvolt -f /tmp/dat_files.$$ /tmp/spike_times.$$ $num_channels $channel_no $window_size_ms $sampling_rate_res -v | awk '{print '$wire',$0}'

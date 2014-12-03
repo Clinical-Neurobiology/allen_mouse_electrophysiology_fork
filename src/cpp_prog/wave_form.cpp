@@ -31,6 +31,7 @@ int main(int argc, char *argv[])
   double high_band_pass=0;
   double divider_mv=1; // to divide the data points to get mv instead of arbitrary scale
   double interval_ms_per_data_point=0; // to resample the wave
+  double refractory_ms=1;
   string interval_file_name;
   bool with_i_opt=false; // flag to give a file with intervals to work on
   bool with_n_opt=false; // flag to normalized the mean to 0
@@ -44,8 +45,9 @@ int main(int argc, char *argv[])
   bool with_v_opt=false; // assume the mean wave form is a spike and will output spike amplitude, spike width at 25% of max amplitude
   bool with_e_opt=false; // print the number of events on which calculation of the mean wave is performed.
   bool with_y_opt=false; // resample the wave form to have a given number of ms between each time point of the wave.
+  bool with_r_opt=false; // do not include spikes for which the previous spike is within x ms
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "eftnmsl:h:i:d:vy:")) != -1)
+  while ((opt=getopt(argc, argv, "eftnmsl:h:i:d:vy:r:")) != -1)
     {
       switch (opt)
 	{
@@ -115,6 +117,13 @@ int main(int argc, char *argv[])
 	    with_t_opt=true;
 	    break;
 	  }
+	case 'r': // spike outside burst
+	  {
+	    with_r_opt=true;
+	    refractory_ms=atof(optarg);
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -148,6 +157,7 @@ int main(int argc, char *argv[])
       cerr <<"Option -v, print the spike amplitude and duration (ms) at 25% of maximum amplitude, duration before trough, duration after trough, peak from baseline before trough, peak from baseline after trough, peak amplitude asymmetry, ms peak from baseline pre to trough and ms peak from baseline post to trough.\n";
       cerr <<"Option -f, works with a list of dat files\n";
       cerr <<"Option -e, print the number of events on which the mean wave form in calculated\n";
+      cerr <<"Option -r, will only consider spikes for which the previous spikes was more than x ms away, give the number of ms as argument.\n";
       cerr << "output: mean\n\n";
       cerr << "you gave " << non_opt_arguments << " arg and it needs " << num_arg_needed << "\n";
       for (int i = 0; i < argc; i++)
@@ -192,6 +202,8 @@ int main(int argc, char *argv[])
   int num_valid_events;
   int start_index_data;
   int end_index_data;
+  int min_iti_res;
+
   // check validity of arg
   if ( 0 != window_size % 2)
     {
@@ -285,7 +297,14 @@ int main(int argc, char *argv[])
 	}
     }
 
-
+  if(with_r_opt)
+    {
+      if(refractory_ms <=0)
+	{
+	  cerr << prog_name << ": refractory_ms with option -r is smaller or equal to 0: " << refractory_ms <<"\n";
+	  return 1;
+	}
+    }
 
 
   /////////////////////////////////////////////////
@@ -340,6 +359,34 @@ int main(int argc, char *argv[])
       delete[] events;
       return 1;
     }
+  if(with_r_opt)
+    {
+      // remove events for which the previous events was within x ms
+      min_iti_res=(int)(refractory_ms*sampling_rate/1000);
+      
+      int* e  = new int[event_lines]; // tmp array for valid events
+      int ve=0; // valid events counter
+      // don't consider the first event it is possible that we missed something before
+      for(int i = 1; i < event_lines;i++)
+	{
+	  if(events[i]-events[i-1]>min_iti_res)
+	    {
+	      e[ve]=events[i];
+	      ve++;
+	    }
+	}
+      // copy back into events array
+      for(int i = 0; i < ve;i++)
+	events[i]=e[i];
+      // set the new length of the array
+      event_lines=ve;
+      // delete tmp array
+      delete[] e;
+    }
+
+
+
+
   
   /////////////////////////////////////////////////
   //////////////// read the interval file//////////
