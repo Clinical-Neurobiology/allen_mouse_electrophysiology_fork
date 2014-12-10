@@ -404,6 +404,7 @@ int main(int argc, char *argv[])
   int* start_interval; // store the values from the interval file
   int* end_interval;
   int num_cells; // from the clu file
+  int first_line_clu;
   // to know how many lines there are in each file
   int res_lines = 0;
   int clu_lines = 0;
@@ -521,6 +522,7 @@ int main(int argc, char *argv[])
       delete[] clu;
       return 1;
     }
+  first_line_clu=num_cells;
   ////////////////  check for length of clu and res files ///////////////
   if (res_lines != clu_lines -1)
     {
@@ -676,10 +678,11 @@ int main(int argc, char *argv[])
   if(with_B_opt)
     { // modify clu res res_lines to keep only burst
       if(with_A_opt)
-	res_lines=keed_random_spikes_as_burst(res,clu,res_lines,num_cells,res_sampling_rate,burst_threshold_ms);
+	res_lines=keed_random_spikes_as_burst(res,clu,res_lines,first_line_clu,res_sampling_rate,burst_threshold_ms);
       else
 	res_lines=keed_spikes_withing_burst(res,clu,res_lines,res_sampling_rate,burst_threshold_ms);      
     }
+
   
  ///////////////////////////////////////////////////
  ////// calculate the size of the map //////////////
