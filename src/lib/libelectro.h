@@ -157,6 +157,43 @@ int comparison_function_double(const void *x, const void *y);
 double heading_delta(double h1, double h2);
 void linearize_circular_data(double* hd,double* hd_lin, int size, double invalid);
 void linear_interpolation_minus_one(double *data, int size);
+
+
+
+struct spike // data to store res clu together for sorting
+{
+  int res; // res value of the spike
+  int clu; // cluster of the spike
+  bool selected; // flag for selection
+  int rand; // store a random number for sorting
+};
+
+// function to sort spikes based on random numbers with qsort
+static int cmp_spike_rand(const void *p1, const void *p2)
+{
+  int y1 = ((const struct spike*)p1)->rand;
+  int y2 = ((const struct spike*)p2)->rand;
+  if (y1 < y2)
+    return -1;
+  if (y1 > y2)
+    return 1;
+  return 0;
+}
+// function to sort spikes based on random numbers with qsort
+static int cmp_spike_res(const void *p1, const void *p2)
+{
+  int y1 = ((const struct spike*)p1)->res;
+  int y2 = ((const struct spike*)p2)->res;
+  if (y1 < y2)
+    return -1;
+  if (y1 > y2)
+    return 1;
+  return 0;
+}
+
+
+
+
 /*****************************************************************
 Functions defined in smooth_functions.cpp
 *****************************************************************/
@@ -181,6 +218,8 @@ struct data_file_si // data_file_short_integer
   int num_samples_in_complete_block; // number of samples in the complete blocks
   int block_size; // in bytes
 };
+
+
 /***************************************************************
 Functions define in data_file_si.cpp         
 **************************************************************/
@@ -287,6 +326,9 @@ bool spike_phase(string prog_name, int* beg_cycle, int* end_cycle, int cycle_lin
 double get_firing_rate(string prog_name, int target_clu, int* res, int* clu, int res_lines, int start_time, int end_time, int res_sampling_rate);
 bool bootstrap_multimodal_circular(string prog_name, double* deg_spike,int* clu, int res_lines,int num_cells,int num_modes_null_hypothesis, int num_bootstrapping_cycles, double* results_p, double* results_z, int* cells,int cell_lines);
 int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, int min_shift_ms);
+int keed_spikes_withing_burst(int* res, int* clu, int res_lines, int res_sampling_rate, double burst_threshold_ms); 
+int keed_random_spikes_as_burst(int* res, int* clu, int res_lines, int num_cells, int res_sampling_rate, double burst_threshold_ms);
+
 
 /*****************************************************************
 Functions from correlation_functions.cpp 

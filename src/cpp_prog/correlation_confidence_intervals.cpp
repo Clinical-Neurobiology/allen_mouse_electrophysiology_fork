@@ -89,5 +89,14 @@ int main(int argc, char *argv[])
   upper_limit_r=fisher_transformation_z_to_r(upper_limit_z);
   lower_limit_r=fisher_transformation_z_to_r(lower_limit_z);
   
+  // cerr << z <<  " "
+  //      << se << " "
+  //      << z_for_significance_level << " "
+  //      << confidence_interval << " "
+  //      << upper_limit_z << " "
+  //      << lower_limit_z << "\n"
+
+
+
   cout << r << " " << upper_limit_r << " " << lower_limit_r << '\n';
 }

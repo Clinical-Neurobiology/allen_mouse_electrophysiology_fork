@@ -47,6 +47,8 @@ int main(int argc, char *argv[])
   bool with_W_opt=false;
   bool with_U_opt=false;
   bool with_C_opt=false;
+  bool with_B_opt=false;
+  bool with_A_opt=false;
   string prog_name=argv[0];
   int num_shufflings=100;
   int num_arg_needed=6;
@@ -63,8 +65,9 @@ int main(int argc, char *argv[])
   string pair_file_name;// correlation for map similarity 0 : all data but -1, 1 removes bins when both cells are at -1
   int number_pixels_with_O=1; // number of pixels outupt when using the -O option
   double pixels_per_cm=6;
+  double burst_threshold_ms=10;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "ab:c:defi:jklmop:r:s:t:uv:w:x:y:zO:SRWU:C")) != -1)
+  while ((opt=getopt(argc, argv, "ab:c:defi:jklmop:r:s:t:uv:w:x:y:zAB:CO:SRWU:")) != -1)
     {
       switch (opt)
 	{
@@ -217,6 +220,19 @@ int main(int argc, char *argv[])
 	    with_C_opt=true;
 	    break;
 	  }
+	case 'B':
+	  {
+	    with_B_opt=true;
+	    burst_threshold_ms=atof(optarg);
+	    break;
+	  }
+	case 'A':
+	  {
+	    with_A_opt=true;
+	    break;
+	  }
+
+
 	default : 
 	  {
 	    return 1;
@@ -262,6 +278,8 @@ int main(int argc, char *argv[])
       cerr << "option -y, give the maximum number of y bins to use in the map\n";
       cerr << "option -W, will not set whl values so that the lowest valid value is 0\n";
       cerr << "option -C, print coherence, unsmoothed map correlated to mean of 8 surrounding bins of unsmoothed map\n";
+      cerr << "option -B, only keep spikes that are part of a burst for analysis, give the number of ms that constitute a burst\n";
+      cerr << "option -A, work with -B, will use randomly selected spikes with same n as number of burst spikes\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupancy outside the time intervals are removed.";
@@ -360,7 +378,20 @@ int main(int argc, char *argv[])
 	  return(1);
 	}
     }
-  
+  if(with_B_opt)
+    {
+      if(burst_threshold_ms<=0)
+	{
+	  cerr << prog_name <<": option -B, the threshold for burst should be larger or equal to 0 but was " << burst_threshold_ms << "\n";
+	  return(1);
+	}
+    }
+  if(with_A_opt==true && with_B_opt==false)
+    {
+      cerr << prog_name <<": option -A only makes sense with option -B\n";
+      return(1);
+    }
+
   
   // pointers to array for the data of the files
   int* res;
@@ -639,6 +670,17 @@ int main(int argc, char *argv[])
     }
 
 
+  ////////////////////////////////////////////////
+  //// keep only spikes that are in a burst /////
+  ///////////////////////////////////////////////
+  if(with_B_opt)
+    { // modify clu res res_lines to keep only burst
+      if(with_A_opt)
+	res_lines=keed_random_spikes_as_burst(res,clu,res_lines,num_cells,res_sampling_rate,burst_threshold_ms);
+      else
+	res_lines=keed_spikes_withing_burst(res,clu,res_lines,res_sampling_rate,burst_threshold_ms);      
+    }
+  
  ///////////////////////////////////////////////////
  ////// calculate the size of the map //////////////
  ///////////////////////////////////////////////////

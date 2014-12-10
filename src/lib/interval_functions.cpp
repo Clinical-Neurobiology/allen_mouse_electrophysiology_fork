@@ -2020,3 +2020,107 @@ int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, i
   delete[] c;
   return 0;
 }
+
+int keed_spikes_withing_burst(int* res, int* clu, int res_lines, int res_sampling_rate, double burst_threshold_ms)
+{
+  int num_spikes=0;
+  int max_diff=(int)(burst_threshold_ms*(double)res_sampling_rate/1000.0);
+  int j;
+  int* r=new int[res_lines];
+  int* c=new int[res_lines];
+  // put only spikes that are valid into r and c arrays
+  for(int i = 1; i < res_lines;i++)
+    {
+      j=i-1;
+      while((j>=0)&(res[i]-res[j]<max_diff))
+	{
+	  if(clu[i]==clu[j]) // there is a previous spike
+	    {
+	      r[num_spikes]=res[i];
+	      c[num_spikes]=clu[i];
+	      num_spikes++;
+	      j=0; // to avoid adding a spike twice
+	    }
+	  j--;
+	}
+    }
+  // copy r and c into res and clu, respectively
+  for(int i = 0; i < num_spikes; i++)
+    {
+      res[i]=r[i];
+      clu[i]=c[i];
+    }
+  delete[] r;
+  delete[] c;
+  return num_spikes;
+}
+
+int keed_random_spikes_as_burst(int* res, int* clu, int res_lines, int num_cells, int res_sampling_rate, double burst_threshold_ms)
+{
+  // randomly select the same number of spikes for each cells than the number of burst spikes
+  int max_diff=(int)(burst_threshold_ms*(double)res_sampling_rate/1000.0);
+  spike* all_spikes = new spike[res_lines];
+  spike* one_cell_spikes = new spike[res_lines];
+  int num_spikes_one_cell=0;
+  int num_spikes=0;
+  int num_burst_spikes;
+  srand((unsigned)time(0));  
+  int k;
+  for(int i = 0; i <= num_cells;i++)
+    {
+      num_burst_spikes=0;
+      // find how many burst spikes are there
+      for(int j = 1; j < res_lines;j++)
+	{
+	  if(clu[j]==i)
+	    {
+	      k=j-1;
+	      while((k>=0) &(res[j]-res[k]<max_diff))
+		{
+		  if(clu[j]==clu[k]) 
+		    {
+		      num_burst_spikes++;
+		      k=0; 
+		    }
+		  k--;
+		}
+	    }
+	}
+      // put all the spikes of this cell in spike structure
+      // and count the spikes
+      num_spikes_one_cell=0;
+      for(int j = 0; j < res_lines;j++)
+	{
+	  if(clu[j]==i)
+	    {
+	      one_cell_spikes[num_spikes_one_cell].res=res[j];
+	      one_cell_spikes[num_spikes_one_cell].clu=clu[j];
+	      one_cell_spikes[num_spikes_one_cell].selected=false;
+	      one_cell_spikes[num_spikes_one_cell].rand=rand(); // assign a random number
+	      num_spikes_one_cell++;
+	    }
+	}
+
+      // randomly sort the spikes of this cell
+      qsort(one_cell_spikes, num_spikes_one_cell, sizeof(one_cell_spikes[0]),cmp_spike_rand);
+      //// take the first x spikes of that cell and add them to all_spikes
+      for(int j = 0; j < num_burst_spikes; j++)
+	{
+	  all_spikes[num_spikes]=one_cell_spikes[j];
+	  num_spikes++;
+	}
+    }
+
+  // sort the all_spikes array on res values
+  qsort(all_spikes,num_spikes,sizeof(all_spikes[0]),cmp_spike_res);
+  // copy back the data to res and clu arrays
+  for(int i = 0; i < num_spikes;i++)
+    {
+      res[i]=all_spikes[i].res;
+      clu[i]=all_spikes[i].clu;
+    }
+
+  delete[] all_spikes;
+  delete[] one_cell_spikes;
+  return num_spikes;
+}
