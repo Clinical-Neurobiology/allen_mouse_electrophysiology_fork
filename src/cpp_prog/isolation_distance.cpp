@@ -268,7 +268,9 @@ int main(int argc, char *argv[])
 	      break;
 	    }
 	}
-      // if no output, it means that there were more spike in the cluster than foreign spikes
+      //it means that there were more spike in the cluster than foreign spikes, output invalid value
+      if(n_other_cluster<=n_spikes_c1)
+	cout << cell[i] << " " << -1.0 << '\n';
     }
   
   /// free memory
