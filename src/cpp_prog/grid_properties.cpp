@@ -87,6 +87,7 @@ int main(int argc, char *argv[])
   bool with_h_opt=false;
   bool with_k_opt=false;
   bool with_S_opt=false;
+  bool with_P_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
@@ -100,11 +101,12 @@ int main(int argc, char *argv[])
   int min_shift_ms=20000; // 20 sec shift minimum
   int res_samples_per_whl_sample=512; 
   int res_sampling_rate=20000; // in hz
+  double px_per_cm=-1.0; // to print spacing in cm
   srand((unsigned)time(0)); // for the shuffling
   int opt; // to get the option
 
   
-  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:Sw:R:")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:Sw:R:P:")) != -1)
     {
       switch (opt)
 	{
@@ -202,7 +204,12 @@ int main(int argc, char *argv[])
 	    res_sampling_rate=atoi(optarg);
 	    break;
 	  }
-
+	case 'P':
+	  {
+	    with_P_opt=true;
+	    px_per_cm=atof(optarg);
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -237,7 +244,8 @@ int main(int argc, char *argv[])
 	   <<"option -S, will print grid scores after shifting the spikes on the animal's path, " << number_shufflings << " times\n"
 	   <<"option -f, then give the total number of fields to detect in autocorrelation (should be higher than 7)\n"
 	   <<"option -w, then give the res_samples_per_whl_sample, default = 512\n"
-	   <<"option -R, then give the res sampling rate, default = 20000\n";
+	   <<"option -R, then give the res sampling rate, default = 20000\n"
+	   <<"option -P, then give pixels per cm and the output of -s (spacing) will be in cm\n";
       
       cerr << "you gave:\n";	   
       for (int i = 0; i < argc; i++)
@@ -675,15 +683,35 @@ int main(int argc, char *argv[])
       for(int i = 0; i < cell_lines; i++)
 	{       
 	  one_auto_map = all_auto_map + (i*auto_total_bins);
-	  cout << cells[i] << " " << grid_spacing(prog_name,
-						     one_auto_map,
-						     auto_num_bins_x,
-						     auto_num_bins_y,
-						     pixels_per_bin,
-						     number_fields_to_detect, // min number of bins in fields
-						     min_num_bins_per_field,
-						     field_threshold, // threshold for field
-						     -2.) << '\n'; // invalid
+	  cout << cells[i] << " ";
+	  if(with_P_opt)
+	    {
+	      // cm
+	      cout << grid_spacing(prog_name,
+				   one_auto_map,
+				   auto_num_bins_x,
+				   auto_num_bins_y,
+				   pixels_per_bin,
+				   number_fields_to_detect, // min number of bins in fields
+				   min_num_bins_per_field,
+				   field_threshold, // threshold for field
+				   -2.)/px_per_cm;
+	    }
+	  else
+	    {
+	      // pixels
+	      cout << grid_spacing(prog_name,
+				   one_auto_map,
+				   auto_num_bins_x,
+				   auto_num_bins_y,
+				   pixels_per_bin,
+				   number_fields_to_detect, // min number of bins in fields
+				   min_num_bins_per_field,
+				   field_threshold, // threshold for field
+				   -2.);
+	    }
+	  cout << '\n'; // invalid
+	    
 	}
     }
 
