@@ -168,31 +168,6 @@ struct spike // data to store res clu together for sorting
   int rand; // store a random number for sorting
 };
 
-// function to sort spikes based on random numbers with qsort
-static int cmp_spike_rand(const void *p1, const void *p2)
-{
-  int y1 = ((const struct spike*)p1)->rand;
-  int y2 = ((const struct spike*)p2)->rand;
-  if (y1 < y2)
-    return -1;
-  if (y1 > y2)
-    return 1;
-  return 0;
-}
-// function to sort spikes based on random numbers with qsort
-static int cmp_spike_res(const void *p1, const void *p2)
-{
-  int y1 = ((const struct spike*)p1)->res;
-  int y2 = ((const struct spike*)p2)->res;
-  if (y1 < y2)
-    return -1;
-  if (y1 > y2)
-    return 1;
-  return 0;
-}
-
-
-
 
 /*****************************************************************
 Functions defined in smooth_functions.cpp
@@ -468,6 +443,8 @@ int crosscorrelation_in_field(int* clu, int* res,  double* x_spike, int res_line
 			      int* start_interval_index, int* end_interval_index, int interval_lines,
 			      int* clu1,int* clu2,double* low_lim_1, double* low_lim_2, double* high_lim_1, double* high_lim_2,int num_pairs);
 int identify_border_pixels_in_occupancy_map(double* occ_map, int num_bins_x, int num_bins_y, int* border_map, int* border_x, int* border_y, int& num_bins_border);
+int assign_wall_to_border_pixels(string prog_name, int num_bins_x, int num_bins_y, int* border_x, int* border_y, int& num_bins_border,int* wall_id,int* border_map);
+
 int find_border_starting_point(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
 int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_y,int*border_map,int*border_x,int* border_y,int& num_bins_border);
 int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_map,double* one_place_field, int num_x_bins_shift_per_cell);

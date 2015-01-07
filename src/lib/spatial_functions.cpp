@@ -3499,7 +3499,7 @@ bool detect_one_field( double* histo,
 		       int& peak_location,
 		       double& peak_field,
 		       double invalid)
-{
+{ // 1d
   // function to detect one field starting from the peak value
   // the pixels for which the function tries to cumulate to form a field are set to invalid
   // so that the function do not always work with the same pixels if called many times
@@ -3575,6 +3575,7 @@ bool detect_one_field( double* histo,
     }
   return 1;  
 }
+
 bool detect_one_field( double* map,
 		       int x_bins,
 		       int y_bins,
@@ -3588,10 +3589,10 @@ bool detect_one_field( double* map,
 {
   //  one improvment would be to modify so that the edge of a field could be treated as a field if the firing rate is above threshold
   // that only occurs if a field has a firing rate above 25 Hz, which is rare for ca1
-  
   // function to detect on field starting from the peak value
   // the pixels for which the function tries to cumulate to form a field are set to invalid
   // so that the function do not always work with the same pixels if called many times
+  
   int* x_positive_pixels; // x value of the positive pixels
   int* y_positive_pixels; // y value of the positive pixels
   int num_positive_pixels=0; 
@@ -6230,6 +6231,168 @@ int find_an_adjacent_border_pixel(double* occ_map, int num_bins_x, int num_bins_
     }
   return 0;
 }
+
+
+int assign_wall_to_border_pixels(string prog_name, int num_bins_x, int num_bins_y, int* border_x, int* border_y, int& num_bins_border,int* wall_id,int* border_map)
+{
+  /* 
+     function assumes that there are 2 vertical and 2 horizontal walls.
+     the two vertical or horizontal walls should be in different half of the map
+     We simply count the number of border pixels for each row or column of the map
+     Walls should results in a high number of pixel for a given row or column
+  */
+  
+  double* col_sum = new double[num_bins_x];
+  double* row_sum = new double[num_bins_y];
+  double sum,max;
+  int h1=0,h2=0,v1=0,v2=0; // coordinate of the horizontal and vertical walls
+  int dist_h1=0;
+  int dist_h2=0;
+  int dist_v1=0;
+  int dist_v2=0;
+  int* x;
+  int* y;
+  int* id;
+  int num_bins_wall;
+
+  for(int i = 0; i < num_bins_x; i++)
+    {
+      sum=0;
+      for(int j = 0; j < num_bins_border; j++)
+	{
+	  if(border_x[j]==i)
+	    sum++;
+	}
+      col_sum[i]=sum;
+    }
+
+  for(int i = 0; i < num_bins_y; i++)
+    {
+      sum=0;
+      for(int j = 0; j < num_bins_border; j++)
+	{
+	  if(border_y[j]==i)
+	    sum++;
+	}
+      row_sum[i]=sum;
+    }
+  
+  max=0;
+  for(int i = 0; i < num_bins_x/2; i++)
+    {
+      if(col_sum[i]>max)
+	{
+	  max=col_sum[i];
+	  v1=i;
+	}
+    }
+  max=0;
+  for(int i = num_bins_x/2; i < num_bins_x; i++)
+    {
+      if(col_sum[i]>max)
+	{
+	  max=col_sum[i];
+	  v2=i;
+	}
+    }
+  max=0;
+  for(int i = 0; i < num_bins_y/2; i++)
+    {
+      if(row_sum[i]>max)
+	{
+	  max=row_sum[i];
+	  h1=i;
+	}
+    }
+  max=0;
+  for(int i = num_bins_y/2; i < num_bins_y; i++)
+    {
+      if(row_sum[i]>max)
+	{
+	  max=row_sum[i];
+	  h2=i;
+	}
+    }
+    
+  for(int i =0; i < num_bins_border;i++)
+    wall_id[i]=-1;
+  
+  /*
+  cerr << " v1:" << v1 
+       << " v2:" << v2
+       << " h1:" << h1
+       << " h2:" << h2 << '\n';
+  */
+
+  for(int i =0; i < num_bins_border;i++)
+    {
+      dist_v1=sqrt((border_x[i]-v1)*(border_x[i]-v1));
+      dist_v2=sqrt((border_x[i]-v2)*(border_x[i]-v2));
+      dist_h1=sqrt((border_y[i]-h1)*(border_y[i]-h1));
+      dist_h2=sqrt((border_y[i]-h2)*(border_y[i]-h2));
+
+      if(dist_v1<2)
+	wall_id[i]=0;
+      if(dist_v2<2)
+	wall_id[i]=1;
+      if(dist_h1<2)
+	wall_id[i]=2;
+      if(dist_h2<2)
+	wall_id[i]=3;
+      /*
+      cerr << border_x[i] << " " << border_y[i] 
+	   << " dv1:" << dist_v1 
+	   << " dv2:" << dist_v2
+	   << " dh1:" << dist_h1
+	   << " dh1:" << dist_h2
+	   << " wall_id:" << wall_id[i] << '\n';
+      */	
+    }
+  
+  // if a pixels is not associated to a wall, remove it from the border_map;
+  for(int i =0; i < num_bins_border;i++)
+    {
+      if(wall_id[i]==-1)
+	{
+	  border_map[(border_x[i]*num_bins_y)+border_y[i]]=0;
+	}
+    }
+
+  
+  // remove border pixels that are not close to a wall
+  x = new int[num_bins_border];
+  y = new int[num_bins_border];
+  id = new int[num_bins_border];
+  num_bins_wall=0;
+  
+
+  for(int i =0; i < num_bins_border;i++)
+    {
+      if(wall_id[i]!=-1)
+	{
+	  x[num_bins_wall]=border_x[i];
+	  y[num_bins_wall]=border_y[i];
+	  id[num_bins_wall]=wall_id[i];
+	  num_bins_wall++;
+	}
+    }
+  for(int i = 0; i < num_bins_wall; i++)
+    {
+      border_x[i]=x[i];
+      border_y[i]=y[i];
+      wall_id[i]=id[i];
+    }
+  
+  num_bins_border=num_bins_wall;
+
+  delete[] col_sum;
+  delete[] row_sum;
+  delete[] x;
+  delete[] y;
+  delete[] id;
+  return 0;
+}
+
 
 int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_map,double* one_place_field, int num_x_bins_shift)
 {
