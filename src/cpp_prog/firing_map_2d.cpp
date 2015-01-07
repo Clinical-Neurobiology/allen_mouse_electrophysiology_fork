@@ -269,7 +269,7 @@ int main(int argc, char *argv[])
       cerr <<"option -l, print the mean distance between peak firing rate location and the spikes\n";
       cerr <<"option -u, print the occupancy map\n";
       cerr <<"option -j, print detected borders\n";
-      cerr <<"option -k, print border score, modified from Solstad 2008 in Science, assumes rectangular maze with horizontal and vertical walls\n";
+      cerr <<"option -k, print border score, modified from Solstad 2008 in Science, assumes rectangular maze with horizontal and vertical walls, use with -p, -t and -b\n";
       cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins given as arg, if -1 is given, output all bins of the map\n";
       cerr << "option -S, shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
       cerr << "option -R, used with -m, will do shuffling after shifting spike train on path and print the output of -m\n";
@@ -1428,6 +1428,7 @@ int main(int argc, char *argv[])
 	  double* one_field_map; // rate of one firing field
 	  double* all_fields_map; // rate of all firing fields
 	  double* detection_map; // where fields get set to -1
+	  double max_fr_remaining=0;
 
 	  one_field_map = new double[total_bins];
 	  all_fields_map = new double[total_bins];
@@ -1473,12 +1474,13 @@ int main(int argc, char *argv[])
 
 	      // calculate the maximum CM
 	      max_fr=find_max(total_bins,detection_map);
+	      max_fr_remaining=max_fr;
+	      threshold_hz = max_fr*percent_threshold_field/100;
 	      number_fields_detected=0;
 	      //	      cerr << "max fr: " << max_fr << '\n';
-	      while(max_fr>=min_peak_field)
+	      while(max_fr_remaining>=threshold_hz)
 		{
 		  //		  cerr << "detect field with peak rate " << max_fr << '\n';
-		  threshold_hz = max_fr*percent_threshold_field/100;
 	 	  detect_one_field(detection_map,
 				   num_bins_x,
 				   num_bins_y,
@@ -1530,7 +1532,7 @@ int main(int argc, char *argv[])
 			  //			  cerr << "wall " << k << " num_pix:" << num_pixels_one_wall << " cov_pix:" << pixels_covered_one_wall << " CM:" << CM << " fieldsize:" << num_bins_field << '\n'; 
 			}
 		    }
-		  max_fr=find_max(total_bins,detection_map);
+		  max_fr_remaining=find_max(total_bins,detection_map);
 		}
 	      CM=max_CM;
 	      //cerr << "max_CM:" << max_CM << '\n';
