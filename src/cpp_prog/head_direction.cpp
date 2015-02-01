@@ -117,12 +117,13 @@ int main(int argc, char *argv[])
       cerr <<"Option -w, then give the res samples per whd sample, default 512\n";
       cerr <<"Option -r, then give the number of repetions of output, default 2\n";
       cerr <<"Option -v, will output clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
-      cerr <<"Option -S, will do shuffling and output  clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
+      cerr <<"Option -S, will do shuffling and output clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
       cerr <<"Option -h, will print clu time hd of the spikes of each cell\n";
       cerr <<"head_dir_whl file should contain the head direction of the animal, one or three columns (last column will be used";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n"
 	   <<"the spikes and occupancy outside the time intervals are removed.\n";
+      cerr <<"with -S, run the program on individual trial (e.g., ka1724-01012015_01.res ka1724-01012015_01.clu ka1724-01012015_01.whd). Don't use -i\n";
       cerr << "output: cellno deg firingrate\n\n";
       cerr << "you gave:\n";
       for (int i = 0; i < argc; i++)
@@ -216,6 +217,14 @@ int main(int argc, char *argv[])
 	  return (1);
 	}
     }
+  
+  if (with_S_opt==true&& with_i_opt==true)
+    {
+      cerr << prog_name << ": don't use -S and -i as the shuffling will not make sense\n";
+      cerr << "Instead run the program on individual trials, e.g. head_direction mg1921-01112014_01.res mg1921-01112014_01.clu mg1921-01112014_01.whd 3 10 -S\n";
+      return(1);
+    }
+
 
   /////////////////////////////////////////////
   //////////////// read the res file//////////
@@ -580,6 +589,8 @@ int main(int argc, char *argv[])
 					num_repetitions);
 	      smooth_double_gaussian_circular(prog_name,one_place_field,num_bins,smoothing_factor,-1);
 	    }
+
+
 	  for (int i = 0; i < cell_lines; i++)
 	    {
 	      target_cell = cells[i];

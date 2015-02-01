@@ -1981,7 +1981,7 @@ int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, i
   int* r;
   int* c;
   int min_shift, shift, max_res,points_to_wrap, points_in_place;
-  max_res=res[res_lines-1];
+  max_res=find_max(res_lines,res);
   min_shift=(double)min_shift_ms*(double)res_sampling_rate/1000;
 
   if(min_shift>max_res/2)
