@@ -869,6 +869,10 @@ int main(int argc, char *argv[])
 					       one_place_map,
 					       occ_map,
 					       total_bins);
+
+
+	      
+
 	      spa_score[i]=sparsity_score (prog_name,
 					   one_place_map,
 					   occ_map,

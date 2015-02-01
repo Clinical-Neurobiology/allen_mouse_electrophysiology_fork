@@ -5145,6 +5145,81 @@ double information_score(string prog_name,
   delete[] occupancy_probability;
   return information_score;
 }
+
+
+
+/*************************************************
+ for debugging only !!
+*************************************************/
+double david_information_score(string prog_name,
+			       double* fr_map,
+			       double* occ_map,
+			       int map_size)
+{
+  
+  /////////calculation for information score ////////////////
+  /// see Skaggs et al. 1996, hippocampus
+  double information_score=0;
+  double total_occupancy=0;
+  double* occupancy_probability;
+  double info_j;
+  double info_h;
+  double global_fr;
+  double n;
+  occupancy_probability = new double[map_size];
+  // sum occupancy map to create occupancy probability
+  for (int i = 0; i < map_size; i++)
+    {
+      if (occ_map[i]!=-1.0)
+    {
+      total_occupancy += occ_map[i];
+    }
+    }
+  for (int i = 0; i < map_size; i++)
+    {
+      if (occ_map[i] != -1.0)
+    {
+      occupancy_probability[i] = occ_map[i]/ total_occupancy;
+      }
+    }
+  // calculate mean firing rate
+  global_fr=n=0;
+  for (int i = 0; i < map_size; i++)
+    {
+      if (occ_map[i] != -1.0)
+	{
+	  n+=1;
+	  global_fr+=fr_map[i];
+	}
+    }
+  global_fr=global_fr/n;  // for some reason if I only do this instead of *occupancy then my score is reversed!!!!
+
+  // information score formula
+  for (int i = 0; i < map_size; i++)
+    {
+      if(occ_map[i] != -1.0 && fr_map[i] !=-1.0)
+    {
+      if (fr_map[i] == 0)
+        {
+          info_j = 0;
+          info_h = 0;
+        }
+      else
+        {
+          info_j = occupancy_probability[i]*fr_map[i]/global_fr;
+          info_h = log2(fr_map[i]/global_fr);
+        }
+      information_score += info_j*info_h;
+    }
+    }
+  delete[] occupancy_probability;
+  return information_score;
+}
+/*************************************************
+ end of debugging only !!
+*************************************************/
+
+
 double spatial_coherence(string prog_name, double* fr_map, int num_x_bins, int num_y_bins,double invalid)
 { // based on Bonnevie et al 2013
   // correlation using a bin and the 8 bins surrounding the actual bin
