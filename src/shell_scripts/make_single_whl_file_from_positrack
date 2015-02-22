@@ -1,0 +1,125 @@
+#!/bin/bash
+#
+# program to create the whl files for sessions and entire day
+#
+# opt -d : will do a whd file instead of a whl file
+#          whd file has this format: x y head_direction 
+#
+# opt -t: set the tracking channel manually
+#
+#      the option needs to be before the arguments
+#
+# arg : filebase
+#
+#
+#### get the options ####
+num_arg=1
+dflag=
+tflag=
+tval=
+while getopts dt: name
+do
+    case $name in
+	d)
+	    dflag=1;;
+	t)
+	    tflag=1
+	    tval="$OPTARG";;
+	*)  echo $0 makes whl files for the session >&2
+	    echo Usage: $0 [-d -t] session_name >&2
+	    echo "-d = make a whd file instead" >&2
+	    echo "-t = set the tracking synchro channel manually" >&2
+            exit 2;;
+    esac
+done
+shift $(($OPTIND - 1))
+
+## check for the arguments
+if [ "$#"  != "$num_arg" ]
+then
+    echo "$0 needs at least $num_arg arg, filebase" >&2
+    echo "-d = make a whd file instead" >&2
+    echo "-t = set the tracking synchro channel manually" >&2
+    echo "options need to come before arguments" >&2
+    exit 1
+fi
+
+for file in $1.par $1.positrack $1.resofs
+do
+    if [ ! -e $file ]
+    then
+	echo "$0 needs this file: $file" >&2
+	exit 1
+    fi
+done
+
+## get the list of trials, the lines in par file that starts with j or k 
+cat $1.par | grep ^[a-zA-Z] > trials
+num_channels=`cat $1.par | head -n 1 | cut -d " " -f 1`
+trk_channel=`cat $1.par | head -n 1 | awk '{print $1-1}'` # assumes that trk synch signal is on the last channel
+if [ "$tflag" = "1" ] 
+then
+    trk_channel=$tval
+fi
+
+if [ "$trk_channel" -ge "$num_channels" ] 
+then
+    echo "$0: tracking channel ($trk_channel) is equal or larger than $num_channels ">&2
+    exit 1
+fi
+
+## set the res_samples_per_whl_sample 
+res_samples_per_whl_sample=400 # at 20000 Hz, this is 50 Hz
+echo $res_samples_per_whl_sample > $1.res_samples_per_whl_sample # file for future reference
+
+## make the up file for each trial from the dat file
+# if [ "$dflag" != "1" ]
+# then
+#     rm -f *.up
+#     for trial in `cat trials`
+#     do
+# 	echo "$0: detect_up $trial.dat $num_channels $trk_channel 15000 40 > $trial.up  ">&2
+# 	detect_up $trial.dat $num_channels $trk_channel 15000 40 > $trial.up
+#     done
+# fi
+
+i=0
+rm -f $1.up
+for trial in `cat trials`
+do
+    ## get the res ofset for each trial
+    if [ "$i" != "0" ]
+    then
+	ofset=`cat $1.resofs | head -n $i | tail -n 1`
+    else
+	ofset=0
+    fi
+    cat $trial.up | awk '{print $1+'$ofset'}' >> $1.up
+done
+
+cat $1.positrack | cut -d " " -f 3,4 > $1.spots
+cat $1.positrack | cut -d " " -f 5 > $1.hd
+
+#check for equal size
+spots_length=`cat $1.spots | wc -l`
+up_length=`cat $1.up | wc -l`
+echo "frames captured: $spots_length" >&2
+echo "ups_detected: $up_length" >&2
+
+
+
+
+
+if [ "$spots_length" == "$up_length" ]
+then
+    max_res_value=`cat $1.resofs | tail -n 1`
+    echo "$0, making $1.whl"
+    mk_whl_file_from_positrack $1.spots $1.up $max_res_value $res_samples_per_whl_sample > $1.whl
+    echo "$0, making $1.whd"
+    mk_whd_file_from_positrack $1.spots $1.hd $1.up $max_res_value $res_samples_per_whl_sample > $1.whd
+else
+    echo "$0, up and spots files have different lengths" >&2
+fi
+
+
+

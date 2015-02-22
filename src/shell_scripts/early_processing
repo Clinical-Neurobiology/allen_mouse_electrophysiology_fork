@@ -271,7 +271,7 @@ else
 fi
 
 ########################################################### 
-### try to make whl file (position file) from trk file  ###
+### try to make whl files (position file) from trk files  ###
 ###########################################################
 rm -f /tmp/trk_missing.$$
 for ses in `cat $processing$session.par | grep "^[a-zA-Z]"`
@@ -296,9 +296,9 @@ else
     rm /tmp/trk_missing.$$
 fi
 
-################################################################
-### try to make whl file (position file) from positrack file ###
-################################################################
+##################################################################
+### try to make whl files (position file) from positrack files ###
+##################################################################
 rm -f /tmp/positrack_missing.$$
 for ses in `cat $processing$session.par | grep "^[a-zA-Z]"`
 do
@@ -321,6 +321,21 @@ then
 else
     rm /tmp/positrack_missing.$$
 fi
+
+
+############################################################################
+### try to make a whl file (position file) from a single positrack file ###
+############################################################################
+rm -f /tmp/positrack_missing.$$
+if [ -e $bindatat$session.positrack ]
+then 
+    ln -s $bindata$session.positrack .
+    echo "$0 running make_single_whl_file $session `date`"
+    make_whl_file_from_positrack $session
+fi
+
+
+
 
 
 ###########################################################
