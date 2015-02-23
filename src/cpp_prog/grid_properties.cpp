@@ -101,7 +101,7 @@ int main(int argc, char *argv[])
   int min_shift_ms=20000; // 20 sec shift minimum
   int res_samples_per_whl_sample=512; 
   int res_sampling_rate=20000; // in hz
-  double px_per_cm=-1.0; // to print spacing in cm
+  double px_per_cm=1.0; // to print spacing in cm
   srand((unsigned)time(0)); // for the shuffling
   int opt; // to get the option
 
@@ -308,7 +308,12 @@ int main(int argc, char *argv[])
       return 1;
     }
   
-
+  if(px_per_cm<=0)
+    {
+      cerr << prog_name << ": px_per_cm is smaller or equal to 0\n";
+      cerr << "it was :" << px_per_cm << '\n';
+      return 1;
+    }
   int* res;
   int* clu;
   int* cells; // cell list
