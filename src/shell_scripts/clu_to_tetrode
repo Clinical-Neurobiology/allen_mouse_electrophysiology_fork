@@ -49,4 +49,6 @@ do
 	echo "check that the session was clustered and post_clustering as it should">&2
 	exit 1
     fi
-done | cut -d " " -f 2,3
+done | cut -d " " -f 2,3 > /tmp/clu_tet.$$ ## save to a file first so that it does not print anything if there is an error
+
+cat /tmp/clu_tet.$$ 
