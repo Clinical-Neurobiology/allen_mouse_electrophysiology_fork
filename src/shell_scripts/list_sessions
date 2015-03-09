@@ -484,7 +484,7 @@ then
 	then
 	    hard_drive=`ls -l /data/bindata/$sub | awk '{print $NF}' | cut -d "/" -f 3`
 	    ## if the hard drive is local, then it should be listed in the fstab, non local are mounted with automout.
-	    if cat /etc/fstab | awk '{print $2}' | grep "^/$hard_drive" > /dev/null
+	    if cat /etc/fstab | awk '{print $2}' | grep "^/$hard_drive$" > /dev/null
 	    then
 		cd $sub
 		ls | grep "^$sub-.*-.*[0-9]$" 
