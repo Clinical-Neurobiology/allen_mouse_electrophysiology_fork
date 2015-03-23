@@ -31,9 +31,10 @@ int main(int argc, char *argv[])
   string prog_name=argv[0];
   bool with_i_opt=false; // flag
   bool with_d_opt=false; // flag
+  bool with_f_opt=false;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "id")) != -1)
+  while ((opt=getopt(argc, argv, "idf")) != -1)
     {
       switch (opt)
 	{
@@ -45,6 +46,11 @@ int main(int argc, char *argv[])
 	case  'd':
 	  {
 	    with_d_opt=true;
+	    break;
+	  }
+	case 'f':
+	  {
+	    with_f_opt=true;
 	    break;
 	  }
 
@@ -64,6 +70,7 @@ int main(int argc, char *argv[])
       cerr <<"Here is an example: " << prog_name << " jc24-1404_04.dat 64 63 10000 10" << '\n';
       cerr <<"opt -i: print the up and down of the square pulses\n";
       cerr <<"opt -d: print the downs\n";
+      cerr <<"opt -f: use the first argument as a file containing the names of a list of .dat files\n";
       cerr <<"in Heidelberg, a voltage_diff of 15000 and window of 10 is ok with the tracking system\n";
       cerr << "you gave " << argc <<" " << non_opt_arguments << " arguments\n";
       for (int i = 0; i < argc; i++)
@@ -74,6 +81,10 @@ int main(int argc, char *argv[])
     }
   
   char* file_name = argv[optind];
+  string* data_file_name;
+  int data_file_lines;
+  struct group_data_file_si gdf;
+
   string line;
   int num_channels;
   int synch_channel;
@@ -102,24 +113,51 @@ int main(int argc, char *argv[])
      return 1;
    }
  
- struct data_file_si df; // create the structure for file
- if(init_data_file_si(&df,file_name,num_channels)!=0) // initialize
+
+ /////////////////////////////////////////////////
+ /// read the file from argv 1 ////
+ /////////////////////////////////////////////////
+ if (with_f_opt==true) // argv 1 is a file with a list of file name in it
    {
-     cerr << prog_name << ": problem initialisation of file " << file_name << '\n';
-      return 1;
+     // read the file and get the data file names
+     if(! file_length(prog_name,file_name,data_file_lines))
+       {
+	 return 1;
+       }
+     data_file_name = new string [data_file_lines];
+     if(! read_one_column_file(prog_name, file_name, data_file_name,data_file_lines))
+       {
+	 delete[] data_file_name;
+	 return 1;
+       }
    }
- // get the number of samples for the entire file
- num_samples=df.num_samples_in_file;
+ else // argv 1 is the data file
+   {
+     data_file_lines=1;
+     data_file_name = new string [data_file_lines];
+     data_file_name[0]=file_name;
+   }
+
+
+ // initialize the group of files to get the raw data from
+ if(init_group_data_file_si(&gdf,data_file_name,data_file_lines,num_channels)!=0)
+   {
+     delete[] data_file_name;
+     return 1;
+   }
+
+ num_samples=gdf.num_samples_all_files;
  
  // allocate memory for the tracking channel
  data = new short [ num_samples ];
  
- if(data_file_si_get_data_one_channel(&df,synch_channel,data,0,num_samples)!=0)
+ if ((group_data_file_si_get_data_one_channel(&gdf,synch_channel,data,0,num_samples))!=0)
    {
-     cerr << prog_name << ": problem getting data from " << file_name << "\n";
+     fprintf(stderr,"%s, error reading from data file\n",argv[0]);
      return 1;
    }
- 
+
+
  if (with_i_opt)
    {
      detect_up_and_down_square_wave(data, num_samples, window_size, treshold);
@@ -132,7 +170,9 @@ int main(int argc, char *argv[])
    {
      detect_up_square_wave(data, num_samples, window_size, treshold);
    }
+ 
  delete[] data;
+ delete[] data_file_name;
  return 0;
 }
 
