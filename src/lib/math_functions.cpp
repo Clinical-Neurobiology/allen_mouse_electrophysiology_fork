@@ -3297,3 +3297,73 @@ void linear_interpolation_minus_one(double *data, int size)
 	}
     }
 }
+
+double ss_distance_points_ellipse(double* x, double* y, int num_points, double a, double b, double rotation)
+{
+  // return the sum squared of the distance from the list of points to the ellipse defined by a and b and rotation
+  // a and b are semi- major and minor axis of the ellipse
+  // rotation is applied to the points instead of the ellipse for simplicity
+  double ss = 0;
+  double rotx,roty;
+  double dist_ellipse;
+  for (int i =0; i < num_points; i++)
+    {
+      // rotate the point
+      rotate_point(x[i],y[i],rotation,rotx,roty);
+      // calculate distance to ellipse
+      dist_ellipse=distance_to_ellipse(rotx,roty,a,b);
+      // add to sum squared
+      ss=ss+(dist_ellipse*dist_ellipse);
+    }
+  return ss;
+}
+double distance_to_ellipse(double x,double y,double a,double b)
+{
+  /*function to calculate the distance of a point from an ellipse.
+    The ellipse is centered at 0,0
+    a is the semi-major axis (one half of major), x axis
+    b is the semi-minor axis (one half of minor), y axis 
+    x and y are the coordinate of the point
+    find angle of the point from x axis
+    for the ellipse and not a circle
+  */
+  double dist = 0;
+  double xx,yy,xe,ye,angle,lengthx,lengthy;
+  xx = sqrt(x*x);
+  yy = sqrt(y*y);
+  angle = atan((yy/b)/(xx/a));
+  if(x<0&&y>=0)
+    angle = M_PI - angle;
+  if(x<0&&y<0)
+    angle = angle + M_PI;
+  if(x>=0&&y<0)
+    angle = 2*M_PI - angle;
+  // point on the ellipse at that angle
+  xe = a*cos(angle);
+  ye = b*sin(angle);
+  // distance between the two points
+  lengthx = xe-x;
+  lengthy = ye-y;
+  dist = sqrt(lengthx*lengthx + lengthy*lengthy);
+  return dist;
+}
+void rotate_point(double x, double y, double rotation_radian, double& res_x, double& res_y)
+{
+  double xx,yy;
+  double angle;
+  double hypo;
+  hypo=sqrt(x*x+y*y);
+  xx=sqrt(x*x);
+  yy=sqrt(y*y);
+  angle = atan(yy/xx);
+  if(x<0&&y>=0)
+    angle = M_PI - angle;
+  if(x<0&&y<0)
+    angle = angle + M_PI;
+  if(x>=0&&y<0)
+    angle = 2*M_PI - angle;
+  angle = angle + rotation_radian;
+  res_x = hypo*cos(angle);
+  res_y = hypo*sin(angle);
+  return;
+}

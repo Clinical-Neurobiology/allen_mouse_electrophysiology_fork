@@ -157,7 +157,9 @@ int comparison_function_double(const void *x, const void *y);
 double heading_delta(double h1, double h2);
 void linearize_circular_data(double* hd,double* hd_lin, int size, double invalid);
 void linear_interpolation_minus_one(double *data, int size);
-
+double ss_distance_points_ellipse(double* x, double* y, int num_points, double a, double b, double rotation);
+void rotate_point(double x, double y, double rotation_radian, double& res_x, double& res_y);
+double distance_to_ellipse(double x,double y,double a,double b);
 
 
 struct spike // data to store res clu together for sorting
@@ -416,6 +418,7 @@ bool detect_one_field( double* map, int x_bins, int y_bins, int min_num_bins_fie
 double detect_and_remove_field(string program_name, double *map,int x_bins,int y_bins,int num_fields_to_detect, int min_num_bins_fields,float threshold, double invalid);
 bool grid_closest_peaks_to_middle(string prog_name, double *map, int x_bins, int y_bins, double pixels_per_bin, int num_fields_to_detect, int min_num_bins_fields, float threshold, double invalid, double* x_field_res, double* y_field_res, double* radius_field_res, double* distance_to_mid_res, int* area_field_res, int num_fields_in_res);
 double grid_spacing(string prog_name, double *map, int x_bins, int y_bins, double pixels_per_bin, int num_fields_to_detect, int min_num_bins_fields, float threshold, double invalid);
+void grid_ellipse(string prog_name, double *map, int x_bins, int y_bins, double pixels_per_bin, int num_fields_to_detect, int min_num_bins_fields, float threshold,double invalid, double& a, double& b, double& ellipse_tilt_direction, double& ellipticity, double& eccentricity);
 double grid_orientation(string prog_name,double *map,int x_bins,int y_bins,double pixels_per_bin,int num_fields_to_detect,int min_num_bins_fields,	float threshold,double invalid);
 bool grid_correlation_rotation(string prog_name, int target_cell, double* one_auto_map, int auto_num_bins_x, int auto_num_bins_y,double pixels_per_bin,int number_fields_to_detect, int min_num_bins_per_field, double field_threshold, int rotation_degrees, double invalid);
 bool print_rotated_maps_for_correlation(string prog_name, int target_cell,double* one_auto_map,int auto_num_bins_x,int auto_num_bins_y,double pixels_per_bin, int number_fields_to_detect, int min_num_bins_per_field, double field_threshold, int rotation_degrees, double invalid);

@@ -88,6 +88,7 @@ int main(int argc, char *argv[])
   bool with_k_opt=false;
   bool with_S_opt=false;
   bool with_P_opt=false;
+  bool with_e_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
@@ -106,7 +107,7 @@ int main(int argc, char *argv[])
   int opt; // to get the option
 
   
-  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:Sw:R:P:")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:Sw:R:P:e")) != -1)
     {
       switch (opt)
 	{
@@ -210,6 +211,11 @@ int main(int argc, char *argv[])
 	    px_per_cm=atof(optarg);
 	    break;
 	  }
+	case 'e':
+	  {
+	    with_e_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -240,12 +246,14 @@ int main(int argc, char *argv[])
 	   <<"option -g, print the gridness score\n"
 	   <<"option -h, print the r values when rotating the spatial autocorrelation map\n"
 	   <<"option -k, print all the maps that are used if you give option -h (rotated maps)\n"
+	   <<"option -e, print the ellipse tilt direction, eccentricity of the 6 fields surrounding the center of the autocorrelation\n"
 	   <<"option -r, then give the number of degree for each step in the calculation of gridness\n"
 	   <<"option -S, will print grid scores after shifting the spikes on the animal's path, " << number_shufflings << " times\n"
 	   <<"option -f, then give the total number of fields to detect in autocorrelation (should be higher than 7)\n"
 	   <<"option -w, then give the res_samples_per_whl_sample, default = 512\n"
 	   <<"option -R, then give the res sampling rate, default = 20000\n"
 	   <<"option -P, then give pixels per cm and the output of -s (spacing) will be in cm\n";
+
       
       cerr << "you gave:\n";	   
       for (int i = 0; i < argc; i++)
@@ -353,6 +361,14 @@ int main(int argc, char *argv[])
   int auto_num_bins_y; // if someone change the setup
   int auto_total_bins;
   int min_bins_for_autocorrelation = 20;
+
+
+  double* a = NULL;
+  double* b = NULL;
+  double* ellipse_tilt_direction = NULL;
+  double* ellipticity = NULL;
+  double* eccentricity = NULL;
+
   
   /////////////////////////////////////////////
  //////////////// read the res file//////////
@@ -666,8 +682,8 @@ int main(int argc, char *argv[])
 	  for (int j = 1; j < num_fields_in_res; j++)
 	    {
 	      cout << cells[i] << " " 
-		   << x_field_res[j] << " " 
-		   << y_field_res[j] << " " 
+		   << x_field_res[j]-(auto_num_bins_x/2*pixels_per_bin) << " "  // relative to center 0,0
+		   << y_field_res[j]-(auto_num_bins_x/2*pixels_per_bin) << " "  // relative to center 0,0
 		   << area_field_res[j] << " " 
 		   << radius_field_res[j] << " " 
 		   << distance_to_mid_res[j] << "\n";
@@ -719,6 +735,45 @@ int main(int argc, char *argv[])
 	    
 	}
     }
+
+  if(with_e_opt==true)
+    { // print ellipse tilt direction, ellipticity and eccentricity
+      
+      a = new double[cell_lines];
+      b = new double[cell_lines];
+      ellipse_tilt_direction = new double [cell_lines];
+      ellipticity = new double [cell_lines];
+      eccentricity = new double [cell_lines];
+
+      for(int i = 0; i < cell_lines; i++)
+	{       
+	  one_auto_map = all_auto_map + (i*auto_total_bins);
+	  
+	  grid_ellipse(prog_name,
+		       one_auto_map,
+		       auto_num_bins_x,
+		       auto_num_bins_y,
+		       pixels_per_bin,
+		       number_fields_to_detect, // min number of bins in fields
+		       min_num_bins_per_field,
+		       field_threshold, // threshold for field
+		       -2.0,
+		       a[i],
+		       b[i], 
+		       ellipse_tilt_direction[i], 
+		       ellipticity[i], 
+		       eccentricity[i]);
+	  
+	  cout << cells[i] << " "
+	       << a[i] << " "
+	       << b[i] << " " 
+	       << ellipse_tilt_direction[i]/(2*M_PI)*360 << " "
+	       << ellipticity[i] << " "
+	       << eccentricity[i] << '\n';
+	}
+    }
+
+
 
   // print the orientation of the grid pattern relative to east
   // east = 0 north = 90 west = 180 south =270;
@@ -896,6 +951,17 @@ int main(int argc, char *argv[])
      delete[] ori_res;
      delete[] ori_clu;
    }
+
+ if(with_e_opt)
+   {
+     delete[] a;
+     delete[] b;
+     delete[] ellipse_tilt_direction;
+     delete[] ellipticity;
+     delete[] eccentricity;
+   }
+
+
  delete[] res;
  delete[] clu;
  delete[] x_whl;

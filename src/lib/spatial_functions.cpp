@@ -4375,6 +4375,125 @@ double grid_spacing(string prog_name,
   return mean_distance_to_mid/valid_fields;
 }
 
+void grid_ellipse(string prog_name, 
+		  double *map, 
+		  int x_bins, 
+		  int y_bins, 
+		  double pixels_per_bin, 
+		  int num_fields_to_detect, 
+		  int min_num_bins_fields, 
+		  float threshold,
+		  double invalid, 
+		  double& a, 
+		  double& b, 
+		  double& ellipse_tilt_direction, 
+		  double& ellipticity, 
+		  double& eccentricity)
+{
+  /********************************************************
+      funtion to detect fields in a map and remove them
+  **********************************************************/
+    double* x_field;
+  double* y_field;
+  double* radius;
+  double* distance_to_mid;
+  int* area_field;
+  double* orientation;
+  int num_fields = 7;
+  double smallest_orientation=0;
+  int mid_x=(int)(x_bins*pixels_per_bin/2);
+  int mid_y=(int)(y_bins*pixels_per_bin/2);
+  
+  double rotation; // in radians
+  double aa; // semi-major for looping
+  double bb; // semi-minor for looping
+  double ss; // sum square of points to ellipse
+  double aa_min, bb_min, rotation_min, ss_min;
+  ss_min=-1.0;
+
+  x_field = new double [num_fields];
+  y_field = new double [num_fields];
+  radius = new double [num_fields];
+  distance_to_mid = new double [num_fields];
+  area_field = new int [num_fields];
+  orientation = new double [num_fields];
+  grid_closest_peaks_to_middle(prog_name,
+			       map,
+			       x_bins,
+			       y_bins,
+			       pixels_per_bin,
+			       num_fields_to_detect,
+			       min_num_bins_fields,
+			       threshold,
+			       invalid,
+			       x_field, // res for results
+			       y_field,
+			       radius,
+			       distance_to_mid,
+			       area_field,
+			       num_fields);
+
+
+  // get rid of the first field (at center of the autocorrelation)
+  // move the fields so that the center is 0,0
+  for (int i = 1; i < num_fields; i++) // start at one to eliminate the center of map
+    { 
+      x_field[i-1] = x_field[i]-mid_x;
+      y_field[i-1] = y_field[i]-mid_y;
+    }
+  num_fields--;
+
+  if(num_fields<6) // we have fewer than 6 peaks, don't calcluate ellipse-related scores
+    {
+      a = -1.0;
+      b = -1.0;
+      ellipse_tilt_direction = -1.0;
+      ellipticity = -1.0;
+      eccentricity = -1.0;
+      return;
+    }
+
+  
+  // now find the best fitting ellipse (smallest sum square of distance to ellips of the peaks) by changing rotation, aa and bb
+  for(rotation = 0 ; rotation < M_PI; rotation = rotation+M_PI/72) // steps of 2.5 degrees 
+    for(aa = 1; aa < mid_x; aa=aa+5) // from 1 pixel to half the size of the map by steps of 5 pixels
+	for(bb = 1; bb < aa; bb=bb+5)
+	  {
+	    ss = ss_distance_points_ellipse(x_field,y_field,6,aa,bb,rotation);
+	    if(ss_min==-1.0)
+	      {
+		aa_min=aa;
+		bb_min=bb;
+		rotation_min=rotation;
+		ss_min = ss;
+	      }
+	    if(ss<ss_min)
+	      {
+		aa_min=aa;
+		bb_min=bb;
+		rotation_min=rotation;
+		ss_min = ss;
+	      }
+	  }
+	  
+  a=aa_min; 
+  b=bb_min; 
+  ellipse_tilt_direction=rotation_min; 
+  ellipticity = a/b;
+  eccentricity = sqrt(1- ((b/a)*(b/a)) );
+
+
+
+  delete[] x_field;
+  delete[] y_field;
+  delete[] radius;
+  delete[] distance_to_mid;
+  delete[] area_field;
+  delete[] orientation;
+  return;
+}
+
+
 double grid_orientation(string prog_name,
 			double *map,
 			int x_bins,
