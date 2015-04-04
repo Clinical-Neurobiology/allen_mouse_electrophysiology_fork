@@ -120,6 +120,3 @@ then
 else
     echo "$0, up and spots files have different lengths" >&2
 fi
-
-
-

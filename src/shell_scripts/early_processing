@@ -327,14 +327,14 @@ fi
 ### try to make a whl file (position file) from a single positrack file ###
 ############################################################################
 rm -f /tmp/positrack_missing.$$
-if [ -e $bindatat$session.positrack ]
+if [ -e $bindata$session.positrack ]
 then 
     ln -s $bindata$session.positrack .
     echo "$0 running make_single_whl_file $session `date`"
-    make_whl_file_from_positrack $session
+    make_single_whl_file_from_positrack $session
+    echo "$0 running make_single_whl_file -d $session `date`"
+    make_single_whl_file_from_positrack -d $session
 fi
-
-
 
 
 
