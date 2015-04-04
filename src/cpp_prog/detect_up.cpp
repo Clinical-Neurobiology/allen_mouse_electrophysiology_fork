@@ -22,6 +22,7 @@ using namespace std;
 void detect_up_square_wave(short* dat,int dat_size, int window_size, int treshold);
 void detect_down_square_wave(short* dat,int dat_size, int window_size, int treshold);
 void detect_up_and_down_square_wave(short* dat,int dat_size, int window_size, int treshold);
+void detect_down_and_up_square_wave(short* dat,int dat_size, int window_size, int treshold);
 
 /////////////////////////main function ///////////////////////
 int main(int argc, char *argv[])
@@ -32,9 +33,10 @@ int main(int argc, char *argv[])
   bool with_i_opt=false; // flag
   bool with_d_opt=false; // flag
   bool with_f_opt=false;
+  bool with_D_opt=false;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "idf")) != -1)
+  while ((opt=getopt(argc, argv, "idfD")) != -1)
     {
       switch (opt)
 	{
@@ -51,6 +53,11 @@ int main(int argc, char *argv[])
 	case 'f':
 	  {
 	    with_f_opt=true;
+	    break;
+	  }
+	case 'D':
+	  {
+	    with_D_opt=true;
 	    break;
 	  }
 
@@ -70,6 +77,7 @@ int main(int argc, char *argv[])
       cerr <<"Here is an example: " << prog_name << " jc24-1404_04.dat 64 63 10000 10" << '\n';
       cerr <<"opt -i: print the up and down of the square pulses\n";
       cerr <<"opt -d: print the downs\n";
+      cerr <<"opt -D: print the down and up of the square pulses\n";
       cerr <<"opt -f: use the first argument as a file containing the names of a list of .dat files\n";
       cerr <<"in Heidelberg, a voltage_diff of 15000 and window of 10 is ok with the tracking system\n";
       cerr << "you gave " << argc <<" " << non_opt_arguments << " arguments\n";
@@ -159,14 +167,12 @@ int main(int argc, char *argv[])
 
 
  if (with_i_opt)
-   {
-     detect_up_and_down_square_wave(data, num_samples, window_size, treshold);
-   }
+   detect_up_and_down_square_wave(data, num_samples, window_size, treshold);
  if(with_d_opt)
-   {
-     detect_down_square_wave(data, num_samples, window_size, treshold);
-   }
- if(with_i_opt==false&&with_d_opt==false)
+   detect_down_square_wave(data, num_samples, window_size, treshold);
+ if(with_D_opt)
+  detect_down_and_up_square_wave(data, num_samples, window_size, treshold);
+ if(with_i_opt==false&&with_d_opt==false&&with_D_opt==false)
    {
      detect_up_square_wave(data, num_samples, window_size, treshold);
    }
@@ -373,6 +379,94 @@ void detect_up_and_down_square_wave(short* dat,int dat_size, int window_size, in
 		  // move i to start looking for next up just after the detected down
 		  i=index_max_negative_change; // the for loop will increment i by 1
 		  cout << index_max_positive_change << " " << index_max_negative_change << '\n';		  
+		}
+	    }
+	}
+    }
+}
+void detect_down_and_up_square_wave(short* dat,int dat_size, int window_size, int treshold)
+{
+  int half_window;
+  double mean_1=0;
+  double mean_2=0;
+  double sum_1=0;
+  double sum_2=0;
+  int index_max_positive_change;
+  int index_max_negative_change;
+  double max_change;
+  double change;
+  
+
+  // window size needs to be even
+  if (window_size%2 != 0)
+    {
+      window_size++;
+    }
+  
+  half_window=window_size/2;
+  for (int i = 0 ; i < dat_size-window_size; i++)
+    {
+      sum_1=0;
+      sum_2=0;
+      for (int j = i ; j < i+half_window; j++)
+	{
+	  sum_1=sum_1+dat[j];
+	}
+      for (int j = i+half_window; j < i+window_size; j++)
+	{
+	  sum_2 = sum_2+dat[j];
+	}
+      mean_1=sum_1/half_window;
+      mean_2=sum_2/half_window;
+      // check for treshold
+      if (mean_1 - mean_2 > treshold)
+	{
+	  // get exact time of negative deflection in window
+	  max_change=0;
+	  index_max_negative_change=0;
+	  for (int k=1; k<window_size;k++)
+	    {
+	      change=dat[i+k-1]-dat[i+k];
+	      if(change>max_change)
+		{
+		  max_change=change;
+		  index_max_negative_change=i+k;
+		}
+	    }
+	  // now we need to move forward and detect the down event as we would for the up
+	  for (int k=index_max_negative_change ; k<dat_size-window_size;k++)
+	    {
+	      sum_1=0;
+	      sum_2=0;
+	      for (int j = k ; j < k+half_window; j++)
+		{
+		  sum_1=sum_1+dat[j];
+		}
+	      for (int j = k+half_window; j < k+window_size; j++)
+		{
+		  sum_2 = sum_2+dat[j];
+		}
+	      mean_1=sum_1/half_window;
+	      mean_2=sum_2/half_window;
+	      // check for treshold
+	      if (mean_2-mean_1 > treshold)
+		{
+		  
+		  max_change=0;
+		  index_max_positive_change=0;
+		  for (int m=1; m<window_size;m++)
+		    {
+		      change=dat[k+m]-dat[k+m-1];
+		      if(change>max_change)
+			{
+			  max_change=change;
+			  index_max_positive_change=k+m;
+			}
+		    }
+		  k=dat_size; // to stop looking for downs, get out of "for (int k " loop
+		  // move i to start looking for next up just after the detected down
+		  i=index_max_negative_change; // the for loop will increment i by 1
+		  cout << index_max_negative_change << " " << index_max_positive_change << '\n';		  
 		}
 	    }
 	}

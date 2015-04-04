@@ -80,7 +80,7 @@ then
     rm -f *.up
     for trial in `cat trials`
     do
-	echo "$0: detect_up $trial.dat $num_channels $trk_channel 15000 40 > $trial.up  ">&2
+	echo "$0: detect_up $trial.dat $num_channels $trk_channel $up_size $up_window_size_res > $trial.up  ">&2
 	detect_up $trial.dat $num_channels $trk_channel $up_size $up_window_size_res > $trial.up
     done
 fi
