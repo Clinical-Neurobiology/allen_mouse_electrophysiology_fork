@@ -947,6 +947,135 @@ int autocorrelation(int clu_no, // cell of interest
     }
   return count;
  }
+int repetitive_firing_interspike_intervals(int clu_no, int* clu, int* res, int res_lines, double* fisi, double* sisi, int* count, int max_num_spikes, int no_spike_window_res, int detection_window_res, int* start_interval_index, int* end_interval_index, int interval_lines,int sampling_rate)
+{
+  // get the first and second inter spike intervals for spikes that occured after a period without spike (no_spike_window_res)
+  // do it seperately for spikes that were followed by different number of spikes within a given interval (detection_window_res)
+
+  /*
+
+ ------------ no spike window
+             | reference spike
+             ++++++++++++++++++++++ detection window
+                  |       |    |    additional 3 spikes within the detection window
+   */ 
+  
+  
+  set_array_to_value (fisi, max_num_spikes-1,0);
+  set_array_to_value (sisi, max_num_spikes-1,0);
+  set_array_to_value (count, max_num_spikes-1,0);
+
+  bool no_spike_empty=false;
+  int k,spike_count,spike_count_detection_window;
+  int f = 0;
+  int s= 0;
+  int second_spike_time=0 ; // first and second isi for a given reference spike
+  spike_count=0;
+  /// for every interval
+  for(int inter = 0; inter < interval_lines; inter++) 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes within interval
+	{
+	  // if cell of interest fires and we have a valid period to check that the cell was silent before
+	  if (clu[j] == clu_no && res[j] - res[start_interval_index[inter]]>no_spike_window_res)
+	    {
+	      spike_count++;
+	      // check if the no spike window is empty
+	      // check backwark from the spike
+	      no_spike_empty=true;
+	      k=j-1;
+	      while (k >= start_interval_index[inter] && (res[k] > res[j] - no_spike_window_res))
+		{
+		  if(clu[k]==clu_no)
+		    {
+		      no_spike_empty=false;
+		      k=start_interval_index[inter];// end while loop here
+		    }
+		  k--;
+		}
+
+	      if(no_spike_empty==true)
+		{ // check how many spikes of this cell in the detection window
+		  spike_count_detection_window=1; // start at 1 because of the reference spike
+		  for (k = j+1; k < end_interval_index[inter] && (res[k] < res[j] + detection_window_res); k++)
+		    {
+		      if (clu[k] == clu_no)
+			{
+			  spike_count_detection_window++;
+			  if(spike_count_detection_window==2)
+			    {
+			      second_spike_time=res[k];
+			      f=res[k]-res[j];
+			    }
+			  if(spike_count_detection_window==3)
+			    {
+			      s=res[k]-second_spike_time;
+			    }
+			}
+		    }
+		}
+
+	      if(no_spike_empty==true)
+		{
+		  if(spike_count_detection_window==1)
+		    { // we only have a reference spike, no isi calculated
+		      count[spike_count_detection_window-1]++;
+		    }
+	          if(spike_count_detection_window==2)
+		    { // we have a first isi but no second isi
+		      
+		      fisi[spike_count_detection_window-1]=fisi[spike_count_detection_window-1]+f;
+		      count[spike_count_detection_window-1]++;
+		    }
+	          if(spike_count_detection_window>=3 && spike_count_detection_window<max_num_spikes)
+		    { // we have a first isi but no second isi
+		      fisi[spike_count_detection_window-1]=fisi[spike_count_detection_window-1]+f;
+		      sisi[spike_count_detection_window-1]=sisi[spike_count_detection_window-1]+s;
+		      count[spike_count_detection_window-1]++;
+		    }
+		}
+	    }
+	}
+
+      // now get the mean
+      for(int i = 0; i < max_num_spikes-1;i++)
+	{
+	  if(i==0)
+	    {
+	      fisi[i]=-1.0;
+	      sisi[i]=-1.0;
+	    }
+	  if(i==1)
+	    {
+	      if(count[i]==0)
+		{
+		  fisi[i]=-1.0;
+		  sisi[i]=-1.0;
+		}
+	      else
+		{
+		  fisi[i]=(fisi[i]/count[i])/sampling_rate*1000;
+		  sisi[i]=-1.0;
+		}
+	    }
+	  if(i>1)
+	    {
+	      if(count[i]==0)
+	  	{
+	  	  fisi[i]=-1.0;
+	  	  sisi[i]=-1.0;
+	  	}
+	      else
+	  	{
+	  	  fisi[i]=fisi[i]/count[i]/sampling_rate*1000;
+	  	  sisi[i]=sisi[i]/count[i]/sampling_rate*1000;
+	  	}
+	    }
+	}
+    }
+  return spike_count;
+}
 void probability_autocorrelation(int clu_no, // cell of interest
 				 int* clu,  
 				 int* res, 
