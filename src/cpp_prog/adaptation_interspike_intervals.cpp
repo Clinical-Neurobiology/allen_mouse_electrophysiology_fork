@@ -5,10 +5,16 @@ during time windows with different number of spikes.
 The idea comes from Alonso and Klink 1993.
 
 
+// with -n option
 find spikes for which there was no spikes in the x preceeding ms
 look at how many spikes fall in the next y ms (detection window) to get an estimate of the cell instantaneous firing rate
-if the detection window has more than 3 spikes, calculate the first and second inter spike interval
- 
+if the detection window has at least 3 spikes, calculate the first and second inter spike interval
+
+// with -s option
+find detection windows with 3 spikes, calculate the first and second isi
+check how far back was the previous spike, the mean first and second isi
+the mean first and second isi will be reported for different bins according
+to the time since the last spike 
 
 Date:2015
 ***************************************************************/
@@ -27,17 +33,20 @@ using namespace std;
 int main(int argc, char *argv[])
 {
   // parce the arguments from the command line
-  int num_arg_needed=5; // required
+  int num_arg_needed=4; // required
   int non_opt_arguments; // given by the user
   char *prog_name=argv[0];
   bool with_c_opt=false; // flag
   bool with_i_opt=false; // flag
+  bool with_n_opt=false; // flag
+  bool with_s_opt=false; // flag
   string cell_file_name;
   string interval_file_name;
+  double no_spike_window_ms=100.0;
   int opt; // to get the option
   
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "c:i:")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:n:s")) != -1)
     {
       switch (opt)
 	{
@@ -53,6 +62,17 @@ int main(int argc, char *argv[])
 	    interval_file_name=optarg;
 	    break;
 	  }
+	case 'n': // no spike window
+	  {
+	    with_n_opt=true;
+	    no_spike_window_ms=atof(optarg);
+	    break;
+	  }
+	case 's': // with calculation of the distance to previous spike
+	  {
+	    with_s_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -66,11 +86,13 @@ int main(int argc, char *argv[])
       cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
       cerr << "Usage for " << prog_name << " is \n";
       cerr << prog_name
-	   << " [-c <file_cell_list>][-i <fileintervals>] resfile clufile no_spike_window_ms detection_window_ms sampling_rate\n";
-      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu 1000 100 20000" << '\n';
+	   << " [-c <file_cell_list>][-i <fileintervals>] resfile clufile detection_window_ms sampling_rate\n";
+      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu 100 20000" << '\n';
       cerr << '\n';
       cerr <<"Option -c, then give the name of a file containing a list of cells\n";
       cerr <<"Option -i, then give the name of a file containing intervals\n";
+      cerr <<"Option -n, work with a no-spike window in front of the detection window\n";
+      cerr <<"Option -s, will output first and second isi for burst of 3 spikes according to the distance to previous spike\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n"
 	   <<"file_interval is a list of intervals with one interval per line, two integers seperated by space\n\n";
       cerr << "output: cellno time count\n\n";
@@ -85,29 +107,32 @@ int main(int argc, char *argv[])
   // get the required, non-option arguments
   string res_file_name = argv[optind];
   string clu_file_name =  argv[optind+1];
-  double no_spike_window_ms;
-  int no_spike_window_res;
+  int no_spike_window_res=0;
   double detection_window_ms;
   int detection_window_res;
   int sampling_rate;
-  sscanf(argv[optind+2], "%lf", &no_spike_window_ms);
-  sscanf(argv[optind+3], "%lf", &detection_window_ms);
-  sscanf(argv[optind+4], "%d", &sampling_rate);
-  no_spike_window_res=(int)(no_spike_window_ms*(double)sampling_rate)/1000;
+
+  sscanf(argv[optind+2], "%lf", &detection_window_ms);
+  sscanf(argv[optind+3], "%d", &sampling_rate);
   detection_window_res=(int)(detection_window_ms*(double)sampling_rate)/1000;
-  
+
+  if(with_n_opt)
+    no_spike_window_res=(int)(no_spike_window_ms*(double)sampling_rate)/1000;
+
   if (sampling_rate<1)
     {
       cerr << prog_name << ": sampling_rate is smaller than 1\n";
       return(1);
     }
 
+  if(with_n_opt==true&&with_s_opt==true)
+    {
+      cerr << prog_name << ": it is either -n or -s, not both at the same time\n";
+      return(1);
+    }
 
 
-
-
-
-   // to get data form the files
+  // to get data form the files
   int* res;
   int* clu;
   int* cells; // store the clu no for pairs
@@ -122,16 +147,23 @@ int main(int argc, char *argv[])
   int interval_lines = 0;
   int num_cells = 0; // from the clu file first line
 
+  // variables to use with -n option
   int max_num_spikes=6;
-  
-
-
   double* first_isi; // mean of the first isi
   double* second_isi; // mean of the second isi
   int* count; // num_events with a given number of emitted spikes
   double* one_first_isi;
   double* one_second_isi;
   int* one_count;
+
+  // variables to use with -s option
+  int number_detection_spikes=3;
+  double distance_min_ms [5] = {10,50,100,200,500}; // distance from 3 spike burst to previous spike
+  double distance_max_ms [5] = {50,100,200,500,20000000};
+  double distance_min_res[5];
+  double distance_max_res[5];
+  int num_distance_bins=5;
+
 
   /////////////////////////////////////////////
   //////////////// read the res file//////////
@@ -255,50 +287,113 @@ int main(int argc, char *argv[])
 			  start_interval_index,
 			  end_interval_index);
 
-  int size=cell_lines*max_num_spikes-1;
-  first_isi = new double[size]; // mean of the first isi
-  second_isi = new double[size]; // mean of the second isi
-  count= new int [size];
 
 
-  
-  //////////////////////////////////////////////
-  /// for every cell find the cofiring events///
-  //////////////////////////////////////////////
-  int plus_ptr;
-  for (int i = 0; i < cell_lines; i++)
+  if(with_n_opt)
     {
-      // pointer to the data from this cell
-      plus_ptr = ((max_num_spikes-1)*i);
-      one_first_isi=first_isi+plus_ptr;
-      one_second_isi=second_isi+plus_ptr;
-      one_count=count+plus_ptr;
-
-      repetitive_firing_interspike_intervals(cells[i], // cell of interest
-      					     clu,
-      					     res, 
-      					     res_lines,
-      					     one_first_isi,
-      					     one_second_isi,
-      					     one_count,
-      					     max_num_spikes,
-      					     no_spike_window_res,
-      					     detection_window_res,
-      					     start_interval_index,
-      					     end_interval_index,
-      					     interval_lines,
-      					     sampling_rate);
-      
-
-      for(int j = 0; j < max_num_spikes-1;j++)
-      	{
-      	  cout << cells[i] << " "
-      	       << j+1 << " "
-      	       << one_count[j]  << " "
-      	       << one_first_isi[j] << " " 
-      	       << one_second_isi[j] << "\n";
-      	}
+      int size=cell_lines*max_num_spikes-1;
+      first_isi = new double[size]; // mean of the first isi
+      second_isi = new double[size]; // mean of the second isi
+      count= new int [size];
+      //////////////////////////////////////////////
+      /// for every cell find the cofiring events///
+      //////////////////////////////////////////////
+      int plus_ptr;
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  // pointer to the data from this cell
+	  plus_ptr = ((max_num_spikes-1)*i);
+	  one_first_isi=first_isi+plus_ptr;
+	  one_second_isi=second_isi+plus_ptr;
+	  one_count=count+plus_ptr;
+	  repetitive_firing_interspike_intervals(cells[i], // cell of interest
+						 clu,
+						 res, 
+						 res_lines,
+						 one_first_isi,
+						 one_second_isi,
+						 one_count,
+						 max_num_spikes,
+						 no_spike_window_res,
+						 detection_window_res,
+						 start_interval_index,
+						 end_interval_index,
+						 interval_lines,
+						 sampling_rate);
+	  
+	  
+	  for(int j = 0; j < max_num_spikes-1;j++)
+	    {
+	      cout << cells[i] << " "
+		   << j+1 << " "
+		   << one_count[j]  << " "
+		   << one_first_isi[j] << " " 
+		   << one_second_isi[j] << "\n";
+	    }
+	}
+      delete[] first_isi;
+      delete[] second_isi;
+      delete[] count;
     }
+
+  if(with_s_opt)
+    {
+      for(int i = 0; i < num_distance_bins;i++)
+	{
+	  distance_min_res[i]=distance_min_ms[i]*sampling_rate/1000;
+	  distance_max_res[i]=distance_max_ms[i]*sampling_rate/1000;
+	}
+      int size=cell_lines*num_distance_bins;
+      first_isi = new double[size]; // mean of the first isi
+      second_isi = new double[size]; // mean of the second isi
+      count= new int [size];
+
+      int plus_ptr;
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  // pointer to the data from this cell
+	  plus_ptr =num_distance_bins*i;
+	  one_first_isi=first_isi+plus_ptr;
+	  one_second_isi=second_isi+plus_ptr;
+	  one_count=count+plus_ptr;
+	  
+	  adaptative_interspike_interval_distance_to_spike(cells[i], // cell of interest
+							   clu,
+							   res, 
+							   res_lines,
+							   one_first_isi,
+							   one_second_isi,
+							   one_count,
+							   number_detection_spikes,
+							   num_distance_bins,
+							   distance_min_res,
+							   distance_max_res,
+							   detection_window_res,
+							   start_interval_index,
+							   end_interval_index,
+							   interval_lines,
+							   sampling_rate);
+
+	  
+
+	  
+	  
+	  for(int j = 0; j < num_distance_bins;j++)
+	    {
+	      cout << cells[i] << " "
+		   << distance_min_ms[j] << " "
+		   << distance_max_ms[j] << " "
+		   << one_count[j]  << " "
+		   << one_first_isi[j] << " " 
+		   << one_second_isi[j] << "\n";
+	    }
+	}
+      
+      delete[] first_isi;
+      delete[] second_isi;
+      delete[] count;
+    }
+
 
 
 
@@ -310,8 +405,5 @@ int main(int argc, char *argv[])
   delete[] end_interval;
   delete[] start_interval_index;
   delete[] end_interval_index;
-  delete[] first_isi;
-  delete[] second_isi;
-  delete[] count;
   return 0;
 }

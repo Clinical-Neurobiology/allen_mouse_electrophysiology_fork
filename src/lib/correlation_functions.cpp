@@ -1076,6 +1076,114 @@ int repetitive_firing_interspike_intervals(int clu_no, int* clu, int* res, int r
     }
   return spike_count;
 }
+
+int adaptative_interspike_interval_distance_to_spike(int clu_no, int* clu, int* res, int res_lines, double* fisi, double* sisi, int* count, int number_detection_spikes, int number_distance_bins, double* distance_min_res, double* distance_max_res, int detection_window_res,  int * start_interval_index, int * end_interval_index, int interval_lines, int sampling_rate)
+{
+  // get the first and second inter spike intervals for detection windows that contains number_detection_spikes
+  // bin the results according to the distance from the spikes of the detection windows to the previous spike
+
+  /*
+
+ -|-----------  distance to previous spike
+             | reference spike
+             ++++++++++++++++++++++ detection window with number_detection_spikes
+                  |       |        
+   */ 
+  
+  
+  set_array_to_value (fisi, number_distance_bins,0);
+  set_array_to_value (sisi, number_distance_bins,0);
+  set_array_to_value (count, number_distance_bins,0);
+
+  int k,spike_count,spike_count_detection_window;
+  int f = 0;
+  int s= 0;
+  int second_spike_time=0 ; // first and second isi for a given reference spike
+  spike_count=0;
+  bool found_previous_spike;
+  int distance;
+  /// for every interval
+  for(int inter = 0; inter < interval_lines; inter++) 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes within interval
+  	{
+  	  // if cell of interest fires, no guaranty that we can go back very far in time
+  	  if (clu[j] == clu_no)
+  	    {
+  	      spike_count++;
+  	  
+	      // check if there are number_detection_spikes in the detection window
+	      spike_count_detection_window =1; 
+	      for (k = j+1; k < end_interval_index[inter] && (res[k] < res[j] + detection_window_res); k++)
+		{
+		  if (clu[k] == clu_no)
+		    {
+		      spike_count_detection_window++;
+		      if(spike_count_detection_window==2)
+			{
+			  second_spike_time=res[k];
+			  f=res[k]-res[j];
+			}
+		      if(spike_count_detection_window==3)
+			{
+			  s=res[k]-second_spike_time;
+			}
+		    }
+		}
+	      if(spike_count_detection_window==number_detection_spikes)
+		{
+		  //cerr << "ref with 3 spikes : " << res[j] << '\n';
+		  // check when was the previous spike from this cell
+		  found_previous_spike=false;
+		  k=j-1;
+		  while (k >= start_interval_index[inter]&& k >=0)
+		    {
+		      if(clu[k]==clu_no)
+			{
+			  distance=res[j]-res[k];
+			  // cerr << "previous : " << res[k] << " distance:" << distance << '\n';
+			  found_previous_spike=true;
+			  k=0; // end the while look
+			}
+		      k--;
+		    }
+		}
+		 
+	      if(spike_count_detection_window==number_detection_spikes&&found_previous_spike==true)
+		{ // add the fisi and sisi to the right bin
+		  
+		  for(int k = 0; k < number_distance_bins; k++)
+		    {
+		      if(distance>=distance_min_res[k]&& distance<distance_max_res[k])
+			{
+			  //cerr << "bin " << k << " " << distance_min_res[k] << " " << distance_max_res[k] << '\n';
+			  fisi[k]=fisi[k]+f;
+			  sisi[k]=sisi[k]+s;
+			  count[k]++;
+			}
+		    }
+		}
+  	    }
+  	}
+    }
+  // now get the mean
+  for(int i = 0; i < number_distance_bins;i++)
+    {
+      if(count[i]>0)
+	{
+	  fisi[i]=(fisi[i]/count[i])/sampling_rate*1000;
+	  sisi[i]=(sisi[i]/count[i])/sampling_rate*1000;
+	}
+
+    }
+  return spike_count;
+}
+
+
+
+
+
 void probability_autocorrelation(int clu_no, // cell of interest
 				 int* clu,  
 				 int* res, 
