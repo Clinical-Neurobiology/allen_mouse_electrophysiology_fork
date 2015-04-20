@@ -773,6 +773,9 @@ int main(int argc, char *argv[])
 	}
     }
 
+  
+
+
 
 
   // print the orientation of the grid pattern relative to east

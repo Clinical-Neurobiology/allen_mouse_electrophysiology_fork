@@ -158,11 +158,11 @@ int main(int argc, char *argv[])
 
   // variables to use with -s option
   int number_detection_spikes=3;
-  double distance_min_ms [5] = {10,50,100,200,500}; // distance from 3 spike burst to previous spike
-  double distance_max_ms [5] = {50,100,200,500,20000000};
-  double distance_min_res[5];
-  double distance_max_res[5];
-  int num_distance_bins=5;
+  double distance_min_ms [2] = {50,500}; // distance from 3 spike burst to previous spike
+  double distance_max_ms [2] = {200,30000};
+  double distance_min_res[2];
+  double distance_max_res[2];
+  int num_distance_bins=2;
 
 
   /////////////////////////////////////////////
