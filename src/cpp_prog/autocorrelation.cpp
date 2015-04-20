@@ -34,6 +34,8 @@ int main(int argc, char *argv[])
   bool with_s_opt=false; // flag
   bool with_m_opt=false; // flag
   bool with_f_opt=false; // flag
+  bool with_F_opt=false; // flag
+  bool with_C_opt=false; // flag
   string cell_file_name;
   string interval_file_name;
   int sampling_rate=20000;
@@ -41,7 +43,7 @@ int main(int argc, char *argv[])
   int opt; // to get the option
   
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "fm:npc:i:s:")) != -1)
+  while ((opt=getopt(argc, argv, "fm:npc:i:s:CF")) != -1)
     {
       switch (opt)
 	{
@@ -84,6 +86,16 @@ int main(int argc, char *argv[])
 	    with_f_opt=true;
 	    break;
 	  }
+	case 'C': // cumulative distribution
+	  {
+	    with_C_opt=true;
+	    break;
+	  }
+	case 'F': // only add first spike before and after for each spike
+	  {
+	    with_F_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -107,6 +119,8 @@ int main(int argc, char *argv[])
       cerr <<"Option -s, use ms instead of res_values for arg 3 and for the output, give the sampling rate\n";
       cerr <<"Option -m, will smooth the histogram with gausian kernel\n";
       cerr <<"Option -f, print the power spectrum of the spike-time autocorrelation\n";
+      cerr <<"Option -C, print the cumulative distribution of the spike-time autocorrelation\n";
+      cerr <<"Option -F, only put the first spike before and after reference spike in the autocorrelation\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n"
 	   <<"file_interval is a list of intervals with one interval per line, two integers seperated by space\n\n";
       cerr << "output: cellno time count\n\n";
@@ -315,7 +329,8 @@ int main(int argc, char *argv[])
 			  window_size_res, // size of the window in res value
 			  start_interval_index,
 			  end_interval_index,
-			  interval_lines);
+			  interval_lines,
+			  with_F_opt);
 	}
       // for probability histogram
       if (with_p_opt==true)
@@ -329,7 +344,8 @@ int main(int argc, char *argv[])
 				      window_size_res, // size of the window in res value
 				      start_interval_index,
 				      end_interval_index,
-				      interval_lines);
+				      interval_lines,
+				      with_F_opt);
 	}
       // normalize the histogram if needed
       if (with_n_opt == true)
@@ -351,6 +367,18 @@ int main(int argc, char *argv[])
       interval= (double)interval/(double)sampling_rate*1000;
     }
   
+
+  /// change autocorrelation to cumulative distribution from mid of autocorrelation
+  if(with_C_opt)
+    {
+      for (int i = 0; i < cell_lines; i++)
+	{
+	  one_histo=histo+(num_data_points*i);
+	  cumulative_autocorrelation(one_histo,num_data_points);
+	}
+    }
+
+
   if (with_f_opt==false)
     {
       for (int i = 0; i < cell_lines; i++)

@@ -947,6 +947,66 @@ int autocorrelation(int clu_no, // cell of interest
     }
   return count;
  }
+int autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo, int histo_size, int window_size, int* start_interval_index, int* end_interval_index, int interval_lines,bool only_first_spike)
+{
+/* caculates the autocorrelation of a cell within intervals, return total number of counts in autocorrelation */
+  int count=0;
+  int time_diff;
+  int index,k;
+  int min = 0 - window_size/2;
+  int max = 0 + window_size/2;
+  double interval = (double)(max - min)/histo_size; // bin_size
+
+  // set to 0
+  for (int i = 0 ; i < histo_size; i++)
+    {
+      histo[i]=0;
+    }
+   /// for every interval
+  for(int inter = 0; inter < interval_lines; inter++) 
+    {
+      assert(end_interval_index[inter] <= res_lines);
+      for (int j = start_interval_index[inter]; j < end_interval_index[inter]; j++) // for every spikes within interval
+	{
+	  // if cell of interest fires
+	  if (clu[j] == clu_no)
+	    {
+	      count++;
+	      // check if there is a spike from the same cell in the window_size
+	      // check backwark
+	      for (k = j-1; (k >= start_interval_index[inter]) && (res[k] > res[j] - window_size/2); k--)
+		{
+		  if (clu[k] == clu_no)
+		    {
+		      time_diff = res[k] - res[j];
+		      index = (int)(time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		      if(only_first_spike)
+			k=-1; // end search for spike backward
+		    }
+		}
+	      // check forward
+	      for (k = j+1; k < end_interval_index[inter] && (res[k] < res[j] + window_size/2); k++)
+		{
+		  if (clu[k] == clu_no)
+		    {
+		      time_diff = res[k] - res[j];
+		      index =(int)( time_diff/interval + histo_size/2);
+		      assert (index >= 0 && index < histo_size);
+		      histo[index]++;
+		      if(only_first_spike)
+			k=end_interval_index[inter]; // end the search forward
+		    }
+		}
+	    }
+	}
+    }
+  return count;
+}
+
+
+
 int repetitive_firing_interspike_intervals(int clu_no, int* clu, int* res, int res_lines, double* fisi, double* sisi, int* count, int max_num_spikes, int no_spike_window_res, int detection_window_res, int* start_interval_index, int* end_interval_index, int interval_lines,int sampling_rate)
 {
   // get the first and second inter spike intervals for spikes that occured after a period without spike (no_spike_window_res)
@@ -1180,10 +1240,6 @@ int adaptative_interspike_interval_distance_to_spike(int clu_no, int* clu, int* 
   return spike_count;
 }
 
-
-
-
-
 void probability_autocorrelation(int clu_no, // cell of interest
 				 int* clu,  
 				 int* res, 
@@ -1220,6 +1276,59 @@ void probability_autocorrelation(int clu_no, // cell of interest
     }
 }
 
+void probability_autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo, int histo_size, int window_size, int* start_interval_index, int* end_interval_index, int interval_lines,bool only_first_spike)
+{
+  /* calculate the probability autocorrelation within intervals */
+  int count=0;
+  count=autocorrelation(clu_no, // cell of interest
+			clu,  
+			res, 
+			res_lines,
+			histo, // pointer to one histogram
+			histo_size, // histo_size
+			window_size, // size of the window_size in res value
+			start_interval_index,
+			end_interval_index,
+			interval_lines,
+			only_first_spike);
+  for (int i = 0; i < histo_size; i++)
+    {
+      if (histo[i]!=0)
+	{
+	  histo[i]=histo[i]/count;
+	}
+      else
+	{
+	  histo[i]=0;
+	}
+    }
+}
+
+
+void cumulative_autocorrelation(double* one_histo, int size)
+{/* calculate the cumulative spike-time autocorrelation
+    the it starts at the middle point of the array and goes
+    forward and backward summing up the values
+ */
+
+  if (size%2)
+    {
+      cerr << "function cumulative_autocorrelation, size is not an even number\n";
+      return;
+    }
+  double s=0; // sum
+  for(int i = size/2; i< size; i++)
+    {
+      s=s+one_histo[i];
+      one_histo[i]=s;
+    }
+  s=0;
+  for(int i=(size/2)-1;i>=0;i--)
+    {
+      s=s+one_histo[i];
+      one_histo[i]=s;
+    }
+}
 int probability_spikes_per_event(string prog_name,
 				 int* cells,
 				 int cell_lines,
