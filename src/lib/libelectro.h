@@ -331,6 +331,9 @@ int autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo
 int autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo, int histo_size, int window_size, int* start_interval_index, int* end_interval_index, int interval_lines,bool only_first_spike);
 int repetitive_firing_interspike_intervals(int clu_no, int* clu, int* res, int res_lines, double* fisi, double* sisi, int* count, int max_num_spikes, int no_spike_window_res, int detection_window_res, int* start_interval_index, int* end_interval_index, int interval_lines,int sampling_rate);
 int adaptative_interspike_interval_distance_to_spike(int clu_no, int* clu, int* res, int res_lines, double* fisi, double* sisi, int* count, int number_detection_spikes, int number_distance_bins, double* distance_min_res, double* distance_max_res, int detection_window_res,  int * start_interval_index, int * end_interval_index, int interval_lines, int sampling_rate);
+void identify_burst_spikes(int* clu,int* res, int* burst,int res_lines,int max_burst_res);
+void identify_isolated_spikes(int* clu,int* res, int* burst,int res_lines,int min_isolated_spike_res);
+
 void probability_autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo, int histo_size, int window_size, int* start_interval_index, int* end_interval_index, int interval_lines);
 void probability_autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo, int histo_size, int window_size, int* start_interval_index, int* end_interval_index, int interval_lines,bool only_first_spike);
 void cumulative_autocorrelation(double* one_histo, int size);

@@ -1240,6 +1240,68 @@ int adaptative_interspike_interval_distance_to_spike(int clu_no, int* clu, int* 
   return spike_count;
 }
 
+
+void identify_burst_spikes(int* clu,int* res, int* burst,int res_lines,int max_burst_res)
+{
+  int j;
+  bool found;
+  for(int i = 0; i < res_lines;i++) // loop for each spike
+    {
+      found=false;
+      // look back for a spike of the same cell
+      j=i-1;
+      while(j>=0&&res[i]-res[j]<max_burst_res&&found==false)
+	{
+	  if(clu[j]==clu[i]) // same cell fired within the burst
+	    found=true;
+	  j--;
+	}
+
+      // look forward for a spike of the same cell
+      j=i+1;
+      while(j<res_lines&&res[j]-res[i]<max_burst_res&&found==false)
+	{
+	  if(clu[j]==clu[i]) // same cell fired within the burst
+	    found=true;
+	  j++;
+
+	}
+      
+      if(found==true)
+	burst[i]=1;
+    }
+}
+void identify_isolated_spikes(int* clu,int* res, int* burst,int res_lines,int min_isolated_spike_res)
+{
+  int j;
+  bool found;
+  for(int i = 0; i < res_lines;i++) // loop for each spike
+    {
+      found=false;
+      // look back for a spike of the same cell
+      j=i-1;
+      while(j>=0&&res[i]-res[j]<min_isolated_spike_res&&found==false)
+	{
+	  if(clu[j]==clu[i]) // same cell fired within the burst
+	    found=true;
+	  j--;
+	}
+
+      // look forward for a spike of the same cell
+      j=i+1;
+      while(j<res_lines&&res[j]-res[i]<min_isolated_spike_res&&found==false)
+	{
+	  if(clu[j]==clu[i]) // same cell fired within the burst
+	    found=true;
+	  j++;
+	}
+      
+      if(found==false)
+	burst[i]=2;
+    }
+}
+
+
 void probability_autocorrelation(int clu_no, // cell of interest
 				 int* clu,  
 				 int* res, 
