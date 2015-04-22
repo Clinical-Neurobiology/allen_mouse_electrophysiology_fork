@@ -1240,11 +1240,12 @@ int adaptative_interspike_interval_distance_to_spike(int clu_no, int* clu, int* 
   return spike_count;
 }
 
-
 void identify_burst_spikes(int* clu,int* res, int* burst,int res_lines,int max_burst_res)
 {
   int j;
   bool found;
+  
+  // indentify single spikes that are part of burst
   for(int i = 0; i < res_lines;i++) // loop for each spike
     {
       found=false;
@@ -1266,11 +1267,93 @@ void identify_burst_spikes(int* clu,int* res, int* burst,int res_lines,int max_b
 	  j++;
 
 	}
-      
       if(found==true)
 	burst[i]=1;
     }
 }
+
+
+void identify_spike_bursts(int* cells, int cell_lines, int* clu,int* res,int res_lines,int max_burst_res,int* burst_res, int* burst_clu, int & burst_lines)
+{ // identify individual bursts, not single spikes
+  int latest_res;
+  int lowest_res;
+  int highest_res;
+  int highest_index;
+  int j;
+  spike* burst = new spike[res_lines]; // array to store bursts
+  bool found;
+  burst_lines=0;
+ 
+  //cerr << "identify bursts\n";
+  for(int c = 0; c < cell_lines;c++) // loop for each cell
+    {
+      //cerr << "cell id: " << cells[c] << '\n';
+      for(int i = 0; i < res_lines;i++)
+	{
+	  //cerr << "res i " << i <<'\n';
+	  if(clu[i]==cells[c]) // we found a spike of this cell, check if it is a burst.
+	    {
+	      found=false;
+	      // look back for a spike of the same cell
+	      j=i-1;
+	      latest_res=res[i];
+	      while(j>=0&&latest_res-res[j]<max_burst_res)
+		{
+		  if(clu[j]==cells[c]) // same cell fired within the burst
+		    {
+		      found=true;
+		      latest_res=res[j];
+		    }
+		  j--;
+		}
+	      lowest_res=latest_res;
+	      
+	      // look forward for a spike of the same cell
+	      j=i+1;
+	      latest_res=res[i];
+	      highest_index=i;
+	      while(j<res_lines&&res[j]-latest_res<max_burst_res)
+		{
+		  if(clu[j]==cells[c]) // same cell fired within the burst
+		    {
+		      found=true;
+		      latest_res=res[j];
+		      highest_index=j;
+		    }
+		  j++;
+		}
+	      highest_res=latest_res;
+	     
+	      if(found==true) // we have a burst
+		{
+		  //	  cerr << "burst found from " << lowest_res << " to " << highest_res << '\n';
+		  burst[burst_lines].res=lowest_res+((highest_res-lowest_res)/2);
+		  burst[burst_lines].clu=cells[c];
+		  burst_lines++;
+		  i=highest_index;
+		}
+	    }
+	}
+    }
+
+  // sort the bursts accroding to the res values
+  qsort(burst, burst_lines, sizeof(burst[0]), cmp_spike_res);
+
+  // store burst data into 2 arrays
+  for(int i = 0; i < burst_lines;i++)
+    {
+      burst_res[i]=burst[i].res;
+      burst_clu[i]=burst[i].clu;
+      //cerr << "burst " << i << " " << burst_res[i] << " " << burst_clu[i] << '\n';
+    }
+
+
+
+
+  delete[] burst;
+}
+
+
 void identify_isolated_spikes(int* clu,int* res, int* burst,int res_lines,int min_isolated_spike_res)
 {
   int j;

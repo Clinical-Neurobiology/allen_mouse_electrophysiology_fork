@@ -169,9 +169,33 @@ struct spike // data to store res clu together for sorting
   bool selected; // flag for selection
   int rand; // store a random number for sorting
 };
+// function to sort spikes based on random numbers with qsort
+static int cmp_spike_rand(const void *p1, const void *p2)
+{
+  int y1 = ((const struct spike*)p1)->rand;
+  int y2 = ((const struct spike*)p2)->rand;
+  if (y1 < y2)
+    return -1;
+  if (y1 > y2)
+    return 1;
+  return 0;
+}
+// function to sort spikes based on res values with qsort
+static int cmp_spike_res(const void *p1, const void *p2)
+{
+  int y1 = ((const struct spike*)p1)->res;
+  int y2 = ((const struct spike*)p2)->res;
+  if (y1 < y2)
+    return -1;
+  if (y1 > y2)
+    return 1;
+  return 0;
+}
 
 
-/*****************************************************************
+
+
+/****************************************************************
 Functions defined in smooth_functions.cpp
 *****************************************************************/
 void smooth_double_gaussian(string prog_name,double* array, int array_size, double smooth, double invalid);
@@ -332,6 +356,7 @@ int autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo
 int repetitive_firing_interspike_intervals(int clu_no, int* clu, int* res, int res_lines, double* fisi, double* sisi, int* count, int max_num_spikes, int no_spike_window_res, int detection_window_res, int* start_interval_index, int* end_interval_index, int interval_lines,int sampling_rate);
 int adaptative_interspike_interval_distance_to_spike(int clu_no, int* clu, int* res, int res_lines, double* fisi, double* sisi, int* count, int number_detection_spikes, int number_distance_bins, double* distance_min_res, double* distance_max_res, int detection_window_res,  int * start_interval_index, int * end_interval_index, int interval_lines, int sampling_rate);
 void identify_burst_spikes(int* clu,int* res, int* burst,int res_lines,int max_burst_res);
+void identify_spike_bursts(int* cells, int cell_lines, int* clu,int* res, int res_lines,int max_burst_res,int* burst_res, int* burst_clu, int & burst_lines);
 void identify_isolated_spikes(int* clu,int* res, int* burst,int res_lines,int min_isolated_spike_res);
 
 void probability_autocorrelation(int clu_no, int* clu, int* res, int res_lines, double* histo, int histo_size, int window_size, int* start_interval_index, int* end_interval_index, int interval_lines);

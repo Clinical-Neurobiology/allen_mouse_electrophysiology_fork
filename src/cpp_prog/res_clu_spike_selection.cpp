@@ -123,6 +123,9 @@ int main(int argc, char *argv[])
   int* res;
   int* clu;
   int* cells; // store the clu no for pairs
+  int* burst_res;
+  int* burst_clu;
+  int burst_lines;
   // to know number of lines in files
   int res_lines = 0;
   int clu_lines = 0;
@@ -213,8 +216,11 @@ int main(int argc, char *argv[])
   ///////////////////////////////////////////////////////
   ///// identify the spikes that are part of a burst ////
   ///////////////////////////////////////////////////////
-  identify_burst_spikes(clu,res,burst,res_lines,max_burst_res); // set burst to 1
-  
+  burst_res = new int [res_lines];
+  burst_clu = new int [res_lines];
+  //  identify_burst_spikes(clu,res,burst,res_lines,max_burst_res); // set burst to 1
+  identify_spike_bursts(cells,cell_lines,clu,res,res_lines,max_burst_res,burst_res,burst_clu,burst_lines);// group spikes of a burst into a single burst
+
   /////////////////////////////////////
   ////// identify isolated spikes  ////
   /////////////////////////////////////
@@ -230,22 +236,30 @@ int main(int argc, char *argv[])
   spike_all = new spk[res_lines];
   int spike_all_lines=0;
 
-  // count how many isolated and burst spikes for this cell
+  // count how many isolated and bursts for this cell
   int sumb,sumi,selected_spikes;
   for (int i = 0; i < cell_lines; i++)
     {
-      sumb=0;
+      // get the number of isolated spikes
       sumi=0;
       for(int j = 0; j < res_lines; j++)
 	{
 	  if(clu[j]==cells[i])
 	    {
-	      if(burst[j]==1)
-		sumb++;
 	      if(burst[j]==2)
 		sumi++;
 	    }
 	}
+      // get the number of bursts
+      sumb=0;
+      for(int j = 0; j < burst_lines;j++)
+	{
+	  if(burst_clu[j]==cells[i])
+	    {
+	      sumb++;
+	    }
+	}
+
       if(sumb<sumi) // subsample isolated spikes
 	{
 	  // copy the isolated spikes in spike_one_cell
@@ -288,39 +302,33 @@ int main(int argc, char *argv[])
 	  //   }
 	  selected_spikes=sumb;
 	  // copy the burst spikes after the selected isolated spikes
-	  for(int j = 0; j < res_lines; j++)
+	  for(int j = 0; j < burst_lines; j++)
 	    {
-	      if(clu[j]==cells[i])
+	      if(burst_clu[j]==cells[i])
 		{
-		  if(burst[j]==1)
-		    {
-		      spike_one_cell[selected_spikes].res=res[j];
-		      spike_one_cell[selected_spikes].clu=clu[j];
-		      spike_one_cell[selected_spikes].burst=burst[j];
-		      spike_one_cell[selected_spikes].rand=rand();
-		      selected_spikes++;
-		    }
+		  spike_one_cell[selected_spikes].res=burst_res[j];
+		  spike_one_cell[selected_spikes].clu=burst_clu[j];
+		  spike_one_cell[selected_spikes].burst=1;
+		  spike_one_cell[selected_spikes].rand=rand();
+		  selected_spikes++;
 		}
 	    }
 	} 
       else // subsample burst spikes
 	{
 	  //cerr << "cell " << cells[i] << ": subsample burst spikes\n" ;
-	  // copy the burst spikes in spike_one_cell
+	  // copy the burst in spike_one_cell
 	  // and assigned a random number
 	  selected_spikes=0;
-	  for(int j = 0; j < res_lines; j++)
+	  for(int j = 0; j < burst_lines; j++)
 	    {
-	      if(clu[j]==cells[i])
+	      if(burst_clu[j]==cells[i])
 		{
-		  if(burst[j]==1)
-		    {
-		      spike_one_cell[selected_spikes].res=res[j];
-		      spike_one_cell[selected_spikes].clu=clu[j];
-		      spike_one_cell[selected_spikes].burst=burst[j];
-		      spike_one_cell[selected_spikes].rand=rand();
-		      selected_spikes++;
-		    }
+		  spike_one_cell[selected_spikes].res=burst_res[j];
+		  spike_one_cell[selected_spikes].clu=burst_clu[j];
+		  spike_one_cell[selected_spikes].burst=1;
+		  spike_one_cell[selected_spikes].rand=rand();
+		  selected_spikes++;
 		}
 	    }
 	  // cerr << "before sorting\n";
@@ -377,10 +385,10 @@ int main(int argc, char *argv[])
       // 	       << spike_one_cell[j].rand << "\n";
       // 	}
 
-      cerr << cells[i] << " " 
-	   << sumb << " " 
-	   << sumi << " "
-	   << selected_spikes << "\n" ;
+      // cerr << cells[i] << " " 
+      // 	   << sumb << " " 
+      // 	   << sumi << " "
+      // 	   << selected_spikes << "\n" ;
     }
 
   // sort spike_all according to res values

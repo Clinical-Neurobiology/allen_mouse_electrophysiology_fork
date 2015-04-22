@@ -10,28 +10,30 @@ Functions to work with intervals
 #include <ctime> 
 #include "libelectro.h"
 using namespace std;
-// function to sort spikes based on random numbers with qsort
-static int cmp_spike_rand(const void *p1, const void *p2)
-{
-  int y1 = ((const struct spike*)p1)->rand;
-  int y2 = ((const struct spike*)p2)->rand;
-  if (y1 < y2)
-    return -1;
-  if (y1 > y2)
-    return 1;
-  return 0;
-}
-// function to sort spikes based on random numbers with qsort
-static int cmp_spike_res(const void *p1, const void *p2)
-{
-  int y1 = ((const struct spike*)p1)->res;
-  int y2 = ((const struct spike*)p2)->res;
-  if (y1 < y2)
-    return -1;
-  if (y1 > y2)
-    return 1;
-  return 0;
-}
+
+// // function to sort spikes based on random numbers with qsort
+// static int cmp_spike_rand(const void *p1, const void *p2)
+// {
+//   int y1 = ((const struct spike*)p1)->rand;
+//   int y2 = ((const struct spike*)p2)->rand;
+//   if (y1 < y2)
+//     return -1;
+//   if (y1 > y2)
+//     return 1;
+//   return 0;
+// }
+// // function to sort spikes based on random numbers with qsort
+// static int cmp_spike_res(const void *p1, const void *p2)
+// {
+//   int y1 = ((const struct spike*)p1)->res;
+//   int y2 = ((const struct spike*)p2)->res;
+//   if (y1 < y2)
+//     return -1;
+//   if (y1 > y2)
+//     return 1;
+//   return 0;
+// }
+
 
 
 bool check_interval_chronology(string prog_name, 
