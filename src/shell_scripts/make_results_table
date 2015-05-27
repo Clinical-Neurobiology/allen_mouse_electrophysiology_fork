@@ -19,7 +19,7 @@ echo $header > $ofile
 cat *.$ext >> $ofile
 for file in `ls *.$ext`
 do
-    len=`cat $ofile | awk '{if(NF!='$nf_header')print $0}'`
+    len=`cat $file | awk '{if(NF!='$nf_header')print $0}'`
     if [ "$len" != "" ]
     then
 	echo "Number of columns in $file is not the same as header file ($nf_header)"
@@ -27,3 +27,4 @@ do
     fi
 done
 rm *.$ext
+

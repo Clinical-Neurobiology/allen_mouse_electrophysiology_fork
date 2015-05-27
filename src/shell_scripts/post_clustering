@@ -107,8 +107,6 @@ do
     fi
 done
 
-
-
 if [ "$mflag" != "1" ]
 then
     echo "running spike_amplitude_duration $1"

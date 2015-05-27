@@ -40,6 +40,7 @@ int main(int argc, char *argv[])
   int smoothing_factor_opt;
   int deg_per_bin_opt;
   int num_repetitions_opt;
+  double max_jitter_ms=0;
   int opt; // to get the option
   while ((opt=getopt(argc, argv, "c:i:s:b:r:np")) != -1)
     {
@@ -431,6 +432,9 @@ int main(int argc, char *argv[])
 	  return 1;
 	}
     }
+
+
+  
 
   ////////////////////////////////////////////
   // create the histograms for the output   //

@@ -115,9 +115,9 @@ echo "ups_detected: $up_length" >&2
 if [ "$spots_length" == "$up_length" ]
 then
     max_res_value=`cat $1.resofs | tail -n 1`
-    echo "$0, making $1.whl"
+    echo "$0, making $1.whl $max_res_value"
     mk_whl_file_from_positrack $1.spots $1.up $max_res_value $res_samples_per_whl_sample > $1.whl
-    echo "$0, making $1.whd"
+    echo "$0, making $1.whd $max_res_value"
     mk_whd_file_from_positrack $1.spots $1.hd $1.up $max_res_value $res_samples_per_whl_sample > $1.whd
 else
     echo "$0, up and spots files have different lengths" >&2

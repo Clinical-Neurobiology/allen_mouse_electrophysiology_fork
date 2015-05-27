@@ -28,15 +28,14 @@ int main(int argc, char *argv[])
   bool with_c_opt=false;
   bool with_r_opt=false;
   bool with_p_opt=false;
+  bool with_j_opt=false;
   int segment_size_to_fft_in_bin=2048; 
   string interval_file_name;
   string cell_file_name;
-  double max_rate_distribution=100;
-  double min_rate_distribution=0;
-  int num_bins_distribution=10;
+  double max_jitter_ms=0;
   int opt; // to get the option
   // gnu getopt function to get the options 
-  while ((opt=getopt(argc, argv, "p:c:i:m:M:b:r")) != -1)
+  while ((opt=getopt(argc, argv, "p:c:i:m:M:b:rj:")) != -1)
     {
       switch (opt)
 	{
@@ -57,28 +56,18 @@ int main(int argc, char *argv[])
 	    with_r_opt=true;
 	    break;
  	  }
-	case 'm':
-	  {
-	    min_rate_distribution=atof(optarg);
-	    break;
- 	  }
-	case 'M':
-	  {
-	    max_rate_distribution=atof(optarg);
-	    break;
- 	  }
-	case 'b':
-	  {
-	    num_bins_distribution=atoi(optarg);
-	    break;
- 	  }
 	case 'p':
 	  {
 	    with_p_opt=true;
 	    segment_size_to_fft_in_bin=atoi(optarg);
 	    break;
  	  }
-
+	case 'j':
+	  {
+	    with_j_opt=true;
+	    max_jitter_ms=atof(optarg);
+	    break;
+ 	  }
 	default : 
 	  {
 	    return 1;
@@ -104,6 +93,7 @@ int main(int argc, char *argv[])
       cerr <<"option -M, set maximum rate in density distribution of instantaneous firing rate\n";
       cerr <<"option -b, set the number of bins in the density distribution of instantaneous firing rate\n";
       cerr <<"option -p, print a power spectrum of instantaneous firing rate, give the segment size to fft, which should be a power of 2\n";
+      cerr <<"option -j, add jitter to the spike, give max_jitter_ms, spikes are move forward or backward between 0 and minus max_jitter_ms\n";
       cerr <<"file_interval is a list of intervals with one interval per line, two integers seperated by space\n\n";
       cerr << "output: cell1 time_window_ms instantaneous_firing_rate\n\n";
       cerr << "you gave:\n";
@@ -146,7 +136,6 @@ int main(int argc, char *argv[])
   
   int number_windows;
   int number_valid_bins;
-  int firing_rate_in_windows_lines=0;
 
   double* ptrd=NULL;
   double* ptri=NULL;
@@ -165,6 +154,9 @@ int main(int argc, char *argv[])
      delete[] res;
      return 1;
    }
+
+ 
+
  ////////////////////////////////////////////
  //////////////// read the clu file//////////
  ////////////////////////////////////////////
@@ -285,7 +277,12 @@ int main(int argc, char *argv[])
      delete[] end_interval_index;
      return 1;
    } 
-                                                  
+
+
+ if(with_j_opt) // add jitter to the spike time
+   jitter_spikes(res,clu,res_lines,max_jitter_ms,res_sampling_rate);
+ 
+                          
  number_windows=(find_max(res_lines,res)/bin_size_res);
  if(find_max(res_lines,res)%bin_size_res!=0)
    {number_windows++;}
@@ -303,6 +300,7 @@ int main(int argc, char *argv[])
    }
 
 
+ 
  instantaneous_fr= new double [number_windows*cell_lines]; // cells x windows
  time_of_bin= new double [number_windows*cell_lines]; // cells x windows
  
@@ -321,7 +319,6 @@ int main(int argc, char *argv[])
 				    end_interval_index,
 				    interval_lines,
 				    res_sampling_rate);
-
 
 
  if(with_p_opt==false) // print ifr
@@ -362,12 +359,6 @@ int main(int argc, char *argv[])
      delete[] frequency;
      delete[] power;
    }
-
- 
-
-
- 
-
 
  ////////////////// free memory /////////////////////////////
  delete[] cells;

@@ -8,6 +8,7 @@ Functions to work with intervals
 #include <fstream>
 #include <assert.h>
 #include <ctime> 
+#include <math.h>
 #include "libelectro.h"
 using namespace std;
 
@@ -2149,4 +2150,52 @@ int keed_random_spikes_as_burst(int* res, int* clu, int res_lines, int num_cells
   delete[] all_spikes;
   delete[] one_cell_spikes;
   return num_spikes;
+}
+
+int jitter_spikes(int* res, int* clu, int res_lines, int res_sampling_rate, double max_jitter_ms)
+{
+  // add a value to spike time that is between -max_jitter_ms and max_jitter_ms
+
+
+  // check that all res values are positive (no -1 allowed)
+  for(int i = 0; i < res_lines; i++)
+    {
+      if(res[i]<0)
+	{
+	  cerr << "jitter_spikes: no res values below -1 are allowed\n";
+	  return 1;
+	}
+    }
+
+  // add jitter to the spikes, making sure no negative res values are allowed
+  srand((unsigned)time(0));
+  int max_jitter_res=(int)(max_jitter_ms*res_sampling_rate/1000);
+  int jitter;
+  for(int i = 0; i < res_lines; i++)
+    {
+      jitter=(rand()%(max_jitter_res*2))-max_jitter_res;
+      if(res[i]+jitter<0) // means jitter was negative
+	{
+	  jitter=sqrt(jitter*jitter); // get a positive jitter
+	}
+      res[i]=res[i]+jitter;
+    }
+
+  // sort the res and clu arrays so that the res values are chronologically organized
+  spike* spk;
+  spk = new spike[res_lines];
+  for(int i = 0; i < res_lines; i++)
+    {
+      spk[i].res=res[i];
+      spk[i].clu=clu[i];
+    }
+  qsort(spk,res_lines,sizeof(spk[0]),cmp_spike_res);
+  for(int i = 0; i < res_lines; i++)
+    {
+      res[i]=spk[i].res;
+      clu[i]=spk[i].clu;
+    }
+  delete[] spk;
+
+  return 0;
 }

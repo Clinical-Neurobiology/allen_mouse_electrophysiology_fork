@@ -329,6 +329,7 @@ bool bootstrap_multimodal_circular(string prog_name, double* deg_spike,int* clu,
 int shift_spike_train(int* res, int* clu,int res_lines, int res_sampling_rate, int min_shift_ms);
 int keed_spikes_withing_burst(int* res, int* clu, int res_lines, int res_sampling_rate, double burst_threshold_ms); 
 int keed_random_spikes_as_burst(int* res, int* clu, int res_lines, int num_cells, int res_sampling_rate, double burst_threshold_ms);
+int jitter_spikes(int* res, int* clu, int res_lines, int res_sampling_rate, double max_jitter_ms);
 
 
 /*****************************************************************
