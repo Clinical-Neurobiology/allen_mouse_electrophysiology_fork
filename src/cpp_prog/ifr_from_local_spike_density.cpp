@@ -93,6 +93,7 @@ int main(int argc, char *argv[])
       cerr <<"option -M, set maximum rate in density distribution of instantaneous firing rate\n";
       cerr <<"option -b, set the number of bins in the density distribution of instantaneous firing rate\n";
       cerr <<"option -p, print a power spectrum of instantaneous firing rate, give the segment size to fft, which should be a power of 2\n";
+      cerr <<"note on -p, the absence of oscillations at a given frequency seems to give a power of 1 instead of 0, perhaps you should substract 1 to output\n";
       cerr <<"option -j, add jitter to the spike, give max_jitter_ms, spikes are move forward or backward between 0 and minus max_jitter_ms\n";
       cerr <<"file_interval is a list of intervals with one interval per line, two integers seperated by space\n\n";
       cerr << "output: cell1 time_window_ms instantaneous_firing_rate\n\n";
