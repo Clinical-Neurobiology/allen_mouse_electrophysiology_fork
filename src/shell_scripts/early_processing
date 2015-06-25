@@ -331,11 +331,8 @@ if [ -e $bindata$session.positrack ]
 then 
     ln -s $bindata$session.positrack .
     echo "$0 running make_single_whl_file $session `date`"
-    make_single_whl_file_from_positrack $session
-    echo "$0 running make_single_whl_file -d $session `date`"
-    make_single_whl_file_from_positrack -d $session
+    make_single_whl_file_from_positrack $session # make both whl and whd
 fi
-
 
 
 ###########################################################

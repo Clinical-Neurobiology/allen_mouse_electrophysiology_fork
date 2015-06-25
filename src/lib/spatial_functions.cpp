@@ -5236,13 +5236,16 @@ double information_score(string prog_name,
     }
   // calculate mean firing rate 
   global_fr=0;
+  int valid = 0;
   for (int i = 0; i < map_size; i++)
     {
       if (occ_map[i] != -1.0)
 	{
+	  valid++;
 	  global_fr+=fr_map[i]*occupancy_probability[i];
 	}
     }
+
   // information score formula
   for (int i = 0; i < map_size; i++)
     {
