@@ -27,8 +27,9 @@ int main(int argc, char *argv[])
   bool with_c_opt= false;
   bool with_i_opt=false;
   bool with_v_opt=false;
+  bool with_o_opt=false;
   string prog_name=argv[0];
-  int num_arg_needed=6;
+  int num_arg_needed=7;
   int non_opt_arguments; // given by the user
   string cell_file_name; // list of pair
   string interval_file_name; // list of intervals
@@ -36,7 +37,7 @@ int main(int argc, char *argv[])
   int res_samples_per_whd_sample=512; // relative to res sampling
   int range= 360;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:w:s:v")) != -1)
+  while ((opt=getopt(argc, argv, "oc:i:w:s:v")) != -1)
     {
       switch (opt)
 	{
@@ -67,6 +68,12 @@ int main(int argc, char *argv[])
 	    with_v_opt=true;
 	    break;
 	  }
+	case 'o':
+	  {
+	    with_o_opt=true;
+	    break;
+	  }
+
 	default : 
 	  {
 	    return 1;
@@ -81,7 +88,7 @@ int main(int argc, char *argv[])
       cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
       cerr << "Usage for " << prog_name << " is \n";
       cerr << prog_name<< " resfile clufile whdfile smoothing_factor "
-	   << "deg_per_bin time_ms_around_spike [-c <file_cell_list>] [-i <file_interval_list>] [-s<res_sampling_rate>][-w <res_samples_per_whd_samples>]"
+	   << "deg_per_bin min_isi max_isi [-c <file_cell_list>] [-i <file_interval_list>] [-s<res_sampling_rate>][-w <res_samples_per_whd_samples>]"
 	   << "\n \n";
       cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whd 1 10 2000" << '\n';
       cerr << '\n';
@@ -90,6 +97,7 @@ int main(int argc, char *argv[])
       cerr <<"option -s, give the sampling rate\n";
       cerr <<"option -w, give the number of res values per whd value\n";
       cerr <<"option -v, will output clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
+      cerr <<"option -o, will output occupancy maps\n";
       cerr <<"file_cell_list is a list of one clu id per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
       cerr << "you gave:\n";
@@ -105,14 +113,16 @@ int main(int argc, char *argv[])
   string whd_file_name;
   double smoothing_factor;
   int degrees_per_bin;
-  int time_ms_around_spike;
+  double min_isi_ms;
+  double max_isi_ms;
   
   res_file_name = argv[optind];
   clu_file_name = argv[optind+1];
   whd_file_name = argv[optind+2];
   sscanf(argv[optind+3], "%lf", &smoothing_factor);
   sscanf(argv[optind+4], "%d", &degrees_per_bin);
-  sscanf(argv[optind+5], "%d", &time_ms_around_spike);
+  sscanf(argv[optind+5], "%lf", &min_isi_ms);
+  sscanf(argv[optind+6], "%lf", &max_isi_ms);
   if (res_sampling_rate<=0)
     {
       cerr << prog_name << ": res_sampling_rate should be larger than 0\n";
@@ -128,14 +138,21 @@ int main(int argc, char *argv[])
       cerr <<prog_name <<": degrees_per_bin should be an integer larger than 1\n";
       return(1);
     }
-  if(time_ms_around_spike<1)
+  if(min_isi_ms<0)
     {
-      cerr <<prog_name <<": time_ms_around_spike should be at least 1 ms\n";
+      cerr <<prog_name <<": min_isi_ms should be at least 0 ms\n";
+      cerr << "min_isi_ms:" << min_isi_ms << '\n';
+      return(1);
+    }
+  if(max_isi_ms<=min_isi_ms)
+    {
+      cerr <<prog_name <<": max_isi_ms should be larger than min_isi_ms\n";
+      cerr << "max_isi_ms:" << max_isi_ms << '\n';
+      cerr << "min_isi_ms:" << min_isi_ms << '\n';
       return(1);
     }
 
 
-    
   // pointers to array for the data of the files
   int* res;
   int* clu;
@@ -336,6 +353,7 @@ int main(int argc, char *argv[])
   hd_spike = new double[res_lines];
   num_valid_spikes = new int[cell_lines];
   
+
   create_hd_firing_histo_spike_triggered(prog_name,num_bins, degrees_per_bin,
 					 cells,cell_lines,
 					 hd_whd, whd_lines,
@@ -345,14 +363,34 @@ int main(int argc, char *argv[])
 					 start_interval, end_interval, interval_lines, 
 					 all_occ_histo, all_hd_histo, 
 					 ms_per_sample, res_samples_per_whd_sample, 
-					 smoothing_factor,time_ms_around_spike,res_sampling_rate);
+					 smoothing_factor, min_isi_ms, max_isi_ms, res_sampling_rate);
 
-  if(with_v_opt==false)
+
+
+
+
+
+  if(with_v_opt==false&&with_o_opt==false)
     {
       for(int i = 0; i < cell_lines; i++)
   	{
   	  target_cell=cells[i];
   	  one_hd_histo=all_hd_histo+(num_bins*i);
+  	  for(int x = 0; x < num_bins; x++)
+  	    {
+  	      cout << target_cell << ' ' 
+  		   << (x*degrees_per_bin) - 180 << ' ' 
+  		   << one_hd_histo[x] << '\n'; 
+	    }
+	}
+    }
+
+  if(with_o_opt)
+    {
+      for(int i = 0; i < cell_lines; i++)
+  	{
+  	  target_cell=cells[i];
+  	  one_hd_histo=all_occ_histo+(num_bins*i);
   	  for(int x = 0; x < num_bins; x++)
   	    {
   	      cout << target_cell << ' ' 

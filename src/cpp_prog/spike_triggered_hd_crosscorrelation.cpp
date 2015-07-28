@@ -31,7 +31,7 @@ int main(int argc, char *argv[])
   bool with_i_opt=false;
   bool with_v_opt=false;
   string prog_name=argv[0];
-  int num_arg_needed=6;
+  int num_arg_needed=7;
   int non_opt_arguments; // given by the user
   string pair_file_name; // list of pair
   string interval_file_name; // list of intervals
@@ -84,9 +84,9 @@ int main(int argc, char *argv[])
       cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
       cerr << "Usage for " << prog_name << " is \n";
       cerr << prog_name<< " resfile clufile whdfile smoothing_factor "
-	   << "deg_per_bin time_ms_around_spike [-c <file_cell_pair>] [-i <file_interval_list>] [-s<res_sampling_rate>][-w <res_samples_per_whd_samples>]"
+	   << "deg_per_bin min_isi_ms max_isi_ms [-c <file_cell_pair>] [-i <file_interval_list>] [-s<res_sampling_rate>][-w <res_samples_per_whd_samples>]"
 	   << "\n \n";
-      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whd 1 10 2000" << '\n';
+      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whd 1 10 2000 4000" << '\n';
       cerr << '\n';
       cerr <<"option -c, then give the name of a file with list of cell pairs\n";
       cerr <<"option -i, then give the name of a file with a list of intervals\n";
@@ -95,7 +95,7 @@ int main(int argc, char *argv[])
       cerr <<"option -v, will output clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
       cerr <<"file_pair_list is a list of two clu ids per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
-      cerr << "you gave:\n";
+      cerr << "you gave: "  << non_opt_arguments << " non opt arguments\n";
       for (int i = 0; i < argc; i++)
 	{
 	  cerr << argv[i] << '\n';
@@ -108,14 +108,15 @@ int main(int argc, char *argv[])
   string whd_file_name;
   double smoothing_factor;
   int degrees_per_bin;
-  int time_ms_around_spike;
-  
+  double min_isi_ms;
+  double max_isi_ms;
   res_file_name = argv[optind];
   clu_file_name = argv[optind+1];
   whd_file_name = argv[optind+2];
   sscanf(argv[optind+3], "%lf", &smoothing_factor);
   sscanf(argv[optind+4], "%d", &degrees_per_bin);
-  sscanf(argv[optind+5], "%d", &time_ms_around_spike);
+  sscanf(argv[optind+5], "%lf", &min_isi_ms);
+  sscanf(argv[optind+6], "%lf", &max_isi_ms);
   if (res_sampling_rate<=0)
     {
       cerr << prog_name << ": res_sampling_rate should be larger than 0\n";
@@ -131,9 +132,18 @@ int main(int argc, char *argv[])
       cerr <<prog_name <<": degrees_per_bin should be an integer larger than 1\n";
       return(1);
     }
-  if(time_ms_around_spike<1)
+
+  if(min_isi_ms<0)
     {
-      cerr <<prog_name <<": time_ms_around_spike should be at least 1 ms\n";
+      cerr <<prog_name <<": min_isi_ms should be at least 0 ms\n";
+      cerr << "min_isi_ms:" << min_isi_ms << '\n';
+      return(1);
+    }
+  if(max_isi_ms<=min_isi_ms)
+    {
+      cerr <<prog_name <<": max_isi_ms should be larger than min_isi_ms\n";
+      cerr << "max_isi_ms:" << max_isi_ms << '\n';
+      cerr << "min_isi_ms:" << min_isi_ms << '\n';
       return(1);
     }
 
@@ -352,8 +362,9 @@ int main(int argc, char *argv[])
 					       num_valid_spikes,
 					       start_interval, end_interval, interval_lines, 
 					       all_occ_histo, all_hd_histo, 
-					       ms_per_sample, res_samples_per_whd_sample, smoothing_factor,time_ms_around_spike,res_sampling_rate);
-
+					       ms_per_sample, res_samples_per_whd_sample, smoothing_factor,
+					       min_isi_ms, max_isi_ms, res_sampling_rate);
+  
   if(with_v_opt==false)
     {
       for(int i = 0; i < pair_lines; i++)
