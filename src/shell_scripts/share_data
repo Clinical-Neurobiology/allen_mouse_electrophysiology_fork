@@ -1,0 +1,48 @@
+#! /bin/sh
+
+## check for the arguments
+if [ "$#" -lt 2 ]
+then
+    echo "$0 needs at least 2 arg, session_list_file destination" >&2
+    echo "-b to copy bindata directory as well">&2
+    exit 1
+fi
+
+## check that the file with the session names is there
+if [ ! -e $1 ]
+then
+    echo "$0 needs the file $1" >&2
+    echo "that's a file with the list of sessions" >&2
+    exit 1
+fi
+
+processing_exts="par res clu whl whd res_samples_per_whl_sample desel desen resofs px_per_cm"
+supplement_exts="light_trials_intervals light_baselines_intervals"
+all_exts=$processing_exts" "$supplement_exts
+processing_dir="/data/processing"
+
+if [ ! -d $2 ]
+then
+    echo "$0, $2 does not exist or is not a directory"
+    exit 1
+fi
+
+
+for ses in `cat $1`
+do
+    mouse=`echo $ses | cut -d "-" -f 1`
+    if [ ! -e $2/$mouse ] 
+    then
+	mkdir $2/$mouse
+    fi
+    if [ ! -e $2/$mouse/$ses ]
+    then
+	mkdir $2/$mouse/$ses
+    fi
+    for ext in $all_exts
+    do
+	cp -v $processing_dir/$mouse/$ses/$ses.$ext $2/$mouse/$ses/
+    done
+done
+
+
