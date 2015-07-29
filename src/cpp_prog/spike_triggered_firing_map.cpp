@@ -38,7 +38,7 @@ int main(int argc, char *argv[])
   bool with_S_opt=false;
   bool with_W_opt=false;
   string prog_name=argv[0];
-  int num_arg_needed=7;
+  int num_arg_needed=8;
   int non_opt_arguments; // given by the user
   string cell_file_name; // list of cells
   string interval_file_name; // list of intervals
@@ -47,7 +47,7 @@ int main(int argc, char *argv[])
   double field_threshold=0.2;
   int num_shufflings=100;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:ag:ms:pzS:W")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:ag:ms:pzS:Ww:")) != -1)
     {
       switch (opt)
 	{
@@ -105,6 +105,11 @@ int main(int argc, char *argv[])
 	    with_W_opt=true;
 	    break;
 	  }
+	case  'w':
+	  {
+	    res_samples_per_whl_sample=atoi(optarg);
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -119,13 +124,13 @@ int main(int argc, char *argv[])
       cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
       cerr << "Usage for " << prog_name << " is \n";
       cerr << prog_name<< " resfile clufile whlfile smoothing_factor "
-	   << "pixels_per_bin_x pixels_per_bin_y time_ms_around_spike [-c <file_cell_list>] [-i <file_interval_list>]"
+	   << "pixels_per_bin_x pixels_per_bin_y min_isi_ms max_isi_ms [-c <file_cell_list>] [-i <file_interval_list>]"
 	   << "\n \n";
       cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whl 3 8 8 2000" << '\n';
       cerr << '\n';
       cerr <<"option -c, then give the name of a file with list of cells\n";
       cerr <<"option -i, then give the name of a file with a list of intervals\n";
-      cerr <<"option -g, will print the grid score of the spatial autocorrelation\n";
+      cerr <<"option -g, will print the grid score of the spatial autocorrelation, give the field threshold\n";
       cerr <<"option -a, will print the spatial autocorrelation\n";
       cerr <<"option -m, will print sparsity peak_rate\n";
       cerr <<"option -s, give the sampling rate\n";
@@ -133,6 +138,7 @@ int main(int argc, char *argv[])
       cerr <<"option -z, print the relative spike position used in the analysis\n"; 
       cerr <<"option -S, do shufflings, use with -g or -m but not -a, -p or -z\n";
       cerr << "option -W, will set whl values so that the lowest valid value is 0\n";
+      cerr << "option -w, then give the number of res samples per whl sample\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
       cerr << "you gave:\n";
@@ -149,7 +155,8 @@ int main(int argc, char *argv[])
   double smoothing_factor;
   int pixels_per_bin_x;
   int pixels_per_bin_y;
-  int time_ms_around_spike;
+  double min_isi_ms;
+  double max_isi_ms;
   double* spa_score;
   double* peak_firing_rate;
   
@@ -159,7 +166,8 @@ int main(int argc, char *argv[])
   sscanf(argv[optind+3], "%lf", &smoothing_factor);
   sscanf(argv[optind+4], "%d", &pixels_per_bin_x);
   sscanf(argv[optind+5], "%d", &pixels_per_bin_y);
-  sscanf(argv[optind+6], "%d", &time_ms_around_spike);
+  sscanf(argv[optind+6], "%lf", &min_isi_ms);
+  sscanf(argv[optind+7], "%lf", &max_isi_ms);
   if (res_sampling_rate<=0)
     {
       cerr << prog_name << ": res_sampling_rate should be larger than 0\n";
@@ -180,11 +188,21 @@ int main(int argc, char *argv[])
       cerr <<prog_name <<": pixels_per_bin_y needs to be an integer larger than 0\n";
       return(1);
     }
-  if(time_ms_around_spike<1)
+
+  if(min_isi_ms<0)
     {
-      cerr <<prog_name <<": time_ms_around_spike should be at least 1 ms\n";
+      cerr <<prog_name <<": min_isi_ms should be at least 0 ms\n";
+      cerr << "min_isi_ms:" << min_isi_ms << '\n';
       return(1);
     }
+  if(max_isi_ms<=min_isi_ms)
+    {
+      cerr <<prog_name <<": max_isi_ms should be larger than min_isi_ms\n";
+      cerr << "max_isi_ms:" << max_isi_ms << '\n';
+      cerr << "min_isi_ms:" << min_isi_ms << '\n';
+      return(1);
+    }
+
   if(with_g_opt==true&&with_m_opt==true)
     {
       cerr << prog_name << ": -g can't be used with -m\n";
@@ -455,7 +473,8 @@ int main(int argc, char *argv[])
 					   ms_per_sample,
 					   res_samples_per_whl_sample,
 					   smoothing_factor,
-					   time_ms_around_spike,
+					   min_isi_ms,
+					   max_isi_ms,
 					   res_sampling_rate);
     
   if(with_g_opt==false&&with_m_opt==false&&with_a_opt==false&&with_p_opt==false&&with_z_opt==false)
@@ -596,7 +615,8 @@ int main(int argc, char *argv[])
 						       ms_per_sample,
 						       res_samples_per_whl_sample,
 						       smoothing_factor,
-						       time_ms_around_spike,
+						       min_isi_ms,
+						       max_isi_ms,
 						       res_sampling_rate);
 						       
 	      // recreate the spatial autocorrelation map, and print grid score for each cell
@@ -662,11 +682,11 @@ int main(int argc, char *argv[])
     }
   if (with_p_opt)
     {// print the relative paths used in the analysis for each cell
-      print_spike_triggered_path_per_cell(prog_name,cells,num_cells,x_whl,y_whl, whl_lines,res, clu, res_lines, x_spike, y_spike, start_interval, end_interval, interval_lines, ms_per_sample, res_samples_per_whl_sample, time_ms_around_spike,res_sampling_rate);
+      //      print_spike_triggered_path_per_cell(prog_name,cells,num_cells,x_whl,y_whl, whl_lines,res, clu, res_lines, x_spike, y_spike, start_interval, end_interval, interval_lines, ms_per_sample, res_samples_per_whl_sample, time_ms_around_spike,res_sampling_rate);
     }
   if(with_z_opt)
     {// print the relative spike position used in the analysis for each cell
-      print_spike_triggered_spikes_per_cell(prog_name,cells,num_cells,x_whl,y_whl, whl_lines,res, clu, res_lines, x_spike, y_spike, start_interval, end_interval, interval_lines, ms_per_sample, res_samples_per_whl_sample, time_ms_around_spike,res_sampling_rate);
+      //print_spike_triggered_spikes_per_cell(prog_name,cells,num_cells,x_whl,y_whl, whl_lines,res, clu, res_lines, x_spike, y_spike, start_interval, end_interval, interval_lines, ms_per_sample, res_samples_per_whl_sample, time_ms_around_spike,res_sampling_rate);
     }
   if(with_a_opt|| with_g_opt)
     {
