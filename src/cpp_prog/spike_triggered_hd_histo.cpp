@@ -152,7 +152,6 @@ int main(int argc, char *argv[])
       return(1);
     }
 
-
   // pointers to array for the data of the files
   int* res;
   int* clu;

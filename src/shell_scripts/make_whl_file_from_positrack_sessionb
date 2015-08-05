@@ -93,6 +93,7 @@ then
     echo "samples_in_dat: $samples_in_dat" >&2
     echo "last up detected: $last_ts" >&2
     diff=$((samples_in_dat-last_ts))
+    echo "diff $diff"
     if [ "$diff" -lt 1000 ]
     then
 	echo "the tracking system was not stopped before the electro recording" >&2

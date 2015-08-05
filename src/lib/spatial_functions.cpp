@@ -892,7 +892,7 @@ void spike_triggered_occupancy_map(int x_bins, // num of bins x
 
      Bins that are on there own in space are removed.
   ********************************************************************************/
-  int min_occ = 100; // minimum time spent in a bin
+  int min_occ = 500; // minimum time spent in a bin
     // variable to deal with the intervals
   int res_value_for_whl_sample; // time in res associated with a whl sample
   int start_res_value; // starting time of a whl sample in res value
