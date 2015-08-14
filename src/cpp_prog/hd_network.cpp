@@ -113,7 +113,8 @@ int main(int argc, char *argv[])
   double px_per_cm=10;
   int degrees_per_bin=10;
   int range=360;
-  int time_ms_around_spike=5000;
+  double min_isi_ms=0;
+  double max_isi_ms=5000;
   double window_size_ms = 30000;
   double sliding_ms = 10000;
   bool with_i_opt=false;
@@ -412,9 +413,9 @@ int main(int argc, char *argv[])
       cerr <<prog_name <<": degrees_per_bin should be an integer larger than 1\n";
       return(1);
     }
-  if(time_ms_around_spike<1)
+  if(min_isi_ms>max_isi_ms)
     {
-      cerr <<prog_name <<": time_ms_around_spike should be at least 1 ms\n";
+      cerr << prog_name << ": min_isi_ms should be smaller than max_isi_ms\n";
       return(1);
     }
 
@@ -830,8 +831,10 @@ int main(int argc, char *argv[])
 					       num_valid_spikes,
 					       start_interval, end_interval, interval_lines, 
 					       all_occ_histo, all_hd_histo, 
-					       ms_per_sample, res_samples_per_whd_sample, smooth_crosscorrelation_hd,time_ms_around_spike,res_sampling_rate);
+					       ms_per_sample, res_samples_per_whd_sample, smooth_crosscorrelation_hd, min_isi_ms, max_isi_ms,res_sampling_rate);
   
+
+
   /////////////////////////////////////////////////////
   ///// set the phase of each cell in the network /////
   /////////////////////////////////////////////////////
