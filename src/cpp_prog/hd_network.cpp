@@ -810,13 +810,13 @@ int main(int argc, char *argv[])
   /////////////////////////////////////////////////////////////////
   ///// calculate the spike-triggered cross histo firing rate /////
   /////////////////////////////////////////////////////////////////
-  pair_lines=cell_lines-1; // only clu 1 vs other
+  pair_lines=cell_lines; // 1 vs 1 and 1 vs other
   pair1= new int[pair_lines];
   pair2= new int[pair_lines];
   for(int i = 0; i < pair_lines; i++)
     {
-      pair1[i]=cells[0];
-      pair2[i]=cells[i+1];
+     	  pair1[i]=cells[0];
+	  pair2[i]=cells[i];
     }
   all_occ_histo = new double[num_bins_cross*pair_lines];
   all_hd_histo = new double[num_bins_cross*pair_lines];
@@ -845,7 +845,7 @@ int main(int argc, char *argv[])
 	neuron_phase[i]=0;
       else
 	{
-	  one_hd_histo=all_hd_histo+(num_bins_cross*(i-1));
+	  one_hd_histo=all_hd_histo+(num_bins_cross*(i));
 	  find_max(num_bins_cross,one_hd_histo,neuron_phase[i]);
 	  neuron_phase[i]=(neuron_phase[i]*degrees_per_bin)-180;
 	  if(neuron_phase[i]<0)
