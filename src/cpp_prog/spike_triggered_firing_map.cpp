@@ -37,6 +37,7 @@ int main(int argc, char *argv[])
   bool with_z_opt=false;
   bool with_S_opt=false;
   bool with_W_opt=false;
+  bool with_C_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=8;
   int non_opt_arguments; // given by the user
@@ -47,7 +48,7 @@ int main(int argc, char *argv[])
   double field_threshold=0.2;
   int num_shufflings=100;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:ag:ms:pzS:Ww:")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:ag:ms:pzS:Ww:C")) != -1)
     {
       switch (opt)
 	{
@@ -100,6 +101,11 @@ int main(int argc, char *argv[])
 	    num_shufflings=atoi(optarg);
 	    break;
 	  }
+	case 'C':
+	  {
+	    with_C_opt=true;
+	    break;
+	  }
 	case 'W':
 	  {
 	    with_W_opt=true;
@@ -139,6 +145,7 @@ int main(int argc, char *argv[])
       cerr <<"option -S, do shufflings, use with -g or -m but not -a, -p or -z\n";
       cerr << "option -W, will set whl values so that the lowest valid value is 0\n";
       cerr << "option -w, then give the number of res samples per whl sample\n";
+      cerr << "option -C, will output a map obtained after shifting the spikes on the path of the animal\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
       cerr << "you gave:\n";
@@ -231,8 +238,13 @@ int main(int argc, char *argv[])
 	  return(1);
 	}
     }
+  if(with_C_opt==true)
+    if(with_g_opt==true||with_m_opt==true||with_a_opt==true||with_p_opt==true||with_z_opt==true)
+      {
+	  cerr << prog_name << ": -c can't be used with -g, -m, -a, -p or -z\n";
+	  return(1);
+      }
 
-    
   // pointers to array for the data of the files
   int* res;
   int* clu;
@@ -449,6 +461,8 @@ int main(int argc, char *argv[])
   all_place_maps = new double[total_bins * num_cells]; // one maps per cell
   shrinked_map= new double[total_bins];
 
+
+  // by default calculate the firing maps
   create_place_firing_maps_spike_triggered(prog_name,
 					   num_bins_x,
 					   num_bins_y, 
@@ -478,7 +492,61 @@ int main(int argc, char *argv[])
 					   res_sampling_rate);
     
   if(with_g_opt==false&&with_m_opt==false&&with_a_opt==false&&with_p_opt==false&&with_z_opt==false)
-    {// print the firing rate map
+    {
+      // print the firing rate map
+      if(with_C_opt==true) // shift spike trains on the path
+	{
+	  srand((unsigned)time(0));
+	  res_cp = new int[res_lines];
+	  clu_cp = new int[res_lines];
+	  // make a backup of the res and clu arrays
+	  for (int i = 0; i < res_lines; i++)
+	    {
+	      res_cp[i]=res[i];
+	      clu_cp[i]=clu[i];
+	    }
+
+	 
+	  // this will change res and clu arrays
+	  shift_spike_train(res, clu,res_lines, res_sampling_rate, min_shift_ms);
+	  // recalculate the spike-triggered firing map
+	  create_place_firing_maps_spike_triggered(prog_name,
+						   num_bins_x,
+						   num_bins_y, 
+						   pixels_per_bin_x,
+						   pixels_per_bin_y,
+						   total_bins,
+						   cells,
+						   num_cells,
+						   x_whl,
+						   y_whl,
+						   whl_lines,
+						   res,
+						   clu,
+						   res_lines,
+						   x_spike,
+						   y_spike,
+						   start_interval,
+						   end_interval,
+						   interval_lines,
+						   all_occ_maps, // array to be filled
+						   all_place_maps, // array to be filled
+						   ms_per_sample,
+						   res_samples_per_whl_sample,
+						   smoothing_factor,
+						   min_isi_ms,
+						   max_isi_ms,
+						   res_sampling_rate);
+	  
+	  // set the res and clu to what they were before
+	  for (int i = 0; i < res_lines; i++)
+	    {
+	      res[i]=res_cp[i];
+	      clu[i]=clu_cp[i];
+	    }
+	  delete[] res_cp;
+	  delete[] clu_cp;
+	}
       for(int i = 0; i < cell_lines; i++)
 	{
 	  target_cell = cells[i];
@@ -495,15 +563,16 @@ int main(int argc, char *argv[])
 	    }
 	}
     }
+     
 
-  if(with_g_opt || with_a_opt)
+  if(with_g_opt==true || with_a_opt==true)
     { // allocate memory for autocorrelation
       auto_num_bins_x = (num_bins_x*2)+1; 
       auto_num_bins_y = (num_bins_y*2)+1;
       auto_total_bins = auto_num_bins_x * auto_num_bins_y;
       all_auto_maps = new double[auto_total_bins * cell_lines];
     }
-  if(with_a_opt)
+  if(with_a_opt==true)
     { // print spatial autocorrelation
       for(int i = 0; i < cell_lines; i++)
 	{       
