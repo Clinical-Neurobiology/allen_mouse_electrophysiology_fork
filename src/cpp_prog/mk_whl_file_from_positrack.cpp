@@ -117,7 +117,6 @@ int main(int argc, char *argv[])
 	     index_smaller=j-1;
 	     previous_index=j; // to save time on next sample
 	     j = up_lines; // to exit inner for loop
-	     
 	   }
        }
      // if the index_larger is 0 then -1  -1
@@ -129,7 +128,7 @@ int main(int argc, char *argv[])
        }
      else
        {	
-	 if (x_spots[index_smaller] != -1 && x_spots[index_larger] != -1)
+	 if (x_spots[index_smaller] != -1.0 && x_spots[index_larger] != -1.0)
 	   {
 	     time_diff= ups[index_larger] - ups[index_smaller];
 	     proportion=(i-ups[index_smaller])/time_diff;

@@ -42,7 +42,7 @@ int main(int argc, char *argv[])
     }
   
   
-  string program_name = argv[0];
+
   string spots_file_name = argv[1];
   string hd_file_name = argv[2];
   string up_file_name = argv[3];
@@ -185,7 +185,7 @@ int main(int argc, char *argv[])
      else
        {	
 	 // if one invalid, set to invalid
-	 if (x_spots[index_smaller] == -1.0 && x_spots[index_larger] != -1.0 && hd[index_smaller] !=-1.0 && hd[index_larger] != -1.0)
+	 if (x_spots[index_smaller] != -1.0 && x_spots[index_larger] != -1.0 && hd[index_smaller] !=-1.0 && hd[index_larger] != -1.0)
 	   {
 	     time_diff= ups[index_larger] - ups[index_smaller];
 	     proportion=(i-ups[index_smaller])/time_diff;
