@@ -18,180 +18,160 @@ Files needed: .up and .spots and .hd
 output x y hd
 
 ****************************************************************************/
-
 #include <string>
 #include <iostream>
 #include <fstream>
 #include <assert.h>
-
+#include "libelectro.h"
+#include "../../config.h"
 using namespace std;
 
 
 /////////////////////////main function ///////////////////////
 int main(int argc, char *argv[])
 {
- if (argc !=  6)
+  string prog_name = argv[0];
+  if (argc !=  6)
     {
       cerr << '\n';
-      cerr 	<< argv [0] << " takes 6 arguments" 
+      cerr 	<< prog_name << " takes 6 arguments" 
 		<<" (prog_name spotsfile hdfile upfile max_res_value res_samples_per_whl_sample" << '\n';
       cerr <<"Here is an example: prog_name jc24-1404_01.spots jc24-1404_01.hd jc24-1404_01.up max_res_value res_samples_per_whl_sample" << '\n';
       cerr << '\n';
       return (1);
     }
+  
+  
+  string program_name = argv[0];
+  string spots_file_name = argv[1];
+  string hd_file_name = argv[2];
+  string up_file_name = argv[3];
+  int max_res_value;
+  sscanf(argv[4], "%d", &max_res_value);
+  int res_samples_per_whl_sample = 512;
+  sscanf(argv[5], "%d", &res_samples_per_whl_sample);
+  
+  int* ups;
+  int up_lines;
+  double* hd;
+  int hd_lines;
+  double* x_spots;
+  double* y_spots;
+  int spots_lines;
+  
+  
+  int index_larger=0;
+  int index_smaller=0;
+  double time_diff;
+  double position_diff;
+  double hd_diff;
+  double proportion;
+  double position_x;
+  double position_y;
+  int previous_index=0;
+  double deg;
 
-
- string program_name = argv[0];
- string spots_file_name = argv[1];
- string hd_file_name = argv[2];
- string up_file_name = argv[3];
- int max_res_value;
- sscanf(argv[4], "%d", &max_res_value);
- int num_res_per_whl = 512;
- sscanf(argv[5], "%d", &num_res_per_whl);
- string line;
- int num_lines_up;
- int* time_stamps;
- int num_lines_spots;
- int num_lines_hd;
- double* x_spots;
- double* y_spots;
- double* hd;
- 
- // open the spots file
- ifstream spots_file;  
- spots_file.open(spots_file_name.c_str());
- if (spots_file.fail())
-  {
-  	cerr << "Unable to open " << spots_file_name << '\n';
-	cerr << "whi_file" << '\n';
-  	return(1);
-  }
-
- // get the number of lines in the spots file
- num_lines_spots = 0;
- while(getline(spots_file,line) != NULL)
-   { num_lines_spots++; }
- spots_file.clear();
- spots_file.seekg(0,ios::beg);
-
- 
- // get the x and y from the spots file
- x_spots = new double[num_lines_spots];
- y_spots = new double[num_lines_spots];
- 
- for (int i = 0; i < num_lines_spots; i++)
-   {
-     spots_file >> x_spots[i]; 
-     spots_file >> y_spots[i];
-   }
- spots_file.close();
-
- 
- // open the hd file 
- ifstream hd_file;
- 
- hd_file.open(hd_file_name.c_str());
- if (hd_file.fail())
-  {
-  	cerr << "Unable to open " << hd_file_name << '\n';
-	cerr << argv[0] << '\n';
-  	return(1);
-  }
-
- // get the number of lines in the hd file
- num_lines_hd = 0;
- while(getline(hd_file,line) != NULL)
-   { num_lines_hd++; }
- hd_file.clear();
- hd_file.seekg(0,ios::beg);
-
- 
- // get the x and y from the spots file
- hd = new double[num_lines_hd];
- for (int i = 0; i < num_lines_hd; i++)
-   {
-     hd_file >> hd[i]; 
-   
-   }
- hd_file.close();
-
-
- // open the up file
- ifstream up_file;  
- up_file.open(up_file_name.c_str());
- if (up_file.fail())
-  {
-  	cerr << "Unable to open " << up_file_name << '\n';
-	cerr << argv[0] << '\n';
-  	return(1);
-  }
-
- // get the number of lines in the spots file
- num_lines_up = 0;
- while(getline(up_file,line) != NULL)
-   { num_lines_up++; }
- up_file.clear();
- up_file.seekg(0,ios::beg);
-
- 
- // get the timestamps from the up file
- time_stamps = new int[num_lines_up];
- 
- for (int i = 0; i < num_lines_up; i++)
-   {
-     up_file >> time_stamps[i]; 
-   
-   }
-
-
-
-
- if (num_lines_up != num_lines_spots || num_lines_up != num_lines_hd )
-   {
-     cerr << "unequal length for the following file: " << up_file_name << " " 
-	  << spots_file_name << " " << hd_file_name << '\n';
-     cerr << argv[0] << '\n';
+  
+  if(max_res_value<1)
+    {
+      cerr << prog_name << ": max_res_value = " << max_res_value << " and should be larger than 0.\n";
+      return 1;
+    }
+  if(res_samples_per_whl_sample<1)
+    {
+      cerr << prog_name << ": res_samples_per_whl_sample = " << res_samples_per_whl_sample << " and should be larger than 0.\n";
+      return 1;
+    }
+  
+  
+  
+  // read the spots file
+  if(! file_length(prog_name,spots_file_name, spots_lines))
+    {
+      return 1;
+    }
+  x_spots = new double[spots_lines];
+  y_spots = new double[spots_lines];
+  if(! read_two_columns_file(prog_name, spots_file_name, x_spots, y_spots, spots_lines))
+    {
+      delete[] x_spots;
+      delete[] y_spots;
+      return 1;
+    }
+  
+  
+  // read the hd file
+  if(! file_length(prog_name,hd_file_name, hd_lines))
+    {
+      delete[] x_spots;
+      delete[] y_spots;
+      return 1;
+    }
+  hd = new  double[hd_lines];
+  if(! read_one_column_file(prog_name, hd_file_name, hd, hd_lines))
+    {
+      delete[] x_spots;
+      delete[] y_spots;
+      delete[] hd;
+      return 1;
+    }
+  if (hd_lines != spots_lines )
+    {
+      cerr << prog_name << ": unequal length for " << up_file_name << " and " 
+	   << hd_file_name << '\n';
      return 1;
-   }
+    }
+  
 
- ///// make the whl file here //////
- //	
- // the whl file contains a position for every num_res_per_whl;
- // the first line of whl file = sample num_res_per_whl of res_file
+  // read the up file
+  if(! file_length(prog_name,up_file_name, up_lines))
+    {
+      delete[] x_spots;
+      delete[] y_spots;
+      delete[] hd;
+      return 1;
+    }
+  ups = new  int[up_lines];
+  if(! read_one_column_file(prog_name, up_file_name, ups, up_lines))
+    {
+      delete[] x_spots;
+      delete[] y_spots;
+      delete[] hd;
+      delete[] ups;
+      return 1;
+    }
+  if (up_lines != spots_lines )
+    {
+      cerr << prog_name << ": unequal length for " << up_file_name << " and " 
+	   << spots_file_name << '\n';
+      return 1;
+    }
+    
+  
+ ///// make the whd file here //////
+ // the whl file contains a position for every res_samples_per_whl_sample;
+ // the first line of whl file = sample res_samples_per_whl_sample of res_file
  //
  ///////////////////////////////////////////////////////////// 
- int index_larger=0;
- int index_smaller=0;
- double time_diff;
- double position_diff;
- double deg_difference;
- double proportion;
- double position_x;
- double position_y;
- double deg;
- int max_move=5;
+  for (int i = res_samples_per_whl_sample; i < max_res_value; i=i+res_samples_per_whl_sample)
+    {
+      // find the index of the up for the first value larger than i
+      index_larger=0;
+      index_smaller=0;
+      position_x=-1;
+      position_y=-1;
+      deg=-1;
 
-
- for (int i = num_res_per_whl; i < max_res_value; i=i+num_res_per_whl)
-   {
-     // find the index of the up for the first value larger than i
-     index_larger=0;
-     index_smaller=0;
-     position_x=-1;
-     position_y=-1;
-     deg=-1;
-
-     for (int j = 0; j < num_lines_up ; j++)
+     for (int j = previous_index; j < up_lines ; j++)
        {
-	 if (time_stamps[j]>i)
+	 if (ups[j]>i)
 	   {
 	     index_larger=j;
 	     index_smaller=j-1;
-	     j = num_lines_up; // to exit inner for loop
+	     previous_index=j; // to save time on next sample
+	     j = up_lines; // to exit inner for loop
 	   }
        }
-
 
      // if the index_larger is 0 then -1  -1
      // that means that before tracking starts or that it is after it ends
@@ -204,64 +184,24 @@ int main(int argc, char *argv[])
      
      else
        {	
-	 // if invalid before, move backward to find a valid data point
-	 if (x_spots[index_smaller] == -1 && index_smaller > max_move)
+	 // if one invalid, set to invalid
+	 if (x_spots[index_smaller] == -1.0 && x_spots[index_larger] != -1.0 && hd[index_smaller] !=-1.0 && hd[index_larger] != -1.0)
 	   {
-	     for (int mv=0; mv < max_move; mv++)
-	       {
-		 index_smaller--;
-		 if (x_spots[index_smaller] != -1 && hd[index_smaller] != -1)
-		   {
-		     // found valid data point, stop there
-		     mv=max_move;
-		   }
-	       }
-	   } 
-	 // if invalid after, move forward to find a valid data point
-	 if (x_spots[index_larger] == -1 && index_larger+max_move<num_lines_up)
-	   {
-	     for (int mv=0; mv < max_move; mv++)
-	       {
-		 index_larger++;
-		 if (x_spots[index_larger] != -1 && hd[index_larger] != -1)
-		   {
-		     // found valid data point, stop there
-		     mv=max_move;
-		   }
-	       }
-	   }
-	 if (x_spots[index_smaller] != -1 
-	     && x_spots[index_larger] != -1 
-	     && hd[index_smaller] != -1
-	     && hd[index_larger] != -1)
-	   {
-	     // find the time difference
-	     time_diff= time_stamps[index_larger] - time_stamps[index_smaller];
-	     proportion=(i-time_stamps[index_smaller])/time_diff;
-
-	     // calculate the x position
+	     time_diff= ups[index_larger] - ups[index_smaller];
+	     proportion=(i-ups[index_smaller])/time_diff;
 	     position_diff= x_spots[index_larger] - x_spots[index_smaller];
 	     position_x= x_spots[index_smaller] + position_diff * proportion;
-
-	     // calculate the y position
 	     position_diff= y_spots[index_larger] - y_spots[index_smaller];
 	     position_y= y_spots[index_smaller] + position_diff * proportion;
-
-	     // calculate the head_direction
-	     deg_difference=hd[index_larger] - hd[index_smaller];
-	     if (deg_difference<-180)
-	       {
-		 deg_difference=(hd[index_larger]+360)-hd[index_smaller];
-	       }
-	     if (deg_difference>180)
-	       {
-		 deg_difference=hd[index_larger]-(hd[index_smaller]+360);
-	       }
 	     
-	     deg=hd[index_smaller] + deg_difference * proportion;
+	     hd_diff=hd[index_larger]-hd[index_smaller];
+	     if (hd_diff<-180)
+	       {hd_diff=(hd[index_larger]+360)-hd[index_smaller];}
+	     if (hd_diff>180)
+	       {hd_diff=hd[index_larger]-(hd[index_smaller]+360);}
+	     deg=hd[index_smaller] + hd_diff * proportion;
 	     if (deg<0)
 	       { deg=deg+360;}
-
 	     if (deg>360)
 	       {deg=deg-360;}
 	   }
@@ -271,12 +211,12 @@ int main(int argc, char *argv[])
 	     position_y=-1;
 	     deg=-1;
 	   }
-
        } 
      cout << position_x << " " << position_y << " " << deg << '\n';
-   }
-
- delete [] time_stamps;
+    }
+  
+ delete [] ups;
+ delete [] hd;
  delete [] x_spots;
  delete [] y_spots;
 }

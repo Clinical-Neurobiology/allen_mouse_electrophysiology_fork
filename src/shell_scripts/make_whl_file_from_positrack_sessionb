@@ -49,8 +49,8 @@ echo "recording time: `echo $samples_in_dat | awk '{print $1/'$sampling_rate'}'`
 cat $1.positrack | cut -d " " -f 3,4 > $1.spots
 
 ### check if some values are clearly out of range ###
-max_x=`cat $1.spots | awk 'BEGIN{x=0}{if($1>x)x=$1}END{print x}' | cut -d "." -f 1`
-max_y=`cat $1.spots | awk 'BEGIN{x=0}{if($2>x)x=$2}END{print x}' | cut -d "." -f 1`
+max_x=`cat $1.spots | awk 'BEGIN{x=0}{if($1>x)x=$1}END{print x}' | cut -d "." -f 1 | cut -d "," -f 1`
+max_y=`cat $1.spots | awk 'BEGIN{x=0}{if($2>x)x=$2}END{print x}' | cut -d "." -f 1 | cut -d "," -f 1`
 echo $max_x $max_y
 if [ "$max_x" -gt "1000" ]
 then
@@ -60,6 +60,8 @@ if [ "$max_y" -gt "1000" ]
 then
     echo "y value out of range in $1.spots" >&2
 fi
+
+
 
 # ## detect the upward deflection in the dat file and output the time in res
 detect_up $1.dat $2 $3 15000 40 > $1.up
