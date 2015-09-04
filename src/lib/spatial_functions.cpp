@@ -2822,25 +2822,25 @@ double hux_heading(double delta_x, double delta_y)
  - requires: xchange (x), ychange (y)
  - returns: angle (0-359, 0=east, 90=north, 180=west, 270=south)
 ************************************************************************/
-	double angle;
-	if(delta_x==0)
-	{
-        if(delta_y==0) return(0);
-        else if(delta_y>0) return(90);
-        else return(270);
-	}
-	else if(delta_y==0)
-	{
-		if(delta_x<0) return(180);
-		else return(0);
-	}
-    else 
-	{
-		angle = atanf(delta_y/delta_x)*57.29577951308232087685; /* 57.295... = 180/pi */
-		if(delta_x<0) angle+=180;
-		else if (delta_x>0&&delta_y<0) angle+=360;
-		return(angle);
-	}
+  double angle;
+  if(delta_x==0)
+    {
+      if(delta_y==0) return(0);
+      else if(delta_y>0) return(90);
+      else return(270);
+    }
+  else if(delta_y==0)
+    {
+      if(delta_x<0) return(180);
+      else return(0);
+    }
+  else 
+    {
+      angle = atanf(delta_y/delta_x)*57.29577951308232087685; /* 57.295... = 180/pi */
+      if(delta_x<0) angle+=180;
+      else if (delta_x>0&&delta_y<0) angle+=360;
+      return(angle);
+    }
 }
 
 
@@ -6868,3 +6868,68 @@ bool speed_in_windows(string prog_name,
   return true;
 }
 */
+
+void rotate_around_origine(double x, double y, double& xr, double& yr,double deg)
+{
+  double hypotenuse;
+  double current_angle;
+  double new_angle;
+  double new_angle_radian;
+  double x_adjacent;
+  double y_opposite;
+
+  // get location relative to middle of data
+  hypotenuse=sqrt(x*x+y*y);
+  current_angle=hux_heading(x,y);
+  new_angle=current_angle+deg;
+  if (new_angle >= 360)
+    new_angle = new_angle-360;
+
+  new_angle_radian=degree_to_radian(new_angle);
+  // now we need the angle from 0 to M_PI/2 (90 deg)
+  while (new_angle_radian > M_PI/2)
+    new_angle_radian= new_angle_radian-M_PI/2;
+  // set the new coordinates for the pixel
+  if (new_angle == 0)
+    {
+      x_adjacent=hypotenuse;
+      y_opposite=0;
+    }
+  if (new_angle > 0 && new_angle < 90)
+    {
+      x_adjacent=cos(new_angle_radian)*hypotenuse;
+      y_opposite=sin(new_angle_radian)*hypotenuse;
+    }
+  if (new_angle == 90)
+    {
+      x_adjacent=0;
+      y_opposite=hypotenuse;
+    }
+  if (new_angle > 90 && new_angle < 180)
+    {
+      x_adjacent=0-(cos(M_PI/2-new_angle_radian)*hypotenuse);
+      y_opposite=sin(M_PI/2-new_angle_radian)*hypotenuse;
+    }
+  if (new_angle == 180)
+    {
+      x_adjacent=0-hypotenuse;
+      y_opposite=0;
+    }
+  if (new_angle > 180 && new_angle < 270)
+    {
+      x_adjacent=0-(cos(new_angle_radian)*hypotenuse);
+      y_opposite=0-(sin(new_angle_radian)*hypotenuse);
+    }
+  if (new_angle == 270)
+    {
+      x_adjacent=0;
+      y_opposite=0-hypotenuse;
+    }
+  if (new_angle > 270 && new_angle < 360)
+    {
+      x_adjacent=cos(M_PI/2-new_angle_radian)*hypotenuse;
+      y_opposite=0-(sin(M_PI/2-new_angle_radian)*hypotenuse);
+    }
+  xr=x_adjacent;
+  yr=y_opposite;
+}

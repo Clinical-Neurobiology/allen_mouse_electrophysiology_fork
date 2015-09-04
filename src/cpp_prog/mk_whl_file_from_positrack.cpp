@@ -99,6 +99,9 @@ int main(int argc, char *argv[])
 	  << spots_file_name << '\n';
      return 1;
    }
+
+
+
  ///// make the whl file here ////////////////////////////
  // the first line of whl file = sample 512 of res_file //
  /////////////////////////////////////////////////////////

@@ -2256,8 +2256,8 @@ int factorial(int number)
   int max_number=13; // because the number gets too big to be storred
   if (number > max_number)
     {
-      cerr << "argument too large for accurate calculation in factorial(int)\n"
-	   << "argument was " << number << " but was set to " << max_number << '\n';
+      //      cerr << "argument too large for accurate calculation in factorial(int)\n"
+      // << "argument was " << number << " but was set to " << max_number << '\n';
       number=max_number;
     }
   int temp;

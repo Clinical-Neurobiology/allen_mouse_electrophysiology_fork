@@ -491,6 +491,8 @@ int shift_map_within_valid_range_x(int num_bins_x, int num_bins_y, double* occ_m
 void shrink_map(double* map, int x_size, int y_size, double* smap, int& sx, int& sy, double invalid);
 int detect_head_turns_peak(double* hd, int size, int window_size, int window_slide, double threshold, double* amplitude, int* whl_index,int& num_ht);
 int detect_head_turns_trough(double* hd, int size, int window_size, int window_slide, double threshold, double* amplitude, int* whl_index,int& num_ht);
+void rotate_around_origine(double x, double y, double& xr, double& yr,double deg);
+
 
 #endif
 /***************************************************************************

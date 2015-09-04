@@ -36,7 +36,7 @@ Dated:22.12.2008
 #include <iostream>
 #include <fstream>
 #include <assert.h>
-#include <unistd.h> // gnu c library
+ #include <unistd.h> // gnu c library
 #include <math.h>
 #include <time.h>
 #include "libelectro.h"
@@ -70,13 +70,14 @@ int main(int argc, char *argv[])
   int num_bins_cycle=1; // for the b option
   double proportion_shitted_maps_for_simulation = .20;
   int maximum_possible_x_shift_bin=0;
+  int res_samples_per_whl_sample=400; // relative to res sampling
 
   int x_bins_opt=1;
   int y_bins_opt=1;
   int min_num_spikes_prediction=0; 
   int step_forward_ms_opt=0;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:f:i:o:x:y:t:r:m:p:b:zsP:X:Y:M")) != -1)
+  while ((opt=getopt(argc, argv, "c:f:i:o:x:y:t:r:m:p:b:zsP:X:Y:Mw:")) != -1)
     {
       switch (opt)
 	{
@@ -171,6 +172,11 @@ int main(int argc, char *argv[])
 	    with_M_opt=true;
 	    break;
 	  }
+	case  'w':
+	  {
+	    res_samples_per_whl_sample=atoi(optarg);
+	    break;
+	  }
 
 	  
 	default : 
@@ -204,9 +210,10 @@ int main(int argc, char *argv[])
       cerr <<"Option -P, give the proportion of map to shift for simulation, needed if using -s\n";
       cerr <<"Option -X, give the maximum possible x map shift for simulation (in bins), needed if using -s\n";
       cerr <<"Option -M, print the maps in the model\n";
+      cerr <<"option -w, then give the number of res samples per whl sample\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval is a list of intervals, two intergers per line with a blank space in between\n"
-	   << "output: res_start res_end xr yr x y error_distance error_heading num_spikes reconstruction_interval_number\n\n";
+	   << "output: res.start res.end xr yr x y error.distance error.heading num.spikes reconstruction.interval.number max.probability\n\n";
       cerr << "you gave:\n";
       for (int i = 0; i < argc; i++)
 	{
@@ -389,7 +396,6 @@ int main(int argc, char *argv[])
 	}
     }
 
-  int res_samples_per_whl_sample=512; // relative to res sampling
   double ms_per_sample = (double)res_samples_per_whl_sample/((double)sampling_rate/1000); 
   double ms_per_res = 1000/(double)sampling_rate;
   
@@ -900,6 +906,7 @@ int main(int argc, char *argv[])
 		 interval_x_model_start_interval,
 		 interval_x_model_end_interval,
 		 interval_x_model_lines);
+
   // get the phase of all the spikes, no need to do only intervals because position will be -1 anyway
   spike_phase(prog_name,
               beg_cycle,
@@ -908,6 +915,7 @@ int main(int argc, char *argv[])
               res,
               res_lines,
               phase_spike);
+
   occupancy_map(num_bins_x,
 		num_bins_y, 
 		pixels_per_bin_x,
@@ -921,6 +929,7 @@ int main(int argc, char *argv[])
 		interval_x_model_end_interval,
 		interval_x_model_lines,
 		res_samples_per_whl_sample );
+
   // smooth the occupancy map
   smooth_double_gaussian(prog_name,occ_map, num_bins_x, num_bins_y, smoothing_factor, -1.0);
   if (with_z_opt)
@@ -931,11 +940,13 @@ int main(int argc, char *argv[])
 	    sum_reconstruction_probability_map[i]=-1;
 	}
     }
+  
   // transform occupancy map in probability map
   score_to_probability(prog_name,
 		       occ_map,
 		       occ_probability_map,
 		       total_bins);
+  
   // create the place fields for each cell
   for(int i = 0; i < cell_lines; i++)
     {     
@@ -972,7 +983,6 @@ int main(int argc, char *argv[])
 		  shift_map_within_valid_range_x(num_bins_x, num_bins_y, occ_map, one_place_field,num_x_bins_shift_per_cell[i]);
 		}
 	    }
-
 	  smooth_double_gaussian(prog_name,one_place_field, num_bins_x, num_bins_y, smoothing_factor, -1.0);
 	  empty_map[(i*num_bins_cycle)+j]=is_map_empty(total_bins,one_place_field);
 	}
