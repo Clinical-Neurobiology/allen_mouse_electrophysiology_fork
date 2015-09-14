@@ -34,6 +34,7 @@ int main(int argc, char *argv[])
   bool with_p_opt=false;
   bool with_d_opt=false;
   bool with_a_opt=false;
+  bool with_i_opt=false;
   string prog_name=argv[0];
   string res_file_name;
   int num_arg_needed=3;
@@ -42,8 +43,9 @@ int main(int argc, char *argv[])
   double lower_speed=0;
   double higher_speed=500;
   int res_samples_per_whl_sample=512;
+  string interval_file_name;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "ds:fl:h:r:p:a")) != -1)
+  while ((opt=getopt(argc, argv, "ds:fl:h:r:p:ai:")) != -1)
     {
       switch (opt)
 	{
@@ -86,6 +88,12 @@ int main(int argc, char *argv[])
 	    res_file_name=optarg;
 	    break;
 	  }
+	case 'i':
+	  {
+	    with_i_opt=true;
+	    interval_file_name=optarg;
+	    break;
+	  }
 	case  'a':
 	  {
 	    with_a_opt=true;
@@ -115,7 +123,8 @@ int main(int argc, char *argv[])
 	   << "Option -l: then give the lower limit of speed \"band pass\" filter\n"
 	   << "Option -h: then give the higher limit of speed \"band pass\" filter\n"
 	   << "Option -d: will read a whd file instead of a whl file (3 columns instead of 2, will print the 3 columns\n"
-	   << "Option -a: use the angular speed instead of linear speed\n";
+	   << "Option -a: use the angular speed instead of linear speed\n"
+	   << "Option -i: use intervals, whl values outside the intervals will be set to -1,-1\n";
       cerr << "Note: smoothing of speed is done before filtering the whl_file based on speed\n";
       cerr << "you gave: \n";
       for (int i = 0; i < argc; i++)
@@ -138,6 +147,9 @@ int main(int argc, char *argv[])
   double* res_speed=NULL;
   int res_lines;
   int whl_lines=0;
+  int interval_lines;
+  int* start_interval;
+  int* end_interval;
   int look_back_max =4; // for speed in whl file
   int look_ahead_max =4; // for speed in whl file
   if (with_f_opt==true && (with_l_opt==false ||with_h_opt==false))
@@ -224,6 +236,65 @@ int main(int argc, char *argv[])
 	  return 1;
 	}
     }
+
+
+
+  if(with_i_opt)
+    {
+      // read the interval files
+      if(! file_length(prog_name,interval_file_name, interval_lines))
+	{
+	  delete[] x_whl;
+	  delete[] y_whl;
+	  return 1;
+	}
+      // get the data in the array res_data
+      start_interval = new  int[interval_lines];
+      end_interval = new int [interval_lines];
+      if(! read_two_columns_file(prog_name, interval_file_name, start_interval, end_interval, interval_lines))
+	{
+	  delete[] x_whl;
+	  delete[] y_whl;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  return 1;
+	}
+      // make sure the intervals are sorted chronologically
+      if(! check_interval_chronology(prog_name,interval_lines,start_interval,end_interval))
+	{
+	  delete[] x_whl;
+	  delete[] y_whl;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  return 1;
+	}
+
+
+      // set values in whl or whd to -1 outside the intervals
+      bool rem;
+      int wres;
+      for(int i =0; i < whl_lines; i++)
+	{
+	  rem=true;
+	  wres=(i+1)*res_samples_per_whl_sample;
+	  for(int j =0; j < interval_lines;j++)
+	    {
+	      if(wres>start_interval[j]&&wres<end_interval[j])
+		{
+		  rem=false;
+		}
+	    }
+	  if(rem)
+	    {
+	      x_whl[i]=-1.0;
+	      y_whl[i]=-1.0;
+	      if(with_d_opt)
+		hd[i]=-1.0;
+	    }
+	}
+    }
+  
+
   // get the speed
   speed = new double [whl_lines];
 
