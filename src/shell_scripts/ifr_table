@@ -1,0 +1,39 @@
+#! /bin/sh
+# get the instantaneous firing rate of neurons during the session
+if [ ! "$#" = "1" ]
+then
+    echo "$0 need arg filebase" >&2
+    exit 1
+fi
+
+for i in $1.res $1.clu $1.par
+do
+    if [ ! -e $i ]
+    then
+	echo "$0 $i file is missing" >&2
+	exit 1
+    fi
+done
+
+res_sampling_rate=`get_sampling_rate_dat $1`
+num_cells=`head -n 1 $1.clu`
+seq 2 $num_cells > /tmp/cell_list.$$
+kernel_sd_ms=100
+bin_size_ms=100 # to make it easy on R
+
+## get the ifr for each cell
+for clu in `cat /tmp/cell_list.$$`
+do
+    echo $clu
+    echo $clu > /tmp/clu.$$
+    ifr_from_local_spike_density $1.res $1.clu $kernel_sd_ms $bin_size_ms $res_sampling_rate -c /tmp/clu.$$ -r | cut -d " " -f 2,3 > $1.ifr.$clu
+done
+
+
+## make a file with all the ifr together, one cell per column (for R)
+echo "time `seq -s' ' 2 $num_cells`" > $1.ifr.table
+file_list=`cat /tmp/cell_list.$$ | awk '{}{printf "%s%d ","'$1'.ifr.",$1}'`
+fields=`seq -s',' 2 2 $((num_cells*2))`
+paste -d " " $file_list | cut -d " " -f $fields > /tmp/all.ifr.$$
+cat $1.ifr.2 | cut -d " " -f 1 > /tmp/time.$$
+paste -d " " /tmp/time.$$ /tmp/all.ifr.$$ >> $1.ifr.table
