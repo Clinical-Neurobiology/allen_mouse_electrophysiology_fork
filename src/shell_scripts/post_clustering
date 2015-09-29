@@ -107,18 +107,11 @@ do
     fi
 done
 
-if [ "$mflag" != "1" ]
-then
-    echo "running spike_amplitude_duration $1"
-    spike_amplitude_duration $1
-    echo "running first_moment_autocorrelation"
-    first_moment_autocorrelation $1
-    echo "running mean_firing_rate"
-    mean_firing_rate $1
-fi
-
-# if  grep "ca1" $1.desel > /dev/null
-# then
-#     echo "running glurd_physiological_identification_pyr_int on ca1 cells"
-#     glurd_physiological_identification_pyr_int $1 ca1 /data/projects/glurd/results/pyramidal_cells_feature_template  $max_distance_pyramidal_cells_ca1 $min_distance_interneurons_ca1
-# fi
+echo "running spike_amplitude_duration $1"
+spike_amplitude_duration $1
+echo "running first_moment_autocorrelation"
+first_moment_autocorrelation $1
+echo "running mean_firing_rate"
+mean_firing_rate $1
+echo "running ifr_table"
+ifr_table $1
