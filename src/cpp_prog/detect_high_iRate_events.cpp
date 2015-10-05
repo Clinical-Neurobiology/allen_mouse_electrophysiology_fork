@@ -39,11 +39,13 @@ int main(int argc, char *argv[])
   int non_opt_arguments; // given by the user
   string whd_file_name; // 
   string trial_file_name;
+  string interval_file_name;
   int res_samples_per_whl_sample=512; // relative to res sampling
   char *prog_name=argv[0];
   int opt; // to get the option
   bool with_h_opt=false;
   bool with_t_opt=false;
+  bool with_i_opt=false;
   // gnu getopt function to get the options 
   while ((opt=getopt(argc, argv, "h:w:t:")) != -1)
     {
@@ -61,7 +63,6 @@ int main(int argc, char *argv[])
 	    trial_file_name=optarg;
 	    break;
 	  }
-
 	case  'w':
 	  {
 	    res_samples_per_whl_sample=atoi(optarg);

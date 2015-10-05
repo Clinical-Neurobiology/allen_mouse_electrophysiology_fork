@@ -721,7 +721,7 @@ void spike_triggered_occupancy_hd_histo(int num_bins,
   /*****************************************************************************
      Create the occupancy histogram for spike triggered hd maps
 
-     This add  ms_per_sample for every valid hd_whd value that is in 
+     This add ms_per_sample for every valid hd_whd value that is in 
      the intervals given valid whl values 
 
      outside the intervals will not be added to occupancy map.
@@ -733,7 +733,7 @@ void spike_triggered_occupancy_hd_histo(int num_bins,
      spend in a bin for it to be valid; see variable min_occ
  
   ********************************************************************************/
-  int min_occ = 500; // minimum time spent in a bin
+  int min_occ = 1000; // minimum time spent in a bin
     // variable to deal with the intervals
   int res_value_for_whl_sample; // time in res associated with a whl sample
   int start_res_value; // starting time of a whl sample in res value
@@ -833,10 +833,7 @@ void spike_triggered_occupancy_hd_histo(int num_bins,
 			  relative_hd_whl=relative_hd_whl-360;
 			}
 
-		      
 		      bin = (int)((num_bins/2)+(relative_hd_whl/degrees_per_bin));
-
-
 		      // check if it falls in the map
 		      if (bin<num_bins)
 			{
@@ -852,7 +849,6 @@ void spike_triggered_occupancy_hd_histo(int num_bins,
   for(int x = 0; x < num_bins; x++)
     if (histo[x] <= min_occ)
       histo[x] = -1.0;
-  //  cerr << "total spikes: " << total_spikes << '\n';
 }
 
 void spike_triggered_occupancy_map(int x_bins, // num of bins x
@@ -2219,6 +2215,88 @@ void spike_triggered_hd_histo(int num_bins,double degrees_per_bin, double *hd_sp
 	}
     }
   
+}
+
+
+
+void reference_triggered_hd_histo(int num_bins,double degrees_per_bin, double *hd_spike,int& num_valid_spikes, int* resr, int* clur, double* hd_reference, int reference_lines, int* res, int *clu, int res_lines, int target_cell,double *occupancy_map, double *histo, double min_isi_ms, double max_isi_ms ,int res_sampling_rate)
+{
+  /*******************************************************
+    function to calculate the hd firing rate histo of one cell
+    around reference events associated with this cell
+  *********************************************************/
+  int bin;
+  int j;
+  double relative_hd;
+  int res_start_window, res_end_window;
+  int num_reference_spikes;
+  int min_isi_res=(int)(min_isi_ms*res_sampling_rate/1000);
+  int max_isi_res=(int)(max_isi_ms*res_sampling_rate/1000);
+
+
+  // set the histogram to 0
+  for (int i = 0; i < num_bins ; i++)
+    histo[i] = 0;
+  num_valid_spikes=0;
+  num_reference_spikes=0;
+  // add the spikes to the histogram
+  for(int i = 0; i < reference_lines; i++)
+    {
+      if (clur[i]==target_cell&& resr[i]!=-1&&hd_reference[i]!=-1.0)
+	{
+	  num_reference_spikes++;
+
+	  // add the spikes around this one that are within the time period
+	  res_start_window=resr[i]+min_isi_res;
+	  res_end_window=resr[i]+max_isi_res;
+
+	  // move to the spikes in the res array that are larger than the start of window
+	  j=0;
+	  while(res[j]<res_start_window&&j<res_lines)
+	    {j++;}
+	  	  
+
+	  // check for spikes that occurred after reference
+	  while(res[j]<res_end_window&&j<res_lines) // for all spikes that come after res[i] and are smaller than res_end_window
+	    {
+	      // if spike of the same cell and res and position are valid
+	      if(clu[j]==target_cell&&res[j]>res_start_window&&res[j]!=-1.0&&hd_spike[j]!=-1.0)
+		{
+		  // get the relative position of the spike
+		  relative_hd=hd_spike[j]-hd_reference[i];
+		  if(relative_hd < -180) 
+		    relative_hd=relative_hd+360;
+		  if(relative_hd>=180)
+		    relative_hd=relative_hd-360;
+		  bin = (int)((num_bins/2)+(relative_hd/degrees_per_bin));
+		  
+		  // check if it falls in the map
+		  if (bin<num_bins)
+		    {
+		      num_valid_spikes++;
+		      histo[bin]++;
+		    }
+		}
+	      j++;
+	    }
+	}
+    }
+  ////////////// get the firing rate for every bin////////////////
+  for (int i = 0; i < num_bins; i++)
+    {
+      if (occupancy_map[i] == -1.0)
+	{
+	  histo[i] = -1.0;
+	}
+      
+      if (occupancy_map[i] != -1.0)
+	{
+	  if (histo[i] != 0) // 
+	    {
+	      histo[i] = (double)histo[i]/((double)occupancy_map[i]/1000);
+	    }
+	}
+    }
 }
 
 
@@ -5928,10 +6006,95 @@ void create_hd_firing_histo_spike_triggered(string prog_name,
 
   return;
 }
+void create_hd_firing_histo_reference_triggered(string prog_name,int num_bins, int degrees_per_bin, int* cells,int num_cells,double* hd_whd, int whd_lines,int* resr, int* clur, int reference_lines, int* res, int* clu, int res_lines, double* hd_spike,int* num_valid_spikes, int* start_interval, int* end_interval, int interval_lines, double* all_occ_histo, double* all_hd_histo, double ms_per_sample, int res_samples_per_whd_sample, double smoothing_factor,double min_isi_ms, double max_isi_ms ,int res_sampling_rate)
+{
+  /*This function to do spike triggered rate x hd histogram of single cells */
+  int target_cell;
+  double* one_hd_histo; // pointer
+  double* one_occ_histo; // pointer
+  
+  double* hd_reference = new double[reference_lines];
 
 
+  // outside intervals is set to -1 //
+  spike_head_direction(prog_name,
+		       hd_whd,
+		       whd_lines,
+		       res,
+		       res_lines,
+		       hd_spike,
+		       res_samples_per_whd_sample,
+		       start_interval,
+		       end_interval,
+		       interval_lines);
+  spike_head_direction(prog_name,
+		       hd_whd,
+		       whd_lines,
+		       resr,
+		       reference_lines,
+		       hd_reference,
+		       res_samples_per_whd_sample,
+		       start_interval,
+		       end_interval,
+		       interval_lines);
+
+ 
+  for(int i = 0; i < num_cells; i++)
+    {
+
+      // occupancy map is relative to spikes of first cell
+      target_cell = cells[i];
+      // use a pointer to place give the address for each cell
+      one_occ_histo = all_occ_histo + (i*num_bins);
+      spike_triggered_occupancy_hd_histo(num_bins,
+					 degrees_per_bin,
+					 hd_whd,
+					 whd_lines,
+					 one_occ_histo,
+					 ms_per_sample,
+					 start_interval,
+					 end_interval,
+					 interval_lines,
+					 res_samples_per_whd_sample,
+					 resr, // use reference events instead of all spikes
+					 clur, 
+					 reference_lines,
+					 target_cell,
+					 min_isi_ms,
+					 max_isi_ms,
+					 res_sampling_rate,
+					 hd_reference);
+
+      // smooth the occupancy histogram
+      smooth_double_gaussian(prog_name,one_occ_histo,num_bins, smoothing_factor,-1.0);
+    }
+  
+  for(int i = 0; i < num_cells; i++)
+    {     
+      target_cell = cells[i];
+      
+      // use a pointer to place give the address for each cell
+      one_hd_histo = all_hd_histo + (i*num_bins);
+      one_occ_histo = all_occ_histo + (i*num_bins);
+
+      reference_triggered_hd_histo(num_bins,degrees_per_bin, 
+				   hd_spike,
+				   num_valid_spikes[i],
+				   resr,clur,hd_reference,reference_lines,
+				   res, clu, res_lines, 
+				   target_cell, 
+				   one_occ_histo,one_hd_histo,
+				   min_isi_ms,max_isi_ms,res_sampling_rate);
+      
+
+      /// smooth the hd histo
+      smooth_double_gaussian(prog_name,one_hd_histo,num_bins,smoothing_factor,-1.0);
+    }
 
 
+  delete[] hd_reference;
+  return;
+}
 
 
 void create_place_cross_firing_maps_spike_triggered(string prog_name,

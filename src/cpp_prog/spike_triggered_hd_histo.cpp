@@ -28,16 +28,19 @@ int main(int argc, char *argv[])
   bool with_i_opt=false;
   bool with_v_opt=false;
   bool with_o_opt=false;
+  bool with_h_opt=false;
+  bool with_r_opt=false;
   string prog_name=argv[0];
   int num_arg_needed=7;
   int non_opt_arguments; // given by the user
   string cell_file_name; // list of pair
   string interval_file_name; // list of intervals
+  string reference_file_name; // 
   int res_sampling_rate=20000; // in Hz
   int res_samples_per_whd_sample=512; // relative to res sampling
   int range= 360;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "oc:i:w:s:v")) != -1)
+  while ((opt=getopt(argc, argv, "oc:i:w:s:vh:r")) != -1)
     {
       switch (opt)
 	{
@@ -53,6 +56,13 @@ int main(int argc, char *argv[])
 	    interval_file_name=optarg;
 	    break;
 	  }
+	case 'h':
+	  {
+	    with_h_opt=true;
+	    reference_file_name=optarg;
+	    break;
+	  }
+
 	case 'w':
 	  {
 	    res_samples_per_whd_sample=atoi(optarg);
@@ -73,6 +83,11 @@ int main(int argc, char *argv[])
 	    with_o_opt=true;
 	    break;
 	  }
+	case 'r':
+	  {
+	    with_r_opt=true;
+	    break;
+	  }
 
 	default : 
 	  {
@@ -90,7 +105,7 @@ int main(int argc, char *argv[])
       cerr << prog_name<< " resfile clufile whdfile smoothing_factor "
 	   << "deg_per_bin min_isi max_isi [-c <file_cell_list>] [-i <file_interval_list>] [-s<res_sampling_rate>][-w <res_samples_per_whd_samples>]"
 	   << "\n \n";
-      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whd 1 10 2000" << '\n';
+      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whd 1 10 1000 2000" << '\n';
       cerr << '\n';
       cerr <<"option -c, then give the name of a file with list of cells\n";
       cerr <<"option -i, then give the name of a file with a list of intervals\n";
@@ -98,6 +113,8 @@ int main(int argc, char *argv[])
       cerr <<"option -w, give the number of res values per whd value\n";
       cerr <<"option -v, will output clu num_spikes mean_direction mean_vector_length rayleigh_p peak_rate\n";
       cerr <<"option -o, will output occupancy maps\n";
+      cerr <<"option -h, use a different file to give the reference events\n";
+      cerr <<"option -r, change min_isi to a negative number\n";
       cerr <<"file_cell_list is a list of one clu id per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
       cerr << "you gave:\n";
@@ -123,6 +140,10 @@ int main(int argc, char *argv[])
   sscanf(argv[optind+4], "%d", &degrees_per_bin);
   sscanf(argv[optind+5], "%lf", &min_isi_ms);
   sscanf(argv[optind+6], "%lf", &max_isi_ms);
+
+  if(with_r_opt)
+    min_isi_ms=0-min_isi_ms;
+
   if (res_sampling_rate<=0)
     {
       cerr << prog_name << ": res_sampling_rate should be larger than 0\n";
@@ -138,12 +159,7 @@ int main(int argc, char *argv[])
       cerr <<prog_name <<": degrees_per_bin should be an integer larger than 1\n";
       return(1);
     }
-  if(min_isi_ms<0)
-    {
-      cerr <<prog_name <<": min_isi_ms should be at least 0 ms\n";
-      cerr << "min_isi_ms:" << min_isi_ms << '\n';
-      return(1);
-    }
+
   if(max_isi_ms<=min_isi_ms)
     {
       cerr <<prog_name <<": max_isi_ms should be larger than min_isi_ms\n";
@@ -163,12 +179,17 @@ int main(int argc, char *argv[])
   int* start_interval; // store the values from the interval file
   int* end_interval;
   int num_cells; // from the clu file
+  int* clur=NULL;
+  int* resr=NULL;
+
   // to know how many lines there are in each file
   int res_lines = 0;
   int clu_lines = 0;
   int whd_lines = 0;
   int cell_lines = 0;
   int interval_lines = 0;
+  int reference_lines=0;
+
   
   // pointers to arrays to store the different maps
   double* all_occ_histo;
@@ -334,7 +355,43 @@ int main(int argc, char *argv[])
       return 1;
     }
   
-  
+
+  // read a file with reference events in it (clu restime)
+  if(with_h_opt) 
+    {
+      
+      if(! file_length(prog_name,reference_file_name, reference_lines))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] cells;
+	  delete[] x_whd;
+	  delete[] y_whd;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  return 1;
+	}
+      // get the data in the array res_data
+      clur = new  int[reference_lines];
+      resr = new int [reference_lines];
+      if(! read_two_columns_file(prog_name, reference_file_name, clur, resr, reference_lines))
+	{
+	  delete[] res;
+	  delete[] clu;
+	  delete[] x_whd;
+	  delete[] y_whd;
+	  delete[] cells;
+	  delete[] start_interval;
+	  delete[] end_interval;
+	  delete[] clur;
+	  delete[] resr;
+	  return 1;
+	}
+    }
+
+
+
+ 
   /////////////////////////////////////////////////////////////////////////
   ///////// set the size of the histograms ///////////////
   /////////////////////////////////////////////////////////////////////////
@@ -353,17 +410,42 @@ int main(int argc, char *argv[])
   num_valid_spikes = new int[cell_lines];
   
 
-  create_hd_firing_histo_spike_triggered(prog_name,num_bins, degrees_per_bin,
-					 cells,cell_lines,
-					 hd_whd, whd_lines,
-					 res, clu, res_lines, 
-					 hd_spike, 
-					 num_valid_spikes,
-					 start_interval, end_interval, interval_lines, 
-					 all_occ_histo, all_hd_histo, 
-					 ms_per_sample, res_samples_per_whd_sample, 
-					 smoothing_factor, min_isi_ms, max_isi_ms, res_sampling_rate);
+  if(with_h_opt==false)
+    {
+      if(min_isi_ms<0)
+	{
+	  cerr << prog_name << ": min_isi_ms smaller than 0 not yet implemented\n";
+	  return -1;
+	}
+      create_hd_firing_histo_spike_triggered(prog_name,num_bins, degrees_per_bin,
+					     cells,cell_lines,
+					     hd_whd, whd_lines,
+					     res, clu, res_lines, 
+					     hd_spike, 
+					     num_valid_spikes,
+					     start_interval, end_interval, interval_lines, 
+					     all_occ_histo, all_hd_histo, 
+					     ms_per_sample, res_samples_per_whd_sample, 
+					     smoothing_factor, min_isi_ms, max_isi_ms, res_sampling_rate);
+    }
 
+  if(with_h_opt==true)
+    {
+      create_hd_firing_histo_reference_triggered(prog_name,num_bins, degrees_per_bin,
+						 cells,cell_lines,
+						 hd_whd, whd_lines,
+						 resr, clur, reference_lines,
+						 res, clu, res_lines, 
+						 hd_spike, 
+						 num_valid_spikes,
+						 start_interval, end_interval, interval_lines, 
+						 all_occ_histo, all_hd_histo, 
+						 ms_per_sample, res_samples_per_whd_sample, 
+						 smoothing_factor, min_isi_ms, max_isi_ms, res_sampling_rate);
+
+      delete[] clur;
+      delete[] resr;
+    }
 
 
 
