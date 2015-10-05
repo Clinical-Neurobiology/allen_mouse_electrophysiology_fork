@@ -1391,7 +1391,6 @@ bool spike_head_direction(string prog_name,
 	    {
 	      x_spike[i] = x_whl[0];
 	    }
-
 	  // spikes between the first and last frame capture
 	  if ((whl_index < whl_lines -1) && 
 	      (whl_index != -1) && 
