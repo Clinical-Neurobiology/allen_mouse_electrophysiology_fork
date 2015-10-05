@@ -114,4 +114,4 @@ first_moment_autocorrelation $1
 echo "running mean_firing_rate"
 mean_firing_rate $1
 echo "running ifr_table"
-ifr_table $1
+ifr_table $1 100 100 ifr.table
