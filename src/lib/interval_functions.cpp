@@ -81,10 +81,10 @@ bool check_interval_chronology_between(string prog_name,
     {
       if(start[i] < end[i-1])
 	{      
-	  cerr << prog_name 
-	       <<  " check_interval_chronology_between() found a problem with between interval chronology within at index " << i 
-	       << "\n"
-	       << "start[i]: " << start[i] << " end[i-1]: " << end[i-1] << '\n';
+	  //  cerr << prog_name 
+	  //     <<  " check_interval_chronology_between() found a problem with between interval chronology between at index " << i 
+	  //     << "\n"
+	  //     << "start[i]: " << start[i] << " end[i-1]: " << end[i-1] << '\n';
 	  return false;
 	}
     }
