@@ -57,7 +57,7 @@ int main(int argc, char *argv[])
     {
       cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
       cerr << prog_name << ", prints characteristics of a path from the whd file\n";
-      cerr << "duration_ms distance_cm mean_linear_velocity median_linear_velocity angular_distance mean_angular_velocity median_angular_velocity\n";
+      cerr << "duration_ms distance_cm mean_linear_velocity median_linear_velocity angular_distance mean_angular_velocity median_angular_velocity mean_distance_center median_distance_center\n";
       cerr 	<< prog_name << " takes 5 arguments\n" 
 		<<"whd_file intervals pix_per_cm res_sampling_rate res_sampling_rate_hz [-s <smoothing>]\n" ;
       cerr << "example:" << prog_name << " ls97-07052014-0107.whd /tmp/int.$$ 10 20000 400" << "\n\n";
@@ -82,6 +82,7 @@ int main(int argc, char *argv[])
   double* hd=NULL;
   double* linear_speed=NULL;
   double* angular_speed=NULL;
+  double* distance_center=NULL;
   double* pt=NULL;
   int interval_lines;
   int whd_lines;
@@ -89,8 +90,8 @@ int main(int argc, char *argv[])
   int look_ahead_max =4; // for linear_speed in whl file
   int start_whd_index,end_whd_index;
   int path_whd_lines;
-  double path_duration_ms, path_distance_cm, mean_linear_velocity, median_linear_velocity, angular_distance_deg, mean_angular_velocity, median_angular_velocity;
-    
+  double path_duration_ms, path_distance_cm, mean_linear_velocity, median_linear_velocity, angular_distance_deg, mean_angular_velocity, median_angular_velocity, mean_distance_center, median_distance_center;
+  double midx, midy;  
 
   // read arguments
   whd_file_name =  argv[optind];
@@ -183,6 +184,7 @@ int main(int argc, char *argv[])
 			    smooth,
 			    -1);
    }
+
  // get the angular speed
  angular_speed = new double [whd_lines];
  angular_velocity_from_whd(hd,
@@ -192,7 +194,32 @@ int main(int argc, char *argv[])
   			   look_ahead_max,
   			   res_sampling_rate,
   			   res_samples_per_whl_sample);
-   
+ if(with_s_opt==true)
+   {
+     smooth_double_gaussian(prog_name,
+			    linear_speed,
+			    whd_lines,
+			    smooth,
+			    -1);
+   }
+
+
+
+ // calculate distance from center of the environment
+ distance_center = new double[whd_lines];
+ midx=find_min(whd_lines,x,-1.0) + ((find_max(whd_lines,x)-find_min(whd_lines,x,-1.0))/2);
+ midy=find_min(whd_lines,y,-1.0) + ((find_max(whd_lines,y)-find_min(whd_lines,y,-1.0))/2);
+
+ for(int i = 0; i < whd_lines;i++)
+   distance_center[i]=-1.0;
+ for(int i = 0; i < whd_lines;i++)
+   {
+     if(x[i]!=-1.0&&y[i]!=-1.0)
+       {
+	 distance_center[i]=distance(midx, midy, x[i], y[i])/px_per_cm;
+       }
+   }
+
 
 
 
@@ -228,6 +255,10 @@ int main(int argc, char *argv[])
      mean_angular_velocity=mean(path_whd_lines,pt,-1.0);
      angular_distance_deg=mean_angular_velocity*(path_duration_ms/1000);
      median_angular_velocity=median(path_whd_lines,pt,-1.0);
+     // distance center
+     pt=distance_center+start_whd_index;
+     mean_distance_center=mean(path_whd_lines, pt,-1.0);
+     median_distance_center=median(path_whd_lines,pt,-1.0);
      // print
      cout << path_duration_ms << " " 
 	  << path_distance_cm << " " 
@@ -235,7 +266,9 @@ int main(int argc, char *argv[])
 	  << median_linear_velocity << " "
 	  << angular_distance_deg << " " 
 	  << mean_angular_velocity << " " 
-	  << median_angular_velocity << " " << '\n';
+	  << median_angular_velocity << " " 
+	  << mean_distance_center << " "
+	  << median_distance_center << '\n';
    }
 
   
@@ -244,5 +277,6 @@ int main(int argc, char *argv[])
  delete[] hd;
  delete[] linear_speed;
  delete[] angular_speed;
+ delete[] distance_center;
  return (0);
 }

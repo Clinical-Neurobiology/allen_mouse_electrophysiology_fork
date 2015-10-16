@@ -40,7 +40,7 @@ int main(int argc, char *argv[])
   string whd_file_name; // 
   string trial_file_name;
   string interval_file_name;
-  int res_samples_per_whl_sample=512; // relative to res sampling
+  int res_samples_per_whl_sample=400; // relative to res sampling
   char *prog_name=argv[0];
   int opt; // to get the option
   bool with_h_opt=false;
@@ -86,6 +86,7 @@ int main(int argc, char *argv[])
       cerr <<"The time in iRate.file is assumed to be in res values\n";
       cerr <<"option -w, will in addition output x y hd of each event peak\n";
       cerr <<"option -t, will read trial file and output the trial number, condition and within trial time for each event\n";
+      cerr <<"option -h, will add x y hd angular speed to output\n";
       cerr <<"trial.file has 4 columns: trial_no condition start.res end.res\n";
       cerr << '\n';
       cerr << "output: start.time peak.time end.time peak.iRate\n\n";
@@ -136,6 +137,8 @@ int main(int argc, char *argv[])
   double* x_event = NULL;
   double* y_event = NULL;
   double* hd_event = NULL;
+  double* ang_speed = NULL;
+  double* ang_speed_event = NULL;
   int whd_lines;
   int* trial_no = NULL;
   string* condition = NULL;
@@ -312,6 +315,8 @@ int main(int argc, char *argv[])
       x_event = new double[num_events];
       y_event = new double[num_events];
       hd_event = new double[num_events];
+      ang_speed_event = new double[num_events];
+      ang_speed = new double[whd_lines];
       interval_lines=1;
       start_interval = new  int[interval_lines];
       end_interval = new int [interval_lines];
@@ -338,7 +343,20 @@ int main(int argc, char *argv[])
 			   num_events,
 			   hd_event,
 			   res_samples_per_whl_sample);
-
+      // get angular velocity
+      angular_velocity_from_whd(hd_whd, ang_speed, whd_lines, 3, 3, res_sampling_rate,res_samples_per_whl_sample);
+      // get angular velocity for individual event, use function for linear position
+      spike_position(prog_name,
+		     ang_speed,
+		     whd_lines,
+		     peak_res,
+		     num_events,
+		     ang_speed_event,
+		     res_samples_per_whl_sample,
+		     start_interval,
+		     end_interval,
+		     interval_lines);
+     
       delete[] start_interval;
       delete[] end_interval;
     }
@@ -374,7 +392,7 @@ int main(int argc, char *argv[])
     {
       cout << setprecision(12) << time_point_res[start_index[i]] << " " << time_point_res[peak_index[i]] << " " << time_point_res[end_index[i]] << " " << iRate_peak[i];
       if(with_h_opt)
-	cout << " " <<  x_event[i] << " " << y_event[i] << " " << hd_event[i];
+	cout << " " <<  x_event[i] << " " << y_event[i] << " " << hd_event[i] << " " << ang_speed_event[i];
       if(with_t_opt)
 	cout << " " <<  trial_no_event[i] << " " << condition_event[i] << " " << within_trial_time_event[i];
       cout << "\n";
@@ -398,6 +416,8 @@ int main(int argc, char *argv[])
       delete[] x_event;
       delete[] y_event;
       delete[] hd_event;
+      delete[] ang_speed_event;
+      delete[] ang_speed;
     }
   delete[] start_index;
   delete[] end_index;
