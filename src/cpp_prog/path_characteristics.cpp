@@ -221,8 +221,6 @@ int main(int argc, char *argv[])
    }
 
 
-
-
  //double path_distance_cm, mean_linear_velocity, median_linear_velocity, angular_distance_deg, mean_angular_velocity, median_angular_velocity;
  for(int i=0; i<interval_lines;i++)
    {
