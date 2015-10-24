@@ -7,6 +7,7 @@
 # assumes that the directory is rat/session
 
 rat=`echo $2 | cut -d "-" -f 1`
-cd $rat/$2
+cd $rat/$2 >&2
+echo "running $@"
 $@
 cd ../..
