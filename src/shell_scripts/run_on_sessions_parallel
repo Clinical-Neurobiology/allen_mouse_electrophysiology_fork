@@ -1,0 +1,12 @@
+#! /bin/sh
+# wrapper to run a program on a given session
+#
+# $@ is all arguments given
+# $1 is program
+# $2 is session
+# assumes that the directory is rat/session
+
+rat=`echo $2 | cut -d "-" -f 1`
+cd $rat/$2
+$@
+cd ../..
