@@ -81,7 +81,9 @@ fi
 if [ "$pflag" = "1" ]
 then
     ## call a wrapper script to move to the right directory
+    ## if warning appears: WARNING: YOU ARE USING --tollef. IF THINGS ARE ACTING WEIRD USE --gnu.
+    ## change --tollef to --gnu in /etc/parallel/config file
     cat $1 | parallel run_on_sessions_parallel $2 $options {} $rest
 fi
 
- rm -f /tmp/a.$$
+rm -f /tmp/a.$$
