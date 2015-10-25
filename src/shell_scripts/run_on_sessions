@@ -23,7 +23,7 @@ do
             option_file="$OPTARG";;
 	*)  echo $0 runs programs on a list of sessions >&2
 	    echo Usage: $0 [-p] session_list_file program>&2
-	    echo "-p = run in parallel" >&2
+	    echo "-p = run in parallel with GNU parallel" >&2
 	    echo "-o file = to call the program with a list of option, put one option per line in the file"
             exit 2;;
     esac
@@ -61,19 +61,27 @@ then
 
 fi
 
-cat $1 | 
-while read session
-do
-    rat=`echo $session | cut -d "-" -f 1`
-    cd $rat/$session
-    echo "running $2 $options $session $rest" >&2
-    if [ "$pflag" = "1" ] ## if in parallel, run in background
-    then
-	sleep 20s
-	$2 $options $session $rest &
-    else
+
+## run session sequencially
+if [ "$pflag" = "" ]
+then
+    cat $1 | 
+    while read session
+    do
+	rat=`echo $session | cut -d "-" -f 1`
+	cd $rat/$session
+	echo "running $2 $options $session $rest" >&2
 	$2 $options $session $rest
-    fi
-    cd ../..
-done
-rm -f /tmp/a.$$
+	cd ../..
+    done
+   
+fi
+
+## run in parallel with gnu parallel
+if [ "$pflag" = "1" ]
+then
+    ## call a wrapper script to move to the right directory
+    cat $1 | parallel run_on_sessions_parallel $2 $options {} $rest
+fi
+
+ rm -f /tmp/a.$$
