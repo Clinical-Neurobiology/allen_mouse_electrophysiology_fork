@@ -152,8 +152,15 @@ fi
 
 # now print only the intervals that meet all the conditions
 # number of options given = number of /tmp/*.$$ files
-rm /tmp/inter.$$
-num_opt=`ls /tmp/*.$$ | wc -l`
-cat /tmp/*.$$ | sort | uniq -c | awk '{if ($1=='$num_opt')print $2,$3}' | sort -g -k 1
-rm /tmp/*$$*
+mv /tmp/inter.$$ /tmp/inter
 
+if [ -e /tmp/*.$$ ]
+then
+    num_opt=`ls /tmp/*.$$ | wc -l`
+    cat /tmp/*.$$ | sort | uniq -c | awk '{if ($1=='$num_opt')print $2,$3}' | sort -g -k 1
+else
+    cat /tmp/inter
+fi
+
+rm -f /tmp/*$$*
+rm /tmp/inter
