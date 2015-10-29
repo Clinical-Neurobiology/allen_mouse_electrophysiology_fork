@@ -49,6 +49,7 @@ int main(int argc, char *argv[])
   bool with_C_opt=false;
   bool with_B_opt=false;
   bool with_A_opt=false;
+  bool with_Q_opt=false;
   string prog_name=argv[0];
   int num_shufflings=100;
   int num_arg_needed=6;
@@ -67,7 +68,7 @@ int main(int argc, char *argv[])
   double pixels_per_cm=6;
   double burst_threshold_ms=10;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "ab:c:defi:jklmop:r:s:t:uv:w:x:y:zAB:CO:SRWU:")) != -1)
+  while ((opt=getopt(argc, argv, "ab:c:defi:jklmop:r:s:t:uv:w:x:y:zAB:CO:QSRWU:")) != -1)
     {
       switch (opt)
 	{
@@ -188,6 +189,11 @@ int main(int argc, char *argv[])
 	    with_k_opt=true;
 	    break;
 	  }
+	case 'Q':
+	  {
+	    with_Q_opt=true;
+	    break;
+	  }
 	case  'O':
 	  {
 	    with_O_opt=true;
@@ -270,6 +276,7 @@ int main(int argc, char *argv[])
       cerr <<"option -u, print the occupancy map\n";
       cerr <<"option -j, print detected borders\n";
       cerr <<"option -k, print border score as in Solstad 2008 in Science, assumes rectangular maze with horizontal and vertical walls, use with -t and -b\n";
+      cerr <<"option -Q, print border score for a circular environment, use with -t and -b\n";
       cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins given as arg, if -1 is given, output all bins of the map\n";
       cerr << "option -S, shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
       cerr << "option -R, used with -m, will do shuffling after shifting spike train on path and print the output of -m\n";
@@ -392,6 +399,11 @@ int main(int argc, char *argv[])
       return(1);
     }
 
+  if(with_k_opt==true && with_Q_opt==true)
+    {
+      cerr << prog_name << ": option -k does not work with -Q\n";
+      return(1);
+    }
   
   // pointers to array for the data of the files
   int* res;
@@ -768,7 +780,7 @@ int main(int argc, char *argv[])
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
   ///      the rest depends on the options given by user               /////////
   ///////////////////////////////////////////////////////////////////////////////////////////////////////////
-  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false&&with_v_opt==false&&with_U_opt==false&&with_C_opt==false) // print the place maps by default
+  if (with_f_opt==false && with_d_opt == false && with_m_opt == false && with_r_opt == false&& with_o_opt==false && with_t_opt==false && with_z_opt == false&&with_a_opt==false&&with_e_opt==false&&with_l_opt==false&&with_u_opt==false&&with_j_opt==false&&with_k_opt==false&&with_O_opt==false&&with_v_opt==false&&with_U_opt==false&&with_C_opt==false&&with_Q_opt==false) // print the place maps by default
     {
       for(int i = 0; i < cell_lines; i++)
 	{
@@ -1383,7 +1395,7 @@ int main(int argc, char *argv[])
       delete[] distance_spike;
     }
   
-  if(with_j_opt==true || with_k_opt==true)// border code
+  if(with_j_opt==true || with_k_opt==true || with_Q_opt==true)// border code
     {
       // 1) identify the borders in the occupancy map
       border_map = new int[total_bins]; // map
@@ -1391,33 +1403,63 @@ int main(int argc, char *argv[])
       border_y = new int [total_bins]; // list of y index for border bins
       identify_border_pixels_in_occupancy_map(occ_map,num_bins_x,num_bins_y,border_map,border_x,border_y,num_bins_border);
 
-      // 2) identify the four walls, remove border pixels that are not next to one of the 4 walls
-      wall_id = new int[num_bins_border];
-      assign_wall_to_border_pixels(prog_name,num_bins_x, num_bins_y, border_x, border_y, num_bins_border, wall_id,border_map);
 
+      if(with_k_opt==true)
+	{
+	  // 2) identify the four walls, remove border pixels that are not next to one of the 4 walls
+	  wall_id = new int[num_bins_border];
+	  assign_wall_to_border_pixels(prog_name,num_bins_x, num_bins_y, border_x, border_y, num_bins_border, wall_id,border_map);
+	}
+
+      /// print the borders that were detected
       if(with_j_opt)
-	{ // print the borders
-	  for(int x = 0; x < num_bins_x; x++)
+	{ 
+	  if(with_Q_opt==false) // square borders
 	    {
-	      for(int y = 0; y < num_bins_y; y++)
+	      for(int x = 0; x < num_bins_x; x++)
 		{
-		  if (border_map[(x*num_bins_y) + y] == 0)
+		  for(int y = 0; y < num_bins_y; y++)
 		    {
-		      cout <<0 << ' '
-			   << x << ' ' 
-			   << y << ' '
-			   <<  0  << '\n'; // occ_map[(x*num_bins_y) + y] << '\n'; 
+		      if (border_map[(x*num_bins_y) + y] == 0)
+			{
+			  cout <<0 << ' '
+			       << x << ' ' 
+			       << y << ' '
+			       <<  0  << '\n'; // occ_map[(x*num_bins_y) + y] << '\n'; 
+			}
 		    }
 		}
+	      for(int i = 0; i < num_bins_border; i++)
+		{
+		  cout << 0 << " " << border_x[i] << " " << border_y[i] << " " << wall_id[i]+1 << '\n';
+		}
 	    }
-	  for(int i = 0; i < num_bins_border; i++)
+
+	  if(with_Q_opt==true) // circular borders
 	    {
-	      cout << 0 << " " << border_x[i] << " " << border_y[i] << " " << wall_id[i]+1 << '\n';
+	      for(int x = 0; x < num_bins_x; x++)
+		{
+		  for(int y = 0; y < num_bins_y; y++)
+		    {
+		      if (border_map[(x*num_bins_y) + y] == 0)
+			{
+			  cout <<0 << ' '
+			       << x << ' ' 
+			       << y << ' '
+			       <<  0  << '\n'; // occ_map[(x*num_bins_y) + y] << '\n'; 
+			}
+		    }
+		}
+	      for(int i = 0; i < num_bins_border; i++)
+		{
+		  cout << 0 << " " << border_x[i] << " " << border_y[i] << " " << 1 << '\n';
+		}
 	    }
 	}
+
             
       if(with_k_opt)
-	{ // calculate the border score for each cell
+	{ // calculate the border score in a rectangular box for each cell
 
 	  // for each valid pixel in occ_map, find the closest distance to a border pixel, get the largest closest distance
 	  double min_distance_one_pixel=0;
@@ -1575,15 +1617,174 @@ int main(int argc, char *argv[])
 	  delete[] one_field_map;
 	  delete[] all_fields_map;
 	  delete[] detection_map;
+	  delete[] wall_id;
         }
+  
+
+      if(with_Q_opt==true)
+	{ // calculate the border score in a circular environment
+
+	  // for each valid pixel in occ_map, find the closest distance to a border pixel, get the largest closest distance
+	  double min_distance_one_pixel=0;
+	  double dist=0;
+	  int number_fields_detected=0;
+	  double* bin_distance_to_nearest_border = new double[total_bins];
+	  double CM=0;
+	  double max_CM=0;
+	  double DM=0;
+	  int num_pixels_one_wall;
+	  int pixels_covered_one_wall;
+	  double* one_field_map; // rate of one firing field
+	  double* all_fields_map; // rate of all firing fields
+	  double* detection_map; // where fields get set to -1
+	  double max_fr_remaining=0;
+
+	  one_field_map = new double[total_bins];
+	  all_fields_map = new double[total_bins];
+	  detection_map = new double[total_bins];
+
+	  max_possible_distance_to_border=0;
+	  for(int x = 0; x < num_bins_x; x++)
+	    {
+	      for(int y = 0; y < num_bins_y; y++)
+		{
+		  if (occ_map[(x*num_bins_y) + y] != -1)
+		    {
+		      min_distance_one_pixel=num_bins_x+num_bins_y;
+		      for (int i = 0; i < num_bins_border; i++)
+			{
+			  dist=distance(x,y,border_x[i],border_y[i]);
+			  if(dist<min_distance_one_pixel)
+			    {
+			      min_distance_one_pixel=dist;
+			    }
+			}
+		      if(min_distance_one_pixel>max_possible_distance_to_border)
+			{
+			  max_possible_distance_to_border=min_distance_one_pixel;
+			}
+		    }
+		}
+	    }
+
+	  //	  cerr << "number of border pixels:" << num_bins_border << '\n';
+	  //cerr << "max_possible_distance_to_border:" << max_possible_distance_to_border << '\n';
+	    
+	  for(int i = 0; i < cell_lines; i++)
+	    { // for each cell, 
+
+	      max_CM=0;
+	      target_cell = cells[i];
+	      //  cerr << "cell: " << target_cell << '\n';
+	      one_place_map = all_place_maps + (i*total_bins);	      
+	      for(int j = 0; j < total_bins; j++)
+		{
+		  one_field_map[j] =-1.0;
+		  all_fields_map[j] =-1.0;
+		  detection_map[j]=one_place_map[j];
+		}
+
+	      // calculate the maximum CM
+	      max_fr=find_max(total_bins,detection_map);
+	      max_fr_remaining=max_fr;
+	      threshold_hz = max_fr*percent_threshold_field/100;
+	      number_fields_detected=0;
+	      // cerr << "max fr: " << max_fr << '\n';
+	      while(max_fr_remaining>=threshold_hz)
+		{
+		  //  cerr << "detect field with peak rate " << max_fr << '\n';
+	 	  detect_one_field(detection_map,
+				   num_bins_x,
+				   num_bins_y,
+				   min_bins_in_field,
+				   threshold_hz,
+				   mean_x_field,
+				   mean_y_field,
+				   radius_field,
+				   num_bins_field,
+				   -1.0,
+				   one_field_map);
+		  if (mean_x_field != -1)
+		    {// valid field detected
+		      number_fields_detected++;
+		      // copy the field to the all field maps
+		      for(int k=0; k < total_bins;k++)
+			{
+			  if(one_field_map[k]!=-1.0)
+			    all_fields_map[k]=one_field_map[k];
+			}
+		      
+		      //  cerr << "number of fields detected:" << number_fields_detected << '\n';
+
+		      // get the fraction of pixels on the border that are occupied by one field
+
+		      // number of occupied wall pixels
+		      pixels_covered_one_wall=0;
+		      for(int m =0; m < num_bins_border; m++)
+			{
+			  if(one_field_map[(border_x[m]*num_bins_y)+border_y[m]]!=-1.0)
+			    pixels_covered_one_wall++;
+			}
+			  
+		      // cerr << "number pixels on border:" << pixels_covered_one_wall << '\n';
+		      if(pixels_covered_one_wall!=0)
+			CM=(double)pixels_covered_one_wall/ ((double)num_bins_border/3); // this is different from rectangular
+		      else
+			CM=0;
+		      if(CM>1)CM=1; // this is different from rectangular
+
+		      if(CM>max_CM)
+			max_CM=CM;
+
+		      // cerr << "CM:" << CM << " max_CM:" << max_CM << '\n';
+		    }
+		  max_fr_remaining=find_max(total_bins,detection_map);
+		}
+	      CM=max_CM;
+	      //  cerr << "max_CM:" << max_CM << '\n';
+	      
+	      // calculate DM
+	      sum_firing_rate_in_fields=sum(total_bins,all_fields_map,-1.0);
+	      DM=0;
+	      for(int x = 0; x < num_bins_x; x++)
+		{
+		  for(int y = 0; y < num_bins_y; y++)
+		    {
+		      if (all_fields_map[(x*num_bins_y) + y] != -1.0)// field bin
+			{
+			  // find the closest distance to a border
+			  min_distance_one_pixel=num_bins_x+num_bins_y;
+			  for (int j = 0; j < num_bins_border; j++)
+			    {
+			      dist=distance(x,y,border_x[j],border_y[j]);
+			      if(dist<min_distance_one_pixel)
+				{
+				  min_distance_one_pixel=dist;
+				}
+			    }
+			  //  cerr << min_distance_one_pixel << " " << max_possible_distance_to_border << " " << one_place_map[(x*num_bins_y)+y] << '\n';
+			  DM+=(min_distance_one_pixel/max_possible_distance_to_border)*one_place_map[(x*num_bins_y) + y];
+			}
+		    }
+		}
+	      DM=DM/sum_firing_rate_in_fields;
+	      if(number_fields_detected>0)
+		cout << target_cell << " " << CM << " " << DM << " " << (CM-DM)/(CM+DM) << " " << number_fields_detected << '\n';      
+	      else
+		cout << target_cell << " " << -2.0 << " " << -2.0 << " " << -2.0 << " " << number_fields_detected << '\n';      
+	    }
+	  delete[] bin_distance_to_nearest_border;
+	  delete[] one_field_map;
+	  delete[] all_fields_map;
+	  delete[] detection_map;
+	}
+ 
       delete[] border_map;
       delete[] border_x;
       delete[] border_y;
-      delete[] wall_id;
-      
-
     }
   
+
   if(with_O_opt==true)
     {
       // print the firing rate in a histogram, with the bins ranked according to firing rate
