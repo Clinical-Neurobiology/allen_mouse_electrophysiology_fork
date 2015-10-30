@@ -85,6 +85,7 @@ bool radian_to_degree(string prog_name, double* array, int size);
 double radian_to_degree(double radian);
 double mean_direction(string prog_name,double * array, int size);
 double mean_vector_length(string prog_name,double * array, int size);
+double mean_vector_length_weighted(string prog_name,double * array,double * w, int size);
 double circular_variance(string prog_name, double * array, int size);
 double circular_standard_deviation(string prog_name,double * array, int size);
 double linear_circular_correlation (string prog_name, double* x, double *c, int size, double invalid);
@@ -124,6 +125,7 @@ bool linear_circular_correlation_one_cell(string prog_name, double* lin, double*
 
 // mics math functions
 double distance(double x1, double y1, double x2, double y2);
+double direction(double x1, double y1, double x2, double y2);
 int factorial(int number);
 unsigned long factorial( unsigned long number );
 double poisson_probability(string prog_name, int occurence_k, double expected_occurence); // need testing

@@ -276,7 +276,7 @@ int main(int argc, char *argv[])
       cerr <<"option -u, print the occupancy map\n";
       cerr <<"option -j, print detected borders\n";
       cerr <<"option -k, print border score as in Solstad 2008 in Science, assumes rectangular maze with horizontal and vertical walls, use with -t and -b\n";
-      cerr <<"option -Q, print border score for a circular environment, use with -t and -b\n";
+      cerr <<"option -Q, print border score for a circular environment, print CM DM WVL,  use with -t and -b\n";
       cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins given as arg, if -1 is given, output all bins of the map\n";
       cerr << "option -S, shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
       cerr << "option -R, used with -m, will do shuffling after shifting spike train on path and print the output of -m\n";
@@ -430,11 +430,12 @@ int main(int argc, char *argv[])
   double* all_place_maps;
   int target_cell=-1; // clu no
   
-  int* border_map;
-  int* border_x;
-  int* border_y;
+  int* border_map = NULL;
+  int* border_x = NULL;
+  int* border_y = NULL;
   int num_bins_border;
-  int* wall_id;
+  double* rad_map =NULL;
+  int* wall_id = NULL;
   ///////// variables that set the size of the maps ///////////////
   /// variables are assigned a value after reading whl file ///////
   int num_bins_x; // number of bins in x dimension in each map
@@ -1632,7 +1633,7 @@ int main(int argc, char *argv[])
 	  double CM=0;
 	  double max_CM=0;
 	  double DM=0;
-	  int num_pixels_one_wall;
+	  double WVL=0;
 	  int pixels_covered_one_wall;
 	  double* one_field_map; // rate of one firing field
 	  double* all_fields_map; // rate of all firing fields
@@ -1728,15 +1729,12 @@ int main(int argc, char *argv[])
 			  
 		      // cerr << "number pixels on border:" << pixels_covered_one_wall << '\n';
 		      if(pixels_covered_one_wall!=0)
-			CM=(double)pixels_covered_one_wall/ ((double)num_bins_border/3); // this is different from rectangular
+			CM=(double)pixels_covered_one_wall/ ((double)num_bins_border); // this is different from rectangular
 		      else
 			CM=0;
-		      if(CM>1)CM=1; // this is different from rectangular
-
 		      if(CM>max_CM)
 			max_CM=CM;
 
-		      // cerr << "CM:" << CM << " max_CM:" << max_CM << '\n';
 		    }
 		  max_fr_remaining=find_max(total_bins,detection_map);
 		}
@@ -1768,15 +1766,37 @@ int main(int argc, char *argv[])
 		    }
 		}
 	      DM=DM/sum_firing_rate_in_fields;
+
+
+	      // calculate the vector length of the all_fields_map relative to the center of the occupancy map
+	      // weighted with the firing rate of each pixel
+	      
+	      //1 get the angle for each bin
+	      rad_map = new double[num_bins_x*num_bins_y];
+	      for(int i = 0; i < num_bins_x*num_bins_y;i++)
+		rad_map[i]=-1.0;
+	      double x_center=num_bins_x/2.0;
+	      double y_center=num_bins_y/2.0;
+	      for(int x = 0; x < num_bins_x; x++)
+		for(int y = 0; y < num_bins_y; y++)
+		  if(one_place_map[(x*num_bins_y)+y]!=-1.0)
+		    {
+		      rad_map[(x*num_bins_y)+y]=direction(x_center,y_center,x,y);
+		    }
+
+	      //2 call a function to get a weighted vector length
+	      WVL=mean_vector_length_weighted(prog_name,rad_map,all_fields_map,num_bins_x*num_bins_y);
+	      
 	      if(number_fields_detected>0)
-		cout << target_cell << " " << CM << " " << DM << " " << (CM-DM)/(CM+DM) << " " << number_fields_detected << '\n';      
+		cout << target_cell << " " << CM << " " << DM << " " << WVL << '\n';      
 	      else
-		cout << target_cell << " " << -2.0 << " " << -2.0 << " " << -2.0 << " " << number_fields_detected << '\n';      
+		cout << target_cell << " " << -2.0 << " " << -2.0 << " " << -2.0 << '\n';      
 	    }
 	  delete[] bin_distance_to_nearest_border;
 	  delete[] one_field_map;
 	  delete[] all_fields_map;
 	  delete[] detection_map;
+	  delete[] rad_map;
 	}
  
       delete[] border_map;
