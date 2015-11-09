@@ -2312,7 +2312,7 @@ double direction(double x1, double y1, double x2, double y2)
     {
       dir=M_PI+dir;
     }
-  if(dy<0&&dx<0) // third quadrant
+  if(dy<0&&dx<=0) // third quadrant
     {
       dir=M_PI+dir;
     }
