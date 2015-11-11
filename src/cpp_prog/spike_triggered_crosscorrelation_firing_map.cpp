@@ -34,8 +34,9 @@ int main(int argc, char *argv[])
   bool with_g_opt=false;
   bool with_a_opt=false;
   bool with_m_opt=false;
+  bool with_W_opt=false;
   string prog_name=argv[0];
-  int num_arg_needed=7;
+  int num_arg_needed=8;
   double field_threshold=0.2;
   int non_opt_arguments; // given by the user
   string pair_file_name; // list of pair
@@ -43,7 +44,7 @@ int main(int argc, char *argv[])
   int res_sampling_rate=20000; // in Hz
   int res_samples_per_whl_sample=512; // relative to res sampling
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "c:i:g:ams:")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:g:ams:w:")) != -1)
     {
       switch (opt)
 	{
@@ -80,6 +81,17 @@ int main(int argc, char *argv[])
 	    res_sampling_rate=atoi(optarg);
 	    break;
 	  }
+	case 'w':
+	  {
+	    res_samples_per_whl_sample=atoi(optarg);
+	    break;
+	  }
+
+	case 'W':
+	  {
+	    with_W_opt=true;
+	    break;
+	  }
 	default : 
 	  {
 	    return 1;
@@ -94,9 +106,9 @@ int main(int argc, char *argv[])
       cerr << prog_name << ", " << PACKAGE_NAME << ": " << PACKAGE_VERSION << "\n" << PACKAGE_COPYRIGHT << "\n\n";
       cerr << "Usage for " << prog_name << " is \n";
       cerr << prog_name<< " resfile clufile whlfile smoothing_factor "
-	   << "pixels_per_bin_x pixels_per_bin_y time_ms_around_spike [-c <file_cell_list>] [-i <file_interval_list>]"
+	   << "pixels_per_bin_x pixels_per_bin_y min_isi_ms max_isi_ms [-c <file_cell_list>] [-i <file_interval_list>]"
 	   << "\n \n";
-      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whl 3 8 8 2000" << '\n';
+      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whl 3 8 8 2000 4000" << '\n';
       cerr << '\n';
       cerr <<"option -c, then give the name of a file with list of cell pairs\n";
       cerr <<"option -i, then give the name of a file with a list of intervals\n";
@@ -104,6 +116,8 @@ int main(int argc, char *argv[])
       cerr <<"option -a, will print the spatial autocorrelation of the spike triggered firing map\n";
       cerr <<"option -m, will print sparsity peak_rate\n";
       cerr <<"option -s, give the sampling rate\n";
+      cerr << "option -W, will set whl values so that the lowest valid value is 0\n";
+      cerr <<"option -w, give the res samples per whl sample\n";
       cerr <<"file_cell_list is a list of clu ids with on integer per line\n";
       cerr <<"file_interval_list is a list of intervals, two intergers per line with a blank space in between\n";
       cerr << "you gave:\n";
@@ -120,7 +134,8 @@ int main(int argc, char *argv[])
   double smoothing_factor;
   int pixels_per_bin_x;
   int pixels_per_bin_y;
-  int time_ms_around_spike;
+  double min_isi_ms;
+  double max_isi_ms;
   
   res_file_name = argv[optind];
   clu_file_name = argv[optind+1];
@@ -128,7 +143,8 @@ int main(int argc, char *argv[])
   sscanf(argv[optind+3], "%lf", &smoothing_factor);
   sscanf(argv[optind+4], "%d", &pixels_per_bin_x);
   sscanf(argv[optind+5], "%d", &pixels_per_bin_y);
-  sscanf(argv[optind+6], "%d", &time_ms_around_spike);
+  sscanf(argv[optind+6], "%lf", &min_isi_ms);
+  sscanf(argv[optind+7], "%lf", &max_isi_ms);
   if (res_sampling_rate<=0)
     {
       cerr << prog_name << ": res_sampling_rate should be larger than 0\n";
@@ -149,11 +165,22 @@ int main(int argc, char *argv[])
       cerr <<prog_name <<": pixels_per_bin_y needs to be an integer larger than 0\n";
       return(1);
     }
-  if(time_ms_around_spike<1)
+
+  if(min_isi_ms<0)
     {
-      cerr <<prog_name <<": time_ms_around_spike should be at least 1 ms\n";
+      cerr <<prog_name <<": min_isi_ms should be at least 0 ms\n";
+      cerr << "min_isi_ms:" << min_isi_ms << '\n';
       return(1);
     }
+  if(max_isi_ms<=min_isi_ms)
+    {
+      cerr <<prog_name <<": max_isi_ms should be larger than min_isi_ms\n";
+      cerr << "max_isi_ms:" << max_isi_ms << '\n';
+      cerr << "min_isi_ms:" << min_isi_ms << '\n';
+      return(1);
+    }
+
+
   if(with_g_opt==true&&with_m_opt==true)
     {
       cerr << prog_name << ": -g can't be used with -m\n";
@@ -166,6 +193,7 @@ int main(int argc, char *argv[])
       return(1);
       
     }
+
 
     
   // pointers to array for the data of the files
@@ -271,6 +299,14 @@ int main(int argc, char *argv[])
       delete[] y_whl;
       return 1;
     }
+
+  if(with_W_opt)
+    {// move data in whl file so that the smallest valid value is 0
+      normalize_min_to_0(prog_name,x_whl,whl_lines,-1.0);
+      normalize_min_to_0(prog_name,y_whl,whl_lines,-1.0);
+    }
+
+
   ////////////////////////////////////////////////////////////
   ////// read the pair list file if needed/////
   ////////////////////////////////////////////////////////////
@@ -407,7 +443,8 @@ int main(int argc, char *argv[])
 						 ms_per_sample,
 						 res_samples_per_whl_sample,
 						 smoothing_factor,
-						 time_ms_around_spike,
+						 min_isi_ms,
+						 max_isi_ms,
 						 res_sampling_rate);
     
 

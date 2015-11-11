@@ -6122,7 +6122,8 @@ void create_place_cross_firing_maps_spike_triggered(string prog_name,
 						    double ms_per_sample,
 						    int res_samples_per_whl_sample,
 						    double smoothing_factor,
-						    int time_ms_around_spike,
+						    double min_isi_ms,
+						    double max_isi_ms,
 						    int res_sampling_rate)
 {
   /*This function is for pair of cells, to do spike triggered cross correlations*/
@@ -6161,29 +6162,29 @@ void create_place_cross_firing_maps_spike_triggered(string prog_name,
       one_occ_map = all_occ_maps + (i*total_bins);
 
 
-
-      //      HAD TO BE COMMENTED OUT FOR COMPILING PURPOSES
-      // spike_triggered_occupancy_map(num_bins_x,
-      // 				    num_bins_y, 
-      // 				    pixels_per_bin_x,
-      // 				    pixels_per_bin_y,
-      // 				    x_whl,
-      // 				    y_whl,
-      // 				    whl_lines,
-      // 				    one_occ_map,
-      // 				    ms_per_sample,
-      // 				    start_interval,
-      // 				    end_interval,
-      // 				    interval_lines,
-      // 				    res_samples_per_whl_sample,
-      // 				    res,
-      // 				    clu,
-      // 				    res_lines,
-      // 				    target_cell1,
-      // 				    time_ms_around_spike,
-      // 				    res_sampling_rate,
-      // 				    x_spike,
-      // 				    y_spike);
+      
+      spike_triggered_occupancy_map(num_bins_x,
+				    num_bins_y, 
+				    pixels_per_bin_x,
+				    pixels_per_bin_y,
+				    x_whl,
+				    y_whl,
+       				    whl_lines,
+ 				    one_occ_map,
+      				    ms_per_sample,
+      				    start_interval,
+      				    end_interval,
+      				    interval_lines,
+      				    res_samples_per_whl_sample,
+      				    res,
+      				    clu,
+      				    res_lines,
+      				    target_cell1,
+      				    min_isi_ms,
+				    max_isi_ms,
+      				    res_sampling_rate,
+      				    x_spike,
+      				    y_spike);
       
       // smooth the occupancy map
       smooth_double_gaussian(prog_name,one_occ_map,num_bins_x, num_bins_y, smoothing_factor,-1.0);
@@ -6200,21 +6201,22 @@ void create_place_cross_firing_maps_spike_triggered(string prog_name,
       // use a pointer to place give the address for each cell
       one_place_map = all_place_maps + (i*total_bins);
       one_occ_map = all_occ_maps + (i*total_bins);
-      // spike_triggered_place_map(num_bins_x,
-      // 				num_bins_y, 
-      // 				pixels_per_bin_x,
-      // 				pixels_per_bin_y,
-      // 				x_spike, 
-      // 				y_spike,
-      // 				res,
-      // 				clu,
-      // 				res_lines,
-      // 				target_cell1,
-      // 				target_cell2,
-      // 				one_occ_map,
-      // 				one_place_map,
-      // 				time_ms_around_spike,
-      // 				res_sampling_rate);
+      spike_triggered_place_map(num_bins_x,
+       				num_bins_y, 
+				pixels_per_bin_x,
+				pixels_per_bin_y,
+				x_spike, 
+				y_spike,
+				res,
+ 				clu,
+				res_lines,
+ 				target_cell1,
+				target_cell2,
+				one_occ_map,
+ 				one_place_map,
+				min_isi_ms,
+				max_isi_ms,
+				res_sampling_rate);
       
       /// smooth the place map
       smooth_double_gaussian(prog_name,one_place_map,num_bins_x, num_bins_y, smoothing_factor,-1.0);

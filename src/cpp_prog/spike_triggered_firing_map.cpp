@@ -132,7 +132,7 @@ int main(int argc, char *argv[])
       cerr << prog_name<< " resfile clufile whlfile smoothing_factor "
 	   << "pixels_per_bin_x pixels_per_bin_y min_isi_ms max_isi_ms [-c <file_cell_list>] [-i <file_interval_list>]"
 	   << "\n \n";
-      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whl 3 8 8 2000" << '\n';
+      cerr <<"Here is an example: "<< prog_name << " jc24-1404-0405.res jc24-1404-0405.clu jc24-1404-0405.whl 3 8 8 2000 4000" << '\n';
       cerr << '\n';
       cerr <<"option -c, then give the name of a file with list of cells\n";
       cerr <<"option -i, then give the name of a file with a list of intervals\n";
