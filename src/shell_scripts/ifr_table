@@ -27,14 +27,14 @@ for clu in `cat /tmp/cell_list.$$`
 do
     echo $clu
     echo $clu > /tmp/clu.$$
-    ifr_from_local_spike_density $1.res $1.clu $kernel_sd_ms $bin_size_ms $res_sampling_rate -c /tmp/clu.$$ -r | cut -d " " -f 2,3 > $1.ifr.$clu
+    ifr_from_local_spike_density $1.res $1.clu $kernel_sd_ms $bin_size_ms $res_sampling_rate -c /tmp/clu.$$ -r | cut -d " " -f 2,3 > $1.ifr.$clu.$2.$3
 done
 
 ## make a file with all the ifr together, one cell per column (for R)
 echo "time `seq -s' ' 2 $num_cells`" > $1.$ext
-file_list=`cat /tmp/cell_list.$$ | awk '{}{printf "%s%d ","'$1'.ifr.",$1}'`
+file_list=`cat /tmp/cell_list.$$ | awk '{}{printf "%s%d%s%d%s%d ","'$1'.ifr.",$1,".",'$2',".",'$3'}'`
+#echo $file_list
 fields=`seq -s',' 2 2 $((num_cells*2))`
 paste -d " " $file_list | cut -d " " -f $fields > /tmp/all.ifr.$$
-head /tmp/all.ifr.$$
 cat $1.ifr.2 | cut -d " " -f 1 > /tmp/time.$$
 paste -d " " /tmp/time.$$ /tmp/all.ifr.$$ >> $1.$ext
