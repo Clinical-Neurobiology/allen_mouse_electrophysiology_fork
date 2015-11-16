@@ -36,5 +36,5 @@ file_list=`cat /tmp/cell_list.$$ | awk '{}{printf "%s%d%s%d%s%d ","'$1'.ifr.",$1
 #echo $file_list
 fields=`seq -s',' 2 2 $((num_cells*2))`
 paste -d " " $file_list | cut -d " " -f $fields > /tmp/all.ifr.$$
-cat $1.ifr.2 | cut -d " " -f 1 > /tmp/time.$$
+cat $1.ifr.2.$2.$3 | cut -d " " -f 1 > /tmp/time.$$
 paste -d " " /tmp/time.$$ /tmp/all.ifr.$$ >> $1.$ext
