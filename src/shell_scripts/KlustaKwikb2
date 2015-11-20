@@ -87,17 +87,19 @@ fi
 echo "$1 $2 $current_ip `date`" >> $running_file
 
 ## get the time in seconds
-start_time=$SECONDS
+start_time=`date +"%s"`
+
 ### run KlustaKwik for the first time and kill it, check if running 32 or 64 bit processor
 echo "$0, $current_ip, starting first KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 first run `date`" 
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
 run=1
 len=`ps aux | grep "KlustaKwik $1 $2 " | grep -v "grep" | wc -l`
-while [ "$run" == "1" ] # if no clu file, check every 10 min until it is there
+while [ "$run" -eq "1" ] # if no clu file, check every 10 min until it is there
 do
     sleep $sleeping_time
-    elapsed_time=$(($SECONDS - $start_time))
+    now=`date +"%s"`
+    elapsed_time=$((now - start_time))
     # check has stopped
     if ! ps aux | awk '{print $2}' | grep "^$pid$" > /dev/null
     then
@@ -118,7 +120,6 @@ do
     fi
 done
 
-
 ### remove the artefacts, cluster with no refactory period
 echo "$0 $current_ip removes artefacts on $1 $2 `date`" 
 cp $1.clu.$2 $1.clu.$2.bk # so that i can go back and check what happened
@@ -127,17 +128,18 @@ sremartfb $1 $2 # eliminate those spikes from the data
 
 
 ### run KlustaKwik for a second time
-start_time=$SECONDS
+start_time=`date +"%s"`
 echo "$0 $current_ip starting second KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 second run `date`" 
 KlustaKwik $1 $2 -UseDistributional 0 -UseFeatures $ftmpl -MinClusters 20 -MaxClusters 40 > /dev/null &
 pid=$!
 run=1
 len=`ps aux | grep "KlustaKwik $1 $2 " | grep -v "grep" | wc -l`
 echo "$0 $current_ip $1 $2, len of ps aux output is $len and should be 1" 
-while [ "$run" == "1" ] # if no clu file, check every 10 min until it is there
+while [ "$run" -eq "1" ] # if no clu file, check every 10 min until it is there
 do
     sleep $sleeping_time
-    elapsed_time=$(($SECONDS - $start_time))
+    now=`date +"%s"`
+    elapsed_time=$((now - start_time))
     if ! ps aux | awk '{print $2}' | grep "^$pid$" > /dev/null
     then
 	echo "$0 $current_ip $1 $2, KlustaKwik is done after $elapsed_time sec, `date`"
