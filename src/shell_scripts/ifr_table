@@ -25,7 +25,6 @@ seq 2 $num_cells > /tmp/cell_list.$$
 ## get the ifr for each cell
 for clu in `cat /tmp/cell_list.$$`
 do
-    echo $clu
     echo $clu > /tmp/clu.$$
     ifr_from_local_spike_density $1.res $1.clu $kernel_sd_ms $bin_size_ms $res_sampling_rate -c /tmp/clu.$$ -r | cut -d " " -f 2,3 > $1.ifr.$clu.$2.$3
 done
