@@ -35,17 +35,19 @@ int main(int argc, char *argv[])
   bool with_d_opt=false;
   bool with_a_opt=false;
   bool with_i_opt=false;
+  bool with_S_opt=false;
   string prog_name=argv[0];
   string res_file_name;
   int num_arg_needed=3;
   int non_opt_arguments; // given by the user
   int smooth=0;
+  double smooth_whl=0;
   double lower_speed=0;
   double higher_speed=500;
   int res_samples_per_whl_sample=512;
   string interval_file_name;
   int opt; // to get the option
-  while ((opt=getopt(argc, argv, "ds:fl:h:r:p:ai:")) != -1)
+  while ((opt=getopt(argc, argv, "dS:s:fl:h:r:p:ai:")) != -1)
     {
       switch (opt)
 	{
@@ -65,6 +67,13 @@ int main(int argc, char *argv[])
 	    smooth=atoi(optarg);
 	    break;
 	  }
+	case  'S':
+	  {
+	    with_S_opt=true;
+	    smooth_whl=atof(optarg);
+	    break;
+	  }
+
 	case  'f':
 	  {
 	    with_f_opt=true;
@@ -117,6 +126,7 @@ int main(int argc, char *argv[])
 
       cerr << "example:" << prog_name << " ka1292-1002-0109.whl 6.2 20000" << "\n\n";
       cerr << "Option -s: to smooth the speed, give the standard deviation of smoothing kernel (in whl samples)\n"
+	   << "Option -S: to smooth the whl, give the standard deviation of smoothing kernel (in whl samples)\n"
 	   << "Option -r: give the number of res_samples for each whl sample (by default = 512)\n"
 	   << "Option -p: give the name of a file with res value in it, will output the speed for each res value\n"
 	   << "Option -f: to filter the whl for speed and then print whl file (needs the -l and -h options)\n"
@@ -237,6 +247,13 @@ int main(int argc, char *argv[])
 	}
     }
 
+  if(with_S_opt==true) //smooth whl file
+    {
+      smooth_double_gaussian(prog_name,x_whl,whl_lines,smooth_whl,-1.0);
+      smooth_double_gaussian(prog_name,y_whl,whl_lines,smooth_whl,-1.0);
+      if(with_d_opt==true)
+	smooth_double_gaussian_degrees(prog_name,hd,whl_lines,smooth_whl,-1.0);
+    }
 
 
   if(with_i_opt)
