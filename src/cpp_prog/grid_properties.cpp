@@ -107,7 +107,7 @@ int main(int argc, char *argv[])
   int opt; // to get the option
 
   
-  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:Sw:R:P:e")) != -1)
+  while ((opt=getopt(argc, argv, "c:i:x:y:kzdhsogapr:f:S:w:R:P:e")) != -1)
     {
       switch (opt)
 	{
@@ -193,6 +193,7 @@ int main(int argc, char *argv[])
 	case 'S':
 	  {
 	    with_S_opt=true;
+	    number_shufflings=atoi(optarg);
 	    break;
 	  }
 	case 'w':
