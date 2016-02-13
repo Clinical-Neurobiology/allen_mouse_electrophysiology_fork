@@ -24,7 +24,7 @@ lock_file="/tmp/early_processing_b.lock"
 drive_file="/data/processing/early_processing_drives"
 min_working_ip_per_process="6"
 local_log_file="/tmp/early_processing_log"
-PATH=$PATH:/usr/local/bin
+PATH=$PATH:/usr/local/bin:/usr/bin
 umask 0002
 
 ### get the ip of that computer
@@ -45,6 +45,7 @@ then
     echo "$0 Problem getting the ip address: $current_ip, `date`"
     exit 1
 fi
+
 
 ## check if already running
 if [ -e "$lock_file" ]

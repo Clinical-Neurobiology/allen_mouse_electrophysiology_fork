@@ -18,6 +18,7 @@ processing="/data/processing/$mouse/$session/"
 session_list="/data/processing/sessions_to_early_process"
 to_cluster_list="/data/processing/tetrodes_to_cluster"
 email=allen@uni-heidelberg.de
+PATH=$PATH:/usr/local/bin:/usr/bin
 
 echo "$0 is running on $session `date`"
 
@@ -34,7 +35,7 @@ done
 ### remove the session from the session list
 ###
 echo "$0 removing $session from $session_list `date`"
-cat $session_list | /usr/bin/grep -v $session > /tmp/a.$$
+cat $session_list | grep -v $session > /tmp/a.$$
 mv /tmp/a.$$ $session_list
 chmod og+wr $session_list
 
@@ -92,7 +93,7 @@ echo "$0 $1 bindata is on $bin_hard_drive drive" >&2
 if df | grep "$bin_hard_drive" > /dev/null 2>&1
 then
     # the hard drive is mounted and can get size with df
-    available=`df -P | /usr/bin/grep "$bin_hard_drive" | tail -n 1 | awk '{print $4}'`
+    available=`df -P | grep "$bin_hard_drive" | tail -n 1 | awk '{print $4}'`
 else
     # the hard drive is most likely the local hard drive, first in the list of df
     available=`df -P |  head -n 2 | tail -n 1 | awk '{print $4}'`
@@ -112,6 +113,8 @@ then
     echo "$0 $1, there is not enough space on $bin_hard_drive, `date`" >&2
     exit 1
 fi
+
+
 
 ###
 ### check if the .dat files are there
@@ -236,6 +239,7 @@ else
     echo "$0, $1, no $bin_file or $BIN_file and sampling rate is $sampling_rate">&2
 fi
 
+
 #############################################################################
 ### make the symbolink link in the processing directory of the binary files##
 #############################################################################
@@ -269,6 +273,7 @@ else
     echo "$0 running smprocnew $session `date`"
     smprocnew $session
 fi
+
 
 ########################################################### 
 ### try to make whl files (position file) from trk files  ###

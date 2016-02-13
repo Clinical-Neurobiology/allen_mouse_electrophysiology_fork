@@ -172,7 +172,7 @@ do
     #### end of spike extraction##########
     ######################################
     ### create the resofs
-    let resofs=$resofs+`ls -l $fname.fil | awk '{printf "%i",$5/2/'$chno'}'`
+    resofs=$((resofs+`ls -l $fname.fil | awk '{printf "%i",$5/2/'$chno'}'`))
     echo $resofs >>$1.resofs
     rm $fname.fil  ## delete the fil file as they are   
 done
