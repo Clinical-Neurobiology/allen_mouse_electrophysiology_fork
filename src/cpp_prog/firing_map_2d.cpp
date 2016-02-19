@@ -275,7 +275,7 @@ int main(int argc, char *argv[])
       cerr <<"option -l, print the mean distance between peak firing rate location and the spikes\n";
       cerr <<"option -u, print the occupancy map\n";
       cerr <<"option -j, print detected borders\n";
-      cerr <<"option -k, print border score as in Solstad 2008 in Science, assumes rectangular maze with horizontal and vertical walls, use with -t and -b\n";
+      cerr <<"option -k, print border score as in Solstad 2008 in Science, assumes rectangular maze with horizontal and vertical walls, use with -t and -b, output: CM DM (CM-DM)/(CM+DM) num_fields\n";
       cerr <<"option -Q, print border score for a circular environment, print CM DM WVL,  use with -t and -b\n";
       cerr <<"option -O, print the firing rate in bins ordered according to the firing rate, the number of bins given as arg, if -1 is given, output all bins of the map\n";
       cerr << "option -S, shift the spike train by a minimum of 20 sec relative to original, with the end of trial wrapped to the beginning and leaving -1 where they are\n";
