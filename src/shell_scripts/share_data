@@ -59,5 +59,3 @@ do
 	cp -a $processing_dir/$mouse/$ses/*.$ext* $2/$mouse/$ses/
     done
 done
-
-

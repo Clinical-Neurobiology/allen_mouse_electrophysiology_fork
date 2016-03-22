@@ -40,9 +40,10 @@ int main(int argc, char *argv[])
   double min_peak_field=5; // in Hz
   int min_bins_in_field=5; 
   int res_sampling_rate=20000; // in Hz
+  int res_samples_per_whl_sample=512; // relative to res sampling
   int opt; // to get the option
   int correlation_type = 0;
-  while ((opt=getopt(argc, argv, "nkr:zc:i:x:t:p:fb:s:m")) != -1)
+  while ((opt=getopt(argc, argv, "nkr:zc:i:x:t:p:fb:s:mw:")) != -1)
     {
       switch (opt)
 	{
@@ -94,6 +95,11 @@ int main(int argc, char *argv[])
 	    res_sampling_rate=atoi(optarg);
 	    break;
 	  }
+	case  'w':
+	  {
+	    res_samples_per_whl_sample=atoi(optarg);
+	    break;
+	  }
 	case 'r':
 	  {
 	    with_r_opt=true;
@@ -139,6 +145,7 @@ int main(int argc, char *argv[])
       cerr <<"option -t, to define the threshold of a field as a percentage of the peak, default 10%\n";
       cerr <<"option -b, to define min_number_bins_in_field, default 10\n";
       cerr <<"option -s, then give the sampling rate of the res file\n";
+      cerr <<"option -w, then give the number of res samples per whl sample\n";
       cerr <<"option -r, then print the correlation coefficient between all possible pairs of maps, arg 0: all bins not at -1, arg 1: all bins not -1 or not both at < 0.01\n";
       cerr <<"option -z, then print the time in overlapping fields for all possible pairs of maps\n";
       cerr <<"option -k, print the maximum firing rate in the map\n";
@@ -210,7 +217,6 @@ int main(int argc, char *argv[])
   /// variables are assigned a value after reading whl file ///////
   int num_bins_x; // number of bins in x dimension in each map
   int total_bins; // nummber of bins in one map
-  int res_samples_per_whl_sample=512; // relative to res sampling
   double ms_per_sample = (double)res_samples_per_whl_sample/((double)res_sampling_rate/1000); 
   // 512 samples per frame, 20 samples per ms
 

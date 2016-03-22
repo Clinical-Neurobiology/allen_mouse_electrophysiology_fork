@@ -44,6 +44,31 @@ else # file is there
 fi
 echo "recording time: `echo $samples_in_dat | awk '{print $1/'$sampling_rate'}'` sec" >&2
 
+
+## detect the upward deflection in the dat file and output the time in res
+detect_up $1.dat $2 $3 15000 40 > $1.up
+
+
+#check for equal length
+positrack_length=`cat $1.positrack | wc -l`
+up_length=`cat $1.up | wc -l`
+echo "positrack length: $positrack_length" >&2
+echo "ttl pulses: $up_length" >&2
+
+if [ "$positrack_length" != "$up_length" ]
+then
+    echo "Sychronization failed, try to fix with whl_align_positrack.R" >&2
+  #  Rscript ~/repo/allen_mouse_electrophysiology/src/R_scripts/whl_align_positrack.R $1
+
+    positrack_length=`cat $1.positrack | wc -l`
+    up_length=`cat $1.up | wc -l`
+    if [ "$spots_length" == "$up_length" ]
+    then
+	echo "$0 could not align position and up."
+	exit 1
+    fi
+fi
+
 ## create spots file for trk file
 cat $1.positrack | cut -d " " -f 3,4 > $1.spots
 cat $1.positrack | cut -d " " -f 5 > $1.hd
@@ -61,8 +86,6 @@ then
     echo "y value out of range in $1.spots" >&2
 fi
 
-## detect the upward deflection in the dat file and output the time in res
-detect_up $1.dat $2 $3 15000 40 > $1.up
 
 
 #because of the firewire camera buffer is one frame late ##
@@ -76,50 +99,10 @@ head -n $((up_length-1)) $1.up > /tmp/up.$$ ## get rid of last line
 mv /tmp/up.$$ $1.up
 
 
-#check for equal size
-spots_length=`cat $1.spots | wc -l`
-hd_length=`cat $1.hd | wc -l`
-up_length=`cat $1.up | wc -l`
-echo "frames captured: $spots_length" >&2
-echo "ups_detected: $up_length" >&2
-echo "samples in hd: $hd_length" >&2
 
 
-############################################################
-### code for trying to solve problems of synchronysation ###
-############################################################
-if [ "$spots_length" != "$up_length" ]
-then
-    echo "Sychronization failed" >&2
-    echo $spots_length $up_length
-
-    ###########################################################
-    ## check if the last up was near the end of the dat file ##
-    ###########################################################
-    last_ts=`cat $1.up | tail -n 1`
-    echo "samples_in_dat: $samples_in_dat" >&2
-    echo "last up detected: $last_ts" >&2
-
-    diff=$((samples_in_dat-last_ts))
-   
-    if [ "$diff" -lt 1000 ]
-    then
-	echo "the tracking system was not stopped before the electro recording" >&2
-	echo "the last tracking points will be dropped" >&2
-	echo "that is not really good practice" >&2
-	ups=`cat $1.up | wc -l`
-	cat $1.spots | head -n $ups > jj ; mv jj $1.spots
-	cat $1.hd | head -n $ups > jj ; mv jj $1.hd
-	spots_length=`cat $1.spots | wc -l`
-	
-    else
-	echo "tracking was stopped before end of electro recording" >&2
-	echo "no alignment possible for whd file"
-    fi
-fi
 spots_length=`cat $1.spots | wc -l`
 up_length=`cat $1.up | wc -l`
-
 
 if [ "$spots_length" == "$up_length" ]
 then

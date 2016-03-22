@@ -177,6 +177,8 @@ int main(int argc, char *argv[])
      detect_up_square_wave(data, num_samples, window_size, treshold);
    }
  
+
+ // need to free memeory for the group_data_file???
  delete[] data;
  delete[] data_file_name;
  return 0;

@@ -1287,7 +1287,7 @@ bool res_index_for_intervals(string prog_name,
 	  
 	  for(int j=start_looping_index; j < res_lines; j++)
 	    {
-	      if(res[j] > start[i])
+	      if(res[j] >= start[i])
 		{
 		  start_interval_index[i] = j;
 		  j = res_lines;

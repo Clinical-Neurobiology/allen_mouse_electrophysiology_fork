@@ -107,6 +107,9 @@ do
     fi
 done
 
+
+
+
 echo "running spike_amplitude_duration $1"
 spike_amplitude_duration $1
 echo "running first_moment_autocorrelation"

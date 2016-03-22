@@ -240,6 +240,20 @@ else
 fi
 
 
+############################################
+##### make a file with the sampling rate ###
+############################################
+if [ "$sampling_rate" -eq "50" ]  
+then
+    echo 20000 >  $processing$session.sampling_rate_dat
+fi
+if [ "$sampling_rate" -eq "42" ]  
+then
+    echo 24000 >  $processing$session.sampling_rate_dat
+fi
+
+
+
 #############################################################################
 ### make the symbolink link in the processing directory of the binary files##
 #############################################################################

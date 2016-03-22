@@ -98,8 +98,6 @@ up_length=`cat $1.up | wc -l`
 head -n $((up_length-1)) $1.up > /tmp/up.$$ ## get rid of last line
 mv /tmp/up.$$ $1.up
 
-
-
 spots_length=`cat $1.spots | wc -l`
 up_length=`cat $1.up | wc -l`
 
