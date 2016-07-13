@@ -62,7 +62,7 @@ then
 
     positrack_length=`cat $1.positrack | wc -l`
     up_length=`cat $1.up | wc -l`
-    if [ "$spots_length" == "$up_length" ]
+    if [ "$positrack_length" != "$up_length" ]
     then
 	echo "$0 could not align position and up."
 	exit 1
