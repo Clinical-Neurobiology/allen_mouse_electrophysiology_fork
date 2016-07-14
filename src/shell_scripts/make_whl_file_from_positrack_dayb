@@ -48,6 +48,14 @@ do
 done
 
 
+
+### 
+### This is bad practice because there might be a big
+### gap between last up of a trial and first up of the
+### next trial, should be set to -1 if the distance 
+### between ups is more than 100 ms.
+###
+
 ##################################################
 ## make ups and spots files for the entire day  ##
 ##################################################
