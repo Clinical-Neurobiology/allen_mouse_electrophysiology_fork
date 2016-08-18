@@ -679,7 +679,7 @@ int main(int argc, char *argv[])
 	  if(index>0)
 	    {
 	      interpolation_start= (wave[index]-threshold_amplitude)/(wave[index]-wave[index+1]); // proportion of a bin to add
-	      interpolation_start=start_spike_index-interpolation_start;
+	      interpolation_start=start_spike_index+interpolation_start;
 	    }
 	  // find the index of threshold after trough
 	  index = trough_index;
