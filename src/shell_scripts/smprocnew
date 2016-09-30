@@ -185,5 +185,5 @@ do
     ### for clustering ###################
     ######################################
     #echo "Running sfeatureb $1 $i" >&2
-    sfeatureb $1 $i # call sfeature and create fet files
+    sfeatureb $1 $i # call sfeature and create fet and mm files
 done

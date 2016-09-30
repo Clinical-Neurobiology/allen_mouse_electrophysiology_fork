@@ -384,36 +384,36 @@ int main(int argc, char ** argv) {
 
   printf("(a little bit) optimized sfeature 1.3\n");
 
-  fpc=fopen(argv[1],"r");
+  fpc=fopen(argv[1],"r"); // junk
   if (fpc==NULL)    {
     printf("error opening config file\n");
     return(1);
   }
 
-  fscanf(fpc,"%s",inps);
-  fpda=fopen(inps,"rb");
+  fscanf(fpc,"%s",inps); // spk.t
+  fpda=fopen(inps,"rb");  // da for waveform
   if (fpda==NULL)  {
     fprintf(stderr,"Error opening data file %s",inps);
     return(1);
   }
 
 
-  fscanf(fpc,"%s",inps);
-  fpstd=fopen(inps,"r");
+  fscanf(fpc,"%s",inps); // m1m2.T
+  fpstd=fopen(inps,"r"); // fp std
   if (fpstd==NULL) {
     fprintf(stderr,"Error opening data file %s",inps);
     return(1);
   }
 
-  fscanf(fpc,"%s",inps);
-  fpout=fopen(inps,"w");
+  fscanf(fpc,"%s",inps); // fet.T
+  fpout=fopen(inps,"w"); // to write
   if (fpout==NULL)   {
     fprintf(stderr,"Error opening data file %s",inps);
     return(1);
   }
 
-  fscanf(fpc,"%s",inps);
-  fpsout=fopen(inps,"w");
+  fscanf(fpc,"%s",inps); // mm.T
+  fpsout=fopen(inps,"w"); // fpsout 
   if (fpsout==NULL) {
     fprintf(stderr,"Error opening data file %s",inps);
     return(1);
