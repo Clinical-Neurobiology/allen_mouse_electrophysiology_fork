@@ -12,7 +12,7 @@ then
 fi
 
 echo "$0 is running on $1 $2, `date`"
-max_running_time_sec=$((3600*5))
+max_running_time_sec=$((3600*12))
 sleeping_time="30s"
 mouse=`echo $1 | cut -d "-" -f 1`
 dir=/data/processing/$mouse/$1
