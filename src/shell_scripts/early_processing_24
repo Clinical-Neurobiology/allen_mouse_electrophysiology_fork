@@ -1,0 +1,248 @@
+#! /bin/bash
+#######################################################
+# Copyright (C) 2010 Kevin Allen
+# shell script to do the early processing 
+##
+## to do before running
+## run mouse_directories and then complete the .notes and .par files
+## 
+if [ $# != 1 ]
+then 
+    echo "$0 needs 1 arg, filebase" >&2
+    exit 1
+fi
+session=$1
+mouse=`echo $1 | cut -d "-" -f 1`
+bindata="/data/bindata/$mouse/$session/"
+processing="/data/processing/$mouse/$session/"
+session_list="/data/processing/sessions_to_early_process"
+to_cluster_list="/data/processing/tetrodes_to_cluster_24"
+email=allen@uni-heidelberg.de
+PATH=$PATH:/usr/local/bin:/usr/bin
+
+echo "$0 is running on $session `date`"
+
+for file in $session_list $to_cluster_list
+do
+    if [ ! -e $file ] || [ ! -w $file ]
+    then
+	echo "$0 needs $file and should be writable" >&2
+	exit 1
+    fi
+done
+
+###
+### remove the session from the session list
+###
+echo "$0 removing $session from $session_list `date`"
+cat $session_list | grep -v $session > /tmp/a.$$
+mv /tmp/a.$$ $session_list
+chmod og+wr $session_list
+
+
+###
+### check if the bindata and processing directories are there
+###
+for dir in $bindata $processing
+do
+    if [ ! -d $dir ]
+    then
+	echo "$0; $dir does not exist, `date`" >&2
+	exit 1
+    fi
+done
+
+## check if the processing directory is writable
+if [ ! -w $processing ]
+then
+    echo "$0, has no write access to $processing, `date`"
+    exit 1
+fi
+
+
+###
+### check if there is a par and notes file
+###
+for file in $processing$session.par $bindata$session.notes
+do
+    if [ ! -e $file ]
+    then
+	echo "$0; you need to create $file" >&2
+	exit 1
+    fi
+done
+
+###
+### check if there are empty lines in the par file
+###
+if grep "^$" $processing$session.par > /dev/null
+then
+    echo "$0; you have emtpy lines in $processing$session.par" >&2
+    exit 1
+fi
+
+
+###
+### check if there is enough space left on the file system
+### in bindata: need space for .dat file
+#find out on which file system the data are on
+bin_hard_drive=`ls -l /data/bindata/$mouse | awk '{print $NF}' | cut -d "/" -f 3`
+echo "$0 $1 bindata is on $bin_hard_drive drive" >&2
+#check if this is in the df table
+if df | grep "$bin_hard_drive" > /dev/null 2>&1
+then
+    # the hard drive is mounted and can get size with df
+    available=`df -P | grep "$bin_hard_drive" | tail -n 1 | awk '{print $4}'`
+else
+    # the hard drive is most likely the local hard drive, first in the list of df
+    available=`df -P |  head -n 2 | tail -n 1 | awk '{print $4}'`
+fi
+if ls *dat > /dev/null 2>&1 
+then # dat are already there, need space for .
+    factor=0
+else
+    factor=1
+fi
+needed=`du $bindata | awk '{print $1*'$factor'}'`
+echo "$0 $1 bytes available on $bin_hard_drive: $available" >&2
+echo "$0 $1 bytes needed on $bin_hard_drive: $needed" >&2
+
+if [ "$needed" -gt "$available" ]
+then
+    echo "$0 $1, there is not enough space on $bin_hard_drive, `date`" >&2
+    exit 1
+fi
+
+
+
+###
+### check if the .dat files are there
+### if not create them from the map or bin files
+###
+echo "$0 $1 checking for dat file `date`" >&2
+cd $bindata
+for ses in `cat $processing$session.par | grep "[a-zA-Z]" `
+do
+    dat_file=`echo $ses.dat`
+    if [ ! -e $dat_file ]
+    then
+	echo "$0, there is no $dat_file" >&2
+	exit 1
+    fi
+done
+
+
+
+#############################################################################
+### check if number of channel given in the par file makes sense relative ###
+### to the size of the dat file                                           ###
+#############################################################################
+num_channels=`cat $processing$session.par | head -n 1 | cut -d " " -f 1`
+for ses in `cat $processing$session.par | grep "^[a-zA-Z]" `
+do
+    dat_file="$ses.dat"
+    if [ ! -e $dat_file ]
+    then
+	echo "$0 no $dat_file" >&2
+	exit 1
+    fi
+    if [ ! -s $dat_file ]
+    then
+	echo "$0, $1, $dat_file has a size of 0, `date`" >&2
+	exit 1
+    fi
+    if [ ! -r $dat_file ]
+    then
+	echo "$0,$1, no read permission on $dat_file, `date`">&2
+	exit 1
+    fi
+    dat_size=`wc -c $dat_file | cut -d " " -f 1`
+    rest=`echo $dat_size $num_channels | awk '{print $1%($2*2)}'`
+    if [ "$rest" != "0" ]
+    then
+	echo "$0,$1, $dat_file has a size that is not a multiple of $num_channels x 2, `date`">&2
+	exit 1
+    fi
+done
+
+
+
+## make sure that if user has .bin or .BIN file that the sampling rate in .par file is set to 42
+sampling_rate=`cat $processing$session.par | head -n 2 | tail -n 1 | cut -d " " -f 1`
+if [ "$sampling_rate" != "50" ]  
+then
+    echo "$0, $1, your sampling rate in $processing$session.par is not set to 50, `date`" >&2
+    exit 1
+fi
+
+
+############################################
+##### make a file with the sampling rate ###
+############################################
+if [ "$sampling_rate" -eq "50" ]  
+then
+    echo 20000 >  $processing$session.sampling_rate_dat
+fi
+
+
+#############################################################################
+### make the symbolink link in the processing directory of the binary files##
+#############################################################################
+cd $processing
+for file in `cat $processing$session.par | grep "[a-zA-Z]" | awk '{print $1".dat"}'`
+do
+    if [ ! -e $file ] ## no link yet
+    then
+	ln -s $bindata$file . # make one
+    fi
+done
+if [ ! -e $processing$session.notes ]
+then
+    ln -s $bindata$mouse*notes .
+fi
+for file in `cat $processing$session.par | grep "[a-zA-Z]" | awk '{print $1".positrack"}'`
+do
+    if [ ! -e $file ] ## no link yet
+    then
+	ln -s $bindata$file . # make one
+    fi
+done
+
+
+################################################################
+### do the spike detection with smprocnew                    ###
+### check if there is a res file so that the program         ###
+### does not destroy clustered data without warning          ###
+################################################################
+if [ -e $processing$session.res ]
+then
+    echo "$0, there is a res file which means that this session has been clustered ">&2
+    echo "If you really want to redo early processing, delete the file $processing$session.res">&2
+    exit 1
+else
+    echo "$0 running smprocnew $session `date`"
+    smprocnew $session
+fi
+
+
+
+###########################################################
+### add the tetrode to cluster to the cluster list file ###
+###########################################################
+number_tetrodes=`cat $processing$session.par | head -n 3 | tail -n 1 | cut -d " " -f 1`
+echo "$0 $session, adding $number_tetrodes tetrodes to $to_cluster_list, `date`" 
+for tet in `seq 1 $number_tetrodes`
+do
+    echo $session $tet
+done >> $to_cluster_list
+
+
+
+
+
+
+###
+echo "$0 chmod g+wr * `date`"
+chmod g+wr *
+
+echo "$0 reach the end at `date`"
