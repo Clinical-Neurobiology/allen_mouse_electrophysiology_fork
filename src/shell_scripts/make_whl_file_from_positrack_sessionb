@@ -80,11 +80,11 @@ cat $1.positrack | cut -d " " -f 3,4 > $1.spots
 max_x=`cat $1.spots | awk 'BEGIN{x=0}{if($1>x)x=$1}END{print x}' | cut -d "." -f 1 | cut -d "," -f 1`
 max_y=`cat $1.spots | awk 'BEGIN{x=0}{if($2>x)x=$2}END{print x}' | cut -d "." -f 1 | cut -d "," -f 1`
 echo $max_x $max_y
-if [ "$max_x" -gt "1000" ]
+if [ $max_x -gt 1000 ]
 then
     echo "x value out of range in $1.spots" >&2
 fi
-if [ "$max_y" -gt "1000" ]
+if [ $max_y -gt 1000 ]
 then
     echo "y value out of range in $1.spots" >&2
 fi
