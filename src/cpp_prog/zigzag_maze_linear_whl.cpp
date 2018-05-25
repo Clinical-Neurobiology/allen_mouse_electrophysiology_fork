@@ -75,7 +75,7 @@ int main(int argc, char *argv[])
 
  //////////////// load the whl data in memory //////////////////////
  whl_file.open(whl_file_name.c_str());
- while(getline(whl_file,line) != NULL)
+ while(getline(whl_file,line))
    { whl_lenght++; }
  whl_file.clear();
  whl_file.seekg(0,ios::beg);
@@ -99,7 +99,7 @@ int main(int argc, char *argv[])
  /////////////////// load the vector file ////////////////////////////
 
  vec_file.open(vec_file_name.c_str());
- while(getline(vec_file,line) != NULL)
+ while(getline(vec_file,line))
    {num_vectors++;}
  vec_file.clear();
  vec_file.seekg(0,ios::beg);

@@ -52,7 +52,7 @@ bool file_length(string prog_name, string file_name, int& num_lines)
       cerr << prog_name << ": unable to open " << file_name << '\n';
       return false;
     }
-  while(getline(file,line) != NULL)
+  while(getline(file,line))
     {num_lines++;}
   file.close();
   if (num_lines == 0)
