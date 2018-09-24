@@ -69,7 +69,7 @@ int main(int argc, char *argv[])
 
  // get the number of lines in the spots file
  num_lines_spots = 0;
- while(getline(spots_file,line) != NULL)
+ while(getline(spots_file,line))
    { num_lines_spots++; }
  spots_file.clear();
  spots_file.seekg(0,ios::beg);
@@ -100,7 +100,7 @@ int main(int argc, char *argv[])
 
  // get the number of lines in the hd file
  num_lines_hd = 0;
- while(getline(hd_file,line) != NULL)
+ while(getline(hd_file,line))
    { num_lines_hd++; }
  hd_file.clear();
  hd_file.seekg(0,ios::beg);
@@ -130,7 +130,7 @@ int main(int argc, char *argv[])
 
  // get the number of lines in the spots file
  num_lines_up = 0;
- while(getline(up_file,line) != NULL)
+ while(getline(up_file,line))
    { num_lines_up++; }
  up_file.clear();
  up_file.seekg(0,ios::beg);

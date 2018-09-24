@@ -80,7 +80,7 @@ int main(int argc, char *argv[])
 
   // get the whl file in arrays
   whl_file.open(whl_file_name.c_str());
-  while(getline(whl_file,line) != NULL)
+  while(getline(whl_file,line))
     { whl_length++; }
   whl_file.clear();
   whl_file.seekg(0,ios::beg);
