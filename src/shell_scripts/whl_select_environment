@@ -138,7 +138,7 @@ if [ -e $1.res_samples_per_whl_sample ]
 then
     rspws=`cat $1.res_samples_per_whl_sample`
 else
-    rspws=512
+    rspws=400
 fi
 
 if [ "$dflag" != "1" ]

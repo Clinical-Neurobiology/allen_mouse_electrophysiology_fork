@@ -16,8 +16,8 @@ then
     exit 1
 fi
 
-to_cluster_list="/data/processing/tetrodes_to_cluster_24" # file with session tet format
-to_cluster_list_backup="/data/processing/tetrodes_to_cluster_24.bk" # file with session tet format
+to_cluster_list="/data/processing/tetrodes_to_cluster" # file with session tet format
+to_cluster_list_backup="/data/processing/tetrodes_to_cluster.bk" # file with session tet format
 log="/data/processing/clustering_log" # file with session tet format
 processing_directory="/data/processing/"
 max_number_processes=4
