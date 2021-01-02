@@ -68,7 +68,7 @@ make_tetrode_par(){
 ######################################
 ### remove the files we don't need
 
-for file in `ls * | grep -v "notes" |grep  -v "par" | grep -v "dat" | grep -v "trk" | grep -v "spots"| grep -v "whl" | grep -v "whd" | grep -v "des" | grep -v "desen" | grep -v "desel" | grep -v "up" | grep -v "px_per_cm" | grep -v "maze_vectors" | grep -v "stimulation" | grep -v "positrack" | grep -v "environmentFamiliarity" | grep -v "setup" | grep -v "VR" | grep -v "positrackDatMatch | grep -v ".log" | grep -v ".avi" | grep -v "positrack_log"`
+for file in `ls * | grep -v "notes" |grep  -v "par" | grep -v "dat" | grep -v "trk" | grep -v "spots"| grep -v "whl" | grep -v "whd" | grep -v "des" | grep -v "desen" | grep -v "desel" | grep -v "up" | grep -v "px_per_cm" | grep -v "maze_vectors" | grep -v "stimulation" | grep -v "positrack" | grep -v "environmentFamiliarity" | grep -v "setup" | grep -v "VR" | grep -v "positrackDatMatch | grep -v "log" | grep -v "avi" | grep -f "protocol"`
 do
     rm $file
 done
